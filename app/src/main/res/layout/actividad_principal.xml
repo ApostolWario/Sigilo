@@ -1,0 +1,2074 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raizPrincipal"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fondo_pantalla_clara"
+    android:orientation="vertical">
+
+    <!-- Encabezado -->
+    <LinearLayout
+        android:id="@+id/cabeceraPrincipal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="12dp">
+
+        <FrameLayout
+            android:id="@+id/chipLogoCabecera"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/fondo_chip_lavanda">
+
+            <ImageView
+                android:id="@+id/imgLogoCabecera"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/nombre_app"
+                android:src="@drawable/ic_nube_discreta"
+                android:tint="@color/violeta" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtSubtituloCabecera"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/subtitulo_app"
+                android:textColor="@color/tinta_suave"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/txtTituloCabecera"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nombre_app"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnBloquearAhora"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/fondo_boton_secundario"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="Bloquear"
+            android:textAllCaps="false"
+            android:textColor="@color/violeta"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Barra persistente de progreso de sincronización y cancelación -->
+    <LinearLayout
+        android:id="@+id/tarjetaProgresoSync"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="18dp"
+        android:layout_marginEnd="18dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/fondo_tarjeta"
+        android:elevation="4dp"
+        android:orientation="vertical"
+        android:padding="14dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/txtProgresoDetalle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Sincronizando…"
+                    android:textColor="@color/tinta"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtProgresoArchivo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="middle"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="@color/tinta_suave"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtProgresoPorcentaje"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="0%"
+                android:textColor="@color/violeta"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnCancelarSync"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/fondo_boton_peligro"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Cancelar"
+                android:textAllCaps="false"
+                android:textColor="@color/rojo_alerta"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/barraProgresoSync"
+            style="@android:style/Widget.Material.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:layout_marginTop="10dp"
+            android:indeterminate="false"
+            android:indeterminateTint="@color/violeta"
+            android:max="100"
+            android:progress="0"
+            android:progressBackgroundTint="@color/lavanda"
+            android:progressTint="@color/violeta" />
+    </LinearLayout>
+
+    <!-- Contenido desplazable -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="24dp">
+
+            <!-- ================= PANEL 1: CARPETAS (APK Cliente) ================= -->
+            <LinearLayout
+                android:id="@+id/panelCarpetas"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/fondo_tarjeta_oscura"
+                    android:elevation="6dp"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingEnd="12dp">
+
+                            <TextView
+                                android:id="@+id/txtResumenRed"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Internet: sin Servidor vinculado"
+                                android:textColor="@color/blanco"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtResumenSync"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Sin sincronizaciones todavía"
+                                android:textColor="@color/violeta_suave_texto"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="68dp"
+                            android:layout_height="68dp"
+                            android:background="@drawable/fondo_anillo_hero"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/txtAnilloCarpetas"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0"
+                                android:textColor="@color/blanco"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="activas"
+                                android:textColor="@color/violeta_suave_texto"
+                                android:textSize="9sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnSincronizarTodo"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton_hero"
+                            android:text="Sincronizar ahora"
+                            android:textAllCaps="false"
+                            android:textColor="@color/violeta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnAnadirCarpeta"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton_hero_secundario"
+                            android:text="+ Carpeta local"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Aviso de permiso de acceso a archivos -->
+                <LinearLayout
+                    android:id="@+id/tarjetaPermisoAlmacenamiento"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="@drawable/fondo_chip_azul">
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Permiso"
+                                android:src="@drawable/ic_carpeta"
+                                android:tint="@color/azul_acento" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:text="Permiso de lectura de carpetas y archivos"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Concédelo en Sigilo Cliente para sincronizar toda la estructura de carpetas y permitir al Servidor explorar archivos o reproducir vídeos en streaming."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnConcederPermisoAlmacenamiento"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/fondo_boton"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="Conceder acceso a archivos"
+                        android:textAllCaps="false"
+                        android:textColor="@color/blanco"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Validación de batería sin restricciones -->
+                <LinearLayout
+                    android:id="@+id/tarjetaBateriaSinRestricciones"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="@drawable/fondo_chip_melocoton">
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Batería"
+                                android:src="@drawable/ic_candado"
+                                android:tint="@color/melocoton_acento" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:text="Uso de batería sin restricciones requerido"
+                            android:textColor="@color/rojo_alerta"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="El ahorro de batería de Android puede cortar el túnel persistente hacia el Servidor y la sincronización en segundo plano. Activa «Sin restricciones» para Sigilo."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnPermitirBateriaSinRestricciones"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/fondo_boton"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="Permitir batería sin restricciones"
+                        android:textAllCaps="false"
+                        android:textColor="@color/blanco"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Directorios locales"
+                        android:textColor="@color/tinta"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtContadorCarpetas"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/fondo_contador_lavanda"
+                        android:gravity="center"
+                        android:text="0"
+                        android:textColor="@color/violeta"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/txtSinCarpetas"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:padding="18dp"
+                    android:text="Aún no has añadido ninguna carpeta local. Pulsa «+» o «+ Carpeta local» para elegir directorios y sincronizarlos por Internet con tu Servidor Sigilo."
+                    android:textColor="@color/tinta_suave"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/contenedorCarpetas"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- ================= PANEL 2: HORARIO Y EXCLUSIONES (APK Cliente) ================= -->
+            <LinearLayout
+                android:id="@+id/panelHorario"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_melocoton">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Exclusiones"
+                                android:src="@drawable/ic_archivo"
+                                android:tint="@color/melocoton_acento" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Exclusiones de sincronización"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Omite archivos por comodín y directorios completos"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Extensiones o archivos a obviar (comodines * y ?):"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/edtPatronesExcluidos"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/fondo_input"
+                        android:gravity="top|start"
+                        android:hint="Ej: *.pdf, *.tmp, *.log, thumb_*"
+                        android:inputType="textMultiLine"
+                        android:minLines="2"
+                        android:padding="12dp"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Directorios a omitir (nombre o ruta relativa):"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/edtDirectoriosExcluidos"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/fondo_input"
+                        android:gravity="top|start"
+                        android:hint="Ej: .thumbnails, cache, WhatsApp/Backups"
+                        android:inputType="textMultiLine"
+                        android:minLines="2"
+                        android:padding="12dp"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Separa varios valores con comas o saltos de línea. No distingue mayúsculas."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="11sp" />
+
+                    <Button
+                        android:id="@+id/btnGuardarExclusiones"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_boton"
+                        android:text="Guardar exclusiones"
+                        android:textAllCaps="false"
+                        android:textColor="@color/blanco"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_azul">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Horario"
+                                android:src="@drawable/ic_nota_discreta"
+                                android:tint="@color/azul_acento" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Tareas programadas"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtResumenHorario"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Desactivada"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <Switch
+                            android:id="@+id/swProgramacionActiva"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <RadioGroup
+                        android:id="@+id/rgModoHorario"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/rbModoIntervalo"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:checked="true"
+                            android:text="Por intervalo"
+                            android:textColor="@color/tinta" />
+
+                        <RadioButton
+                            android:id="@+id/rbModoDiaria"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Hora diaria fija"
+                            android:textColor="@color/tinta" />
+                    </RadioGroup>
+
+                    <LinearLayout
+                        android:id="@+id/filaIntervalo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Frecuencia:"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp" />
+
+                        <Spinner
+                            android:id="@+id/spIntervalo"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/filaHoraDiaria"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Hora diaria de respaldo:"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp" />
+
+                        <Button
+                            android:id="@+id/btnElegirHora"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:background="@drawable/fondo_boton_secundario"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
+                            android:text="03:00"
+                            android:textColor="@color/violeta"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swSoloWifi"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Solo con Wi-Fi (desactivar para usar datos 4G/5G)"
+                        android:textColor="@color/tinta" />
+
+                    <Switch
+                        android:id="@+id/swSoloCargando"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Solo mientras carga"
+                        android:textColor="@color/tinta" />
+
+                    <Switch
+                        android:id="@+id/swIniciarSistema"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Reactivar túnel y tareas al encender el teléfono"
+                        android:textColor="@color/tinta" />
+
+                    <Button
+                        android:id="@+id/btnGuardarHorario"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/fondo_boton"
+                        android:text="Aplicar programación"
+                        android:textAllCaps="false"
+                        android:textColor="@color/blanco"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= PANEL 3: CONEXIÓN INTERNET ================= -->
+            <LinearLayout
+                android:id="@+id/panelRed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Tarjeta hero exclusiva del APK Servidor -->
+                <LinearLayout
+                    android:id="@+id/tarjetaHeroServidor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta_oscura_servidor"
+                    android:elevation="6dp"
+                    android:orientation="vertical"
+                    android:padding="20dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingEnd="12dp">
+
+                            <TextView
+                                android:id="@+id/txtResumenServidorClientes"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Servidor: sin clientes vinculados"
+                                android:textColor="@color/blanco"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtResumenServidorSync"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Sin sincronizaciones todavía"
+                                android:textColor="@color/verde_servidor_suave_texto"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="68dp"
+                            android:layout_height="68dp"
+                            android:background="@drawable/fondo_anillo_hero"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/txtAnilloClientesServidor"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0"
+                                android:textColor="@color/blanco"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="en línea"
+                                android:textColor="@color/verde_servidor_suave_texto"
+                                android:textSize="9sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnSincronizarServidorGlobal"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/fondo_boton_hero"
+                        android:text="Sincronizar ahora"
+                        android:textAllCaps="false"
+                        android:textColor="@color/verde_servidor"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Aviso de permiso de almacenamiento del Servidor -->
+                <LinearLayout
+                    android:id="@+id/tarjetaPermisoAlmacenamientoServidor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="@drawable/fondo_chip_azul">
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Permiso"
+                                android:src="@drawable/ic_carpeta"
+                                android:tint="@color/azul_acento" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:text="Permiso de almacenamiento del Servidor"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Concédelo para guardar descargas y archivos recibidos directamente en /storage/emulated/0/&lt;nombre_cliente&gt;/."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnConcederPermisoAlmacenamientoServidor"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/fondo_boton_verde"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="Conceder acceso a archivos"
+                        android:textAllCaps="false"
+                        android:textColor="@color/blanco"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Tarjeta 1: Identidad del dispositivo y estado de red -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:id="@+id/chipRedLocal"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_lavanda">
+
+                            <ImageView
+                                android:id="@+id/imgRedLocal"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Internet"
+                                android:src="@drawable/ic_nube_discreta"
+                                android:tint="@color/violeta" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/txtTituloDispositivoRed"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Este dispositivo en Internet"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtInfoDispositivoLocal"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Comprobando conexión…"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp"
+                                android:typeface="monospace" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/edtNombreDispositivo"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_input"
+                            android:hint="Nombre visible del dispositivo"
+                            android:inputType="text"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp" />
+
+                        <Button
+                            android:id="@+id/btnGuardarNombreDispositivo"
+                            android:layout_width="wrap_content"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/fondo_boton_secundario"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
+                            android:text="Guardar"
+                            android:textAllCaps="false"
+                            android:textColor="@color/violeta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swServicioRedActivo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Mantener túnel cifrado hacia el Servidor"
+                        android:textColor="@color/tinta" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/txtEstadoBateriaRed"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Batería: comprobando…"
+                            android:textColor="@color/tinta_suave"
+                            android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/btnValidarBateriaRed"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:background="@drawable/fondo_boton_secundario"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="Sin restricciones"
+                            android:textAllCaps="false"
+                            android:textColor="@color/violeta"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <!-- Controles exclusivos del APK Servidor: IP pública, puerto TCP, recepción, caché y QR -->
+                    <LinearLayout
+                        android:id="@+id/seccionControlesServidor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="Dirección pública (IP o dominio DDNS) y puerto TCP del Servidor:"
+                            android:textColor="@color/tinta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/edtHostPublicoServidor"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_input"
+                                android:hint="Ej. 203.0.113.10 o mi-servidor.ddns.net"
+                                android:inputType="textUri"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp" />
+
+                            <Button
+                                android:id="@+id/btnDetectarIpPublica"
+                                android:layout_width="wrap_content"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/fondo_boton_secundario_verde"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="Detectar IP"
+                                android:textAllCaps="false"
+                                android:textColor="@color/verde_servidor"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/edtPuertoServidor"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_input"
+                                android:hint="Puerto TCP (1024-65535, ej. 45920)"
+                                android:inputType="number"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp" />
+
+                            <Button
+                                android:id="@+id/btnAplicarRedServidor"
+                                android:layout_width="wrap_content"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/fondo_boton_verde"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
+                                android:text="Aplicar"
+                                android:textAllCaps="false"
+                                android:textColor="@color/blanco"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/txtHintPortForward"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Redirige este puerto TCP en tu router hacia la IP local del dispositivo."
+                            android:textColor="@color/tinta_suave"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/txtCarpetaRecepcion"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="Carpeta de recepción: /storage/emulated/0/&lt;nombre_cliente&gt;/"
+                            android:textColor="@color/tinta_suave"
+                            android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/btnElegirCarpetaRecepcion"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_boton_secundario_verde"
+                            android:text="Elegir carpeta donde guardar archivos recibidos"
+                            android:textAllCaps="false"
+                            android:textColor="@color/verde_servidor"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/txtInfoCacheStream"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:paddingEnd="8dp"
+                                android:text="Caché de streaming: 0 B"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnVaciarCacheStream"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:background="@drawable/fondo_boton_secundario_verde"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                android:text="Vaciar caché"
+                                android:textAllCaps="false"
+                                android:textColor="@color/verde_servidor"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Código temporal y QR de vinculación -->
+                        <LinearLayout
+                            android:id="@+id/cajaCodigoVinculacion"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:background="@drawable/fondo_tarjeta_oscura_servidor"
+                            android:elevation="4dp"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="16dp"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Código de vinculación temporal"
+                                android:textColor="@color/verde_servidor_suave_texto"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/txtCodigoVinculacion"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:letterSpacing="0.2"
+                                android:text="000 000"
+                                android:textColor="@color/blanco"
+                                android:textSize="30sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtExpiraCodigo"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Expira en 180 s"
+                                android:textColor="@color/verde_servidor_suave_texto"
+                                android:textSize="12sp" />
+
+                            <FrameLayout
+                                android:id="@+id/contenedorQrVinculacion"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:background="@drawable/fondo_tarjeta"
+                                android:padding="12dp"
+                                android:visibility="gone">
+
+                                <ImageView
+                                    android:id="@+id/imgQrVinculacion"
+                                    android:layout_width="196dp"
+                                    android:layout_height="196dp"
+                                    android:contentDescription="Código QR de vinculación"
+                                    android:scaleType="fitCenter" />
+                            </FrameLayout>
+
+                            <TextView
+                                android:id="@+id/txtAvisoQrVinculacion"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center"
+                                android:text="Escanea este QR desde Sigilo Cliente"
+                                android:textColor="@color/verde_servidor_suave_texto"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnGenerarCodigo"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/fondo_boton_verde"
+                            android:text="Generar código y QR de vinculación"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Sección 2 (APK Cliente): Conexión directa a la IP pública y puerto del Servidor -->
+                <LinearLayout
+                    android:id="@+id/tarjetaConectarServidorCliente"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Conectar con Servidor por Internet"
+                        android:textColor="@color/tinta"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtEstadoTunelCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Introduce la IP pública (o dominio), el puerto definido por el Servidor y el código de 6 dígitos."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/edtIpPublicaServidor"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_input"
+                        android:hint="IP pública o dominio del Servidor"
+                        android:inputType="textUri"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:textColor="@color/tinta"
+                        android:textSize="14sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/edtPuertoRemotoServidor"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_input"
+                            android:hint="Puerto (ej. 45920)"
+                            android:inputType="number"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="45920"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp" />
+
+                        <EditText
+                            android:id="@+id/edtCodigoVinculacionCliente"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_input"
+                            android:hint="Código 6 dígitos"
+                            android:inputType="number"
+                            android:maxLength="6"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnConectarServidorDirecto"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_boton"
+                        android:text="Vincular con Servidor"
+                        android:textAllCaps="false"
+                        android:textColor="@color/blanco"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnEscanearQr"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Escanear QR del Servidor"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Sección 3: Dispositivos vinculados -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/txtTituloConfianza"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Dispositivos vinculados"
+                            android:textColor="@color/tinta"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txtContadorConfianza"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/fondo_contador_lavanda"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/violeta"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/txtSinConfianza"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Todavía no hay dispositivos vinculados."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:id="@+id/contenedorConfianza"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
+                <!-- Guía breve -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="1dp"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/txtAyudaVinculacion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ayuda_rol_cliente"
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= PANEL 4: OCULTO (Cliente) / AJUSTES (Servidor) ================= -->
+            <LinearLayout
+                android:id="@+id/panelSeguridad"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Identidad de la edición instalada -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <FrameLayout
+                        android:id="@+id/chipRolDispositivo"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:background="@drawable/fondo_chip_lavanda">
+
+                        <ImageView
+                            android:id="@+id/imgRolDispositivo"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Rol"
+                            android:src="@drawable/ic_rol_cliente"
+                            android:tint="@color/violeta" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Edición instalada"
+                            android:textColor="@color/tinta"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txtRolActualDispositivo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Sigilo Cliente (com.ea.sigilo)"
+                            android:textColor="@color/violeta"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Actualizaciones de la app -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_azul">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Actualizaciones"
+                                android:src="@drawable/ic_actualizacion"
+                                android:tint="@color/azul_acento" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Actualizaciones de la app"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtVersionAppActual"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Versión instalada: …"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/txtEstadoActualizacion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Comprueba si hay una versión más reciente disponible en GitHub."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnComprobarActualizaciones"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Comprobar actualizaciones"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Widget de hosts en línea (exclusivo APK Servidor) -->
+                <LinearLayout
+                    android:id="@+id/tarjetaWidgetServidor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_verde">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Widget Servidor"
+                                android:src="@drawable/ic_rol_servidor"
+                                android:tint="@color/verde_servidor" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Widget de hosts en línea"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtEstadoWidgetServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Widgets activos en inicio: 0"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Supervisa desde tu escritorio qué Clientes tienen el túnel conectado, refresca su estado y abre su explorador remoto al instante."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnFijarWidgetServidor"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_boton_secundario_verde"
+                        android:text="Añadir widget de hosts en línea"
+                        android:textAllCaps="false"
+                        android:textColor="@color/verde_servidor"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- PIN (exclusivo APK Cliente) -->
+                <LinearLayout
+                    android:id="@+id/tarjetaPinSeguridad"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_rosa">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="PIN"
+                                android:src="@drawable/ic_candado"
+                                android:tint="@color/rosa_acento" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="PIN de desbloqueo"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtEstadoPin"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="PIN no configurado"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnConfigurarPin"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton"
+                            android:text="Definir PIN"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnEliminarPin"
+                            android:layout_width="wrap_content"
+                            android:layout_height="42dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/fondo_boton_peligro"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
+                            android:text="Quitar PIN"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rojo_alerta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Ocultación y Widget (exclusivo APK Cliente) -->
+                <LinearLayout
+                    android:id="@+id/tarjetaOcultacionWidget"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:id="@+id/chipWidgetSeguridad"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_lavanda">
+
+                            <ImageView
+                                android:id="@+id/imgWidgetSeguridad"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Widget"
+                                android:src="@drawable/ic_nota_discreta"
+                                android:tint="@color/violeta" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Ocultación y Widget"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtEstadoWidgets"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Widgets activos en inicio: 0"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnFijarWidget"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Añadir widget a la pantalla de inicio"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Apariencia del widget"
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Spinner
+                        android:id="@+id/spEstiloWidget"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="4dp" />
+
+                    <EditText
+                        android:id="@+id/edtTituloWidget"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/fondo_input"
+                        android:hint="Título discreto del widget (ej. Notas rápidas)"
+                        android:inputType="text"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btnGuardarWidget"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="Actualizar widget"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Switch
+                        android:id="@+id/swOcultarIcono"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Ocultar icono en el launcher"
+                        android:textColor="@color/tinta"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Requiere tener un PIN definido. Coloca antes el widget en tu pantalla de inicio para volver a abrir Sigilo mediante tu PIN."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Switch
+                        android:id="@+id/swBloquearCapturas"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Bloquear capturas y vista previa en recientes"
+                        android:textColor="@color/tinta" />
+
+                    <Switch
+                        android:id="@+id/swCamuflajeDiagnostico"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Camuflaje diagnóstico (texto ilegible)"
+                        android:textColor="@color/tinta"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Disfraza toda la interfaz como un informe técnico y bloquea todos los botones. Mantén pulsado el icono superior 3 segundos para revelar el texto y desbloquear los controles."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Registro de actividad -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Actividad reciente"
+                            android:textColor="@color/tinta"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnLimpiarHistorial"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:padding="6dp"
+                            android:text="Limpiar"
+                            android:textColor="@color/violeta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/txtHistorialEventos"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Sin eventos todavía."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp"
+                        android:typeface="monospace" />
+                </LinearLayout>
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Barra de navegación inferior -->
+    <FrameLayout
+        android:id="@+id/contenedorBarraInferior"
+        android:layout_width="match_parent"
+        android:layout_height="76dp"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:id="@+id/barraInferiorNav"
+            android:layout_width="match_parent"
+            android:layout_height="62dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/fondo_barra_inferior"
+            android:elevation="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
+
+            <TextView
+                android:id="@+id/tabCarpetas"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/tab_carpetas"
+                android:textColor="@color/blanco"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tabHorario"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/tab_horario"
+                android:textColor="@color/tinta_suave"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tabClientesServidor"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/tab_clientes"
+                android:textColor="@color/blanco"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="64dp"
+                android:layout_height="1dp" />
+
+            <TextView
+                android:id="@+id/tabRed"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/tab_red"
+                android:textColor="@color/tinta_suave"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tabSeguridad"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/tab_seguridad"
+                android:textColor="@color/tinta_suave"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/btnFabAccionRapida"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:layout_gravity="top|center_horizontal"
+            android:background="@drawable/fondo_fab_violeta"
+            android:elevation="12dp"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/blanco"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+</LinearLayout>

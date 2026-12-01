@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!-- En el APK Servidor la actividad principal abre directamente el panel del Servidor -->
+        <activity
+            android:name=".ActividadPrincipal"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Explorador remoto de directorios, miniaturas y carpetas sincronizadas de cada Cliente -->
+        <activity
+            android:name=".red.ActividadExploradorRemoto"
+            android:exported="false" />
+
+        <!-- Visor multimedia en streaming (fotos y vídeos HTTP 206) -->
+        <activity
+            android:name=".red.ActividadVisorRemoto"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/Tema.Desbloqueo" />
+
+        <!-- Widget de hosts en línea exclusivo del APK Servidor -->
+        <receiver
+            android:name=".widget.WidgetServidorHosts"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/widget_servidor_nombre">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ea.sigilo.widget.ACCION_REFRESCAR_HOSTS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_servidor_hosts_info" />
+        </receiver>
+
+    </application>
+
+</manifest>

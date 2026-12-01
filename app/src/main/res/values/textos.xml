@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nombre_app">Sigilo</string>
+    <string name="subtitulo_app">Sincronización directa cifrada por Internet</string>
+    <string name="widget_nombre">Notas rápidas</string>
+    <string name="widget_descripcion">Widget discreto con desbloqueo por PIN para abrir Sigilo Cliente.</string>
+    <string name="widget_stealth_nombre">Stealth</string>
+    <string name="widget_stealth_descripcion">Widget 1×1 totalmente traslúcido para abrir Sigilo con PIN.</string>
+    <string name="widget_servidor_nombre">Hosts en línea</string>
+    <string name="widget_servidor_descripcion">Muestra los Clientes Sigilo conectados por túnel y abre su explorador remoto.</string>
+
+    <string name="pin_titulo_desbloqueo">Acceso protegido</string>
+    <string name="pin_subtitulo_desbloqueo">Introduce tu PIN para abrir la aplicación</string>
+    <string name="pin_muy_corto">El PIN debe tener al menos 4 dígitos.</string>
+    <string name="pin_incorrecto">PIN incorrecto. Quedan %1$d intento(s).</string>
+    <string name="pin_bloqueado_temporal">Demasiados intentos. Espera %1$d s.</string>
+    <string name="pin_cancelar">Cerrar</string>
+
+    <string name="tab_carpetas">Carpetas</string>
+    <string name="tab_horario">Horario</string>
+    <string name="tab_red">Internet</string>
+    <string name="tab_clientes">Clientes</string>
+    <string name="tab_seguridad">Oculto</string>
+    <string name="tab_ajustes">Ajustes</string>
+
+    <string name="ayuda_rol_cliente">Sigilo Cliente (conexión directa por Internet):\n1. Concede «Acceso a todos los archivos» y «Batería sin restricciones» para sincronizar carpetas y mantener vivo el túnel saliente.\n2. Introduce la IP pública (o dominio) y el puerto TCP de tu Sigilo Servidor junto con su código temporal de 6 dígitos, o escanea directamente su código QR.\n3. No necesitas abrir ningún puerto en el teléfono Cliente: funciona tanto en datos móviles 4G/5G como en cualquier Wi-Fi.</string>
+    <string name="ayuda_rol_servidor">Sigilo Servidor (escucha directa por Internet):\n1. Define el puerto TCP del Servidor (por defecto 45920) y redirige ese puerto TCP en tu router hacia la IP local mostrada arriba.\n2. Pulsa «Detectar IP» (o escribe tu IP pública / dominio DDNS) y genera un código temporal + QR para vincular cada Cliente.\n3. Concede «Acceso a todos los archivos» y «Batería sin restricciones» para recibir archivos en /storage/emulated/0/&lt;nombre_cliente&gt;/ y explorar o reproducir en streaming cualquier Cliente en línea.</string>
+</resources>

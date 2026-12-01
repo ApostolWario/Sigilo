@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tema.Sigilo" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/violeta</item>
+        <item name="android:colorPrimaryDark">@color/fondo_claro</item>
+        <item name="android:colorAccent">@color/violeta</item>
+        <item name="android:windowBackground">@color/fondo_claro</item>
+        <item name="android:statusBarColor">@color/fondo_claro</item>
+        <item name="android:navigationBarColor">@color/lavanda_barra</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Tema.Servidor" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/verde_servidor</item>
+        <item name="android:colorPrimaryDark">@color/fondo_claro_servidor</item>
+        <item name="android:colorAccent">@color/verde_servidor</item>
+        <item name="android:windowBackground">@color/fondo_claro_servidor</item>
+        <item name="android:statusBarColor">@color/fondo_claro_servidor</item>
+        <item name="android:navigationBarColor">@color/menta_barra</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Tema.Desbloqueo" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/violeta</item>
+        <item name="android:colorPrimaryDark">@color/fondo_claro</item>
+        <item name="android:colorAccent">@color/violeta</item>
+        <item name="android:windowBackground">@color/fondo_claro</item>
+        <item name="android:statusBarColor">@color/fondo_claro</item>
+        <item name="android:navigationBarColor">@color/fondo_claro</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Tema.Transparente" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

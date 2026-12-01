@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widgetServidorRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fondo_tarjeta"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <!-- Cabecera verde esmeralda del Modo Servidor -->
+    <LinearLayout
+        android:id="@+id/widgetServidorCabecera"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/fondo_tarjeta_oscura_servidor"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="@string/widget_servidor_nombre"
+            android:src="@drawable/ic_rol_servidor" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_servidor_nombre"
+                android:textColor="@color/blanco"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtWidgetServidorResumen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="0 / 0 en línea"
+                android:textColor="@color/verde_servidor_suave_texto"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/btnWidgetServidorRefrescar"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:background="@drawable/fondo_boton_hero"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="Actualizar"
+            android:textColor="@color/verde_servidor"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Estado vacío -->
+    <TextView
+        android:id="@+id/txtWidgetServidorVacio"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:padding="8dp"
+        android:text="Sin clientes vinculados. Toca aquí para abrir Sigilo Servidor."
+        android:textColor="@color/tinta_suave"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <!-- Fila 1 -->
+    <LinearLayout
+        android:id="@+id/filaWidgetHost1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="3dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/imgWidgetHostEsfera1"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:contentDescription="Estado"
+            android:src="@drawable/esfera_desconectado" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostNombre1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/tinta"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostEstado1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/tinta_suave"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Fila 2 -->
+    <LinearLayout
+        android:id="@+id/filaWidgetHost2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="3dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/imgWidgetHostEsfera2"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:contentDescription="Estado"
+            android:src="@drawable/esfera_desconectado" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostNombre2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/tinta"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostEstado2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/tinta_suave"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Fila 3 -->
+    <LinearLayout
+        android:id="@+id/filaWidgetHost3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="3dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/imgWidgetHostEsfera3"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:contentDescription="Estado"
+            android:src="@drawable/esfera_desconectado" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostNombre3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/tinta"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostEstado3"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/tinta_suave"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Fila 4 -->
+    <LinearLayout
+        android:id="@+id/filaWidgetHost4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="3dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/imgWidgetHostEsfera4"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:contentDescription="Estado"
+            android:src="@drawable/esfera_desconectado" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostNombre4"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/tinta"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostEstado4"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/tinta_suave"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Fila 5 -->
+    <LinearLayout
+        android:id="@+id/filaWidgetHost5"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="3dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/imgWidgetHostEsfera5"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:contentDescription="Estado"
+            android:src="@drawable/esfera_desconectado" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostNombre5"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/tinta"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtWidgetHostEstado5"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/tinta_suave"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Indicador si hay más de 5 hosts -->
+    <TextView
+        android:id="@+id/txtWidgetServidorMas"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="end"
+        android:paddingEnd="4dp"
+        android:textColor="@color/verde_servidor"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</LinearLayout>

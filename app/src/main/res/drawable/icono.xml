@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1C2126"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Nube estilizada -->
+    <path
+        android:fillColor="#F2EBDD"
+        android:pathData="M34,68h42c7.7,0 14,-6.3 14,-14c0,-7.1 -5.3,-13 -12.2,-13.9C75.1,31.3 66.9,25 57,25c-10.8,0 -19.8,7.8 -21.6,18.1C28.8,44.6 24,50.5 24,57.5C24,63.3 28.5,68 34,68z" />
+    <!-- Escudo / candado naranja en el centro -->
+    <path
+        android:fillColor="#FF6A1F"
+        android:pathData="M54,41l13,5v11c0,8.2 -5.5,15.6 -13,18c-7.5,-2.4 -13,-9.8 -13,-18V46L54,41z" />
+    <path
+        android:fillColor="#1C2126"
+        android:pathData="M54,52c-2.2,0 -4,1.8 -4,4c0,1.5 0.8,2.8 2,3.5V64h4v-4.5c1.2,-0.7 2,-2 2,-3.5C58,53.8 56.2,52 54,52z" />
+</vector>

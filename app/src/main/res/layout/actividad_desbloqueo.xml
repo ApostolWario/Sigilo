@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raizDesbloqueo"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fondo_pantalla_clara"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <FrameLayout
+        android:id="@+id/chipCandadoDesbloqueo"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:background="@drawable/fondo_chip_lavanda">
+
+        <ImageView
+            android:id="@+id/imgCandadoDesbloqueo"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/pin_titulo_desbloqueo"
+            android:src="@drawable/ic_candado"
+            android:tint="@color/violeta" />
+    </FrameLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/pin_titulo_desbloqueo"
+        android:textColor="@color/tinta"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/txtMensajePin"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:text="@string/pin_subtitulo_desbloqueo"
+        android:textColor="@color/tinta_suave"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/txtPuntosPin"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:layout_marginBottom="24dp"
+        android:gravity="center"
+        android:letterSpacing="0.2"
+        android:text="○ ○ ○ ○"
+        android:textColor="@color/violeta"
+        android:textSize="28sp" />
+
+    <!-- Teclado numérico 3x4 -->
+    <LinearLayout
+        android:layout_width="284dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnPin1"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="1"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPin2"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="2"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPin3"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="3"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnPin4"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="4"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPin5"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="5"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPin6"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="6"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnPin7"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="7"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPin8"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="8"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPin9"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="9"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnPinBorrar"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_boton_secundario"
+                android:text="⌫"
+                android:textColor="@color/violeta"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/btnPin0"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_tecla_pin"
+                android:elevation="2dp"
+                android:text="0"
+                android:textColor="@color/tinta"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPinConfirmar"
+                android:layout_width="0dp"
+                android:layout_height="62dp"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_boton"
+                android:elevation="3dp"
+                android:text="OK"
+                android:textAllCaps="false"
+                android:textColor="@color/blanco"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/btnPinCancelar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:padding="12dp"
+        android:text="@string/pin_cancelar"
+        android:textColor="@color/tinta_suave"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

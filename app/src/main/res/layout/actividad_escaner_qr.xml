@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raizEscanerQr"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <TextureView
+        android:id="@+id/vistaCamaraQr"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Marco central del visor -->
+    <View
+        android:id="@+id/marcoVisorQr"
+        android:layout_width="256dp"
+        android:layout_height="256dp"
+        android:layout_gravity="center"
+        android:background="@drawable/marco_visor_qr" />
+
+    <!-- Barra superior -->
+    <LinearLayout
+        android:id="@+id/barraSuperiorQr"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="#AA12101A"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="14dp">
+
+        <Button
+            android:id="@+id/btnCerrarQr"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/fondo_boton_oscuro"
+            android:minWidth="0dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="Cerrar"
+            android:textAllCaps="false"
+            android:textColor="@color/blanco"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Escanear QR del Servidor"
+            android:textColor="@color/blanco"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnLinternaQr"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/fondo_boton_oscuro"
+            android:minWidth="0dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="Linterna"
+            android:textAllCaps="false"
+            android:textColor="@color/blanco"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Barra inferior con instrucciones / estado -->
+    <LinearLayout
+        android:id="@+id/barraInferiorQr"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#CC12101A"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="22dp">
+
+        <TextView
+            android:id="@+id/txtEstadoQr"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="Apunta al código QR que muestra el teléfono en Modo Servidor."
+            android:textColor="@color/blanco"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+</FrameLayout>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paleta principal (estética clara con violeta vibrante y acentos pastel) -->
+    <color name="violeta">#5F33E1</color>
+    <color name="violeta_oscuro">#4B23C4</color>
+    <color name="violeta_suave_texto">#E2D9FF</color>
+    <color name="violeta_profundo">#171522</color>
+    <color name="violeta_superficie_oscura">#242038</color>
+    <color name="lavanda">#EDE8FF</color>
+    <color name="lavanda_borde">#DCD3FF</color>
+    <color name="lavanda_barra">#ECE7FF</color>
+    <color name="fondo_claro">#F8F7FC</color>
+    <color name="tinta">#24252C</color>
+    <color name="tinta_suave">#6E6A7C</color>
+
+    <!-- Paleta verde esmeralda exclusiva del Modo Servidor -->
+    <color name="verde_servidor">#128C5C</color>
+    <color name="verde_servidor_oscuro">#0D6E48</color>
+    <color name="verde_servidor_suave_texto">#D2F7E7</color>
+    <color name="menta">#E6F7F0</color>
+    <color name="menta_borde">#C2EBDB</color>
+    <color name="menta_barra">#E4F6EE</color>
+    <color name="fondo_claro_servidor">#F4FBF8</color>
+
+    <!-- Acentos pastel para chips e insignias -->
+    <color name="azul_pastel">#E7F3FF</color>
+    <color name="azul_acento">#0087FF</color>
+    <color name="melocoton_pastel">#FFE9E1</color>
+    <color name="melocoton_acento">#FF7D53</color>
+    <color name="rosa_pastel">#FFE4F2</color>
+    <color name="rosa_acento">#F478B8</color>
+
+    <!-- Alias semánticos compatibles con el proyecto -->
+    <color name="hierro">#24252C</color>
+    <color name="hierro_suave">#242038</color>
+    <color name="crema">#F8F7FC</color>
+    <color name="crema_oscura">#EDE8FF</color>
+    <color name="naranja">#5F33E1</color>
+    <color name="naranja_suave">#EDE8FF</color>
+    <color name="verde_ok">#228B5B</color>
+    <color name="verde_suave">#E6F7EE</color>
+    <color name="verde_esfera_brillo">#5CF29B</color>
+    <color name="verde_esfera_centro">#22C55E</color>
+    <color name="verde_esfera_borde">#15803D</color>
+    <color name="rojo_alerta">#D64550</color>
+    <color name="rojo_suave">#FFE9EC</color>
+    <color name="rojo_esfera_brillo">#FF8A92</color>
+    <color name="rojo_esfera_centro">#EF4444</color>
+    <color name="rojo_esfera_borde">#B91C1C</color>
+    <color name="texto_suave">#6E6A7C</color>
+    <color name="texto_claro">#D8D1F5</color>
+    <color name="blanco">#FFFFFF</color>
+    <color name="fondo_icono_app">#EDE8FF</color>
+</resources>

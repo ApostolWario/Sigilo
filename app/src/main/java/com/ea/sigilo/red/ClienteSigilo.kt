@@ -1,0 +1,740 @@
+package com.ea.sigilo.red
+
+import android.content.Context
+import com.ea.sigilo.datos.BaseDatosSync
+import com.ea.sigilo.datos.CarpetaRemotaCliente
+import com.ea.sigilo.datos.DireccionSync
+import com.ea.sigilo.datos.DispositivoConfianza
+import com.ea.sigilo.datos.EntradaRemota
+import com.ea.sigilo.datos.PreferenciasSeguras
+import com.ea.sigilo.datos.RolRemoto
+import com.ea.sigilo.sincronizacion.MotorSincronizacion
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+
+data class InfoArchivoRemoto(
+    val nombre: String,
+    val tamano: Long,
+    val ultimaModificacion: Long,
+    val mimeType: String
+)
+
+data class RespuestaDirectorioRemoto(
+    val rutaActual: String,
+    val estaSincronizadaActual: Boolean,
+    val entradas: List<EntradaRemota>
+)
+
+data class ResultadoRenombradoRemoto(
+    val nuevaRuta: String,
+    val nuevoNombre: String,
+    val mimeType: String
+)
+
+data class ResultadoDescargaRemota(
+    val bytes: Long,
+    val ubicacion: String
+)
+
+data class ResultadoDisparoSyncRemota(
+    val iniciada: Boolean,
+    val sesionId: Long
+)
+
+data class EstadoSyncRemota(
+    val enCurso: Boolean,
+    val indeterminado: Boolean,
+    val porcentaje: Int,
+    val procesados: Int,
+    val totalArchivos: Int,
+    val archivoActual: String,
+    val detalle: String,
+    val cancelando: Boolean,
+    val sesionId: Long,
+    val ultimoResumen: String,
+    val ultimosSubidos: Int,
+    val ultimosActualizados: Int,
+    val ultimosErrores: Int,
+    val ultimoCancelado: Boolean
+)
+
+/**
+ * Fachada de red WAN para Sigilo:
+ * - En el APK Cliente: conecta de forma directa y saliente a la IP pública (o dominio) y puerto del Servidor
+ *   para PAIR, PING y UPLOAD_FILE.
+ * - En el APK Servidor: envía todas las órdenes remotas, streaming y PUSH_FILE_TO_CLIENT a cada Cliente
+ *   a través de su túnel inverso persistente y canales de datos bajo demanda en [ServidorSigilo].
+ */
+object ClienteSigilo {
+
+    private const val TIMEOUT_CONEXION_WAN_MS = 12_000
+    private const val TIMEOUT_LECTURA_WAN_MS = 90_000
+
+    @Volatile
+    private var socketTransferenciaActivo: Socket? = null
+
+    fun cancelarTransferenciaActiva() {
+        val s = socketTransferenciaActivo
+        socketTransferenciaActivo = null
+        try {
+            s?.close()
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Vincula este Cliente con un Servidor remoto usando su IP pública (o dominio),
+     * su puerto TCP configurado y el código temporal de 6 dígitos.
+     */
+    fun vincularConServidor(
+        context: Context,
+        hostPublico: String,
+        puerto: Int,
+        codigo6Digitos: String
+    ): DispositivoConfianza {
+        val hostLimpio = hostPublico.trim()
+        require(QrVinculacion.esDireccionValida(hostLimpio)) { "Introduce una IP pública o dominio válido." }
+        require(puerto in 1..65535) { "El puerto del Servidor debe estar entre 1 y 65535." }
+        val codigoLimpio = codigo6Digitos.filter { it.isDigit() }
+        require(codigoLimpio.length == 6) { "El código de vinculación debe tener 6 dígitos." }
+
+        val prefs = PreferenciasSeguras(context)
+        val sal = CriptoWan.generarBytesAleatorios(16)
+        val nonce = CriptoWan.codificarBase64(CriptoWan.generarBytesAleatorios(12))
+        val claveTemporal = CriptoWan.derivarClaveVinculacion(codigoLimpio, sal)
+        val prueba = CriptoWan.calcularHmac(claveTemporal, "PAIR|${prefs.idDispositivoLocal}|$nonce")
+
+        Socket().use { socket ->
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress(hostLimpio, puerto), TIMEOUT_CONEXION_WAN_MS)
+            socket.soTimeout = TIMEOUT_LECTURA_WAN_MS
+
+            val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+            val entrada = DataInputStream(BufferedInputStream(socket.getInputStream()))
+
+            ProtocoloWan.escribirJson(
+                salida,
+                JSONObject().apply {
+                    put("accion", "PAIR")
+                    put("idDispositivo", prefs.idDispositivoLocal)
+                    put("nombre", prefs.nombreDispositivoLocal)
+                    put("sal", CriptoWan.codificarBase64(sal))
+                    put("nonce", nonce)
+                    put("prueba", prueba)
+                }
+            )
+
+            val respuesta = ProtocoloWan.leerJson(entrada)
+            if (respuesta.optString("estado") != "PAIR_OK") {
+                throw IllegalStateException(respuesta.optString("mensaje", "Vinculación rechazada por el Servidor."))
+            }
+
+            val idRemoto = respuesta.getString("idDispositivo")
+            val nombreRemoto = respuesta.optString("nombre", "Servidor Sigilo")
+            val claveCifrada = CriptoWan.decodificarBase64(respuesta.getString("claveCompartidaCifrada"))
+            val claveCompartidaBytes = CriptoWan.descifrarBloqueGcm(claveTemporal, claveCifrada)
+            val claveCompartidaB64 = CriptoWan.codificarBase64(claveCompartidaBytes)
+
+            val dispositivo = DispositivoConfianza(
+                idDispositivo = idRemoto,
+                nombre = nombreRemoto,
+                ultimaIp = hostLimpio,
+                puerto = puerto,
+                claveCompartidaBase64 = claveCompartidaB64,
+                rolRemoto = RolRemoto.SERVIDOR,
+                activo = true,
+                fechaVinculacion = System.currentTimeMillis(),
+                ultimaConexion = System.currentTimeMillis()
+            )
+            BaseDatosSync.obtener(context).guardarDispositivoConfianza(dispositivo)
+            BaseDatosSync.obtener(context).registrarEvento(
+                "RED",
+                "Vinculado por Internet con el Servidor «$nombreRemoto» ($hostLimpio:$puerto)."
+            )
+            TunelClienteSigilo.iniciar(context)
+            TunelClienteSigilo.sincronizarServidores(context)
+            return dispositivo
+        }
+    }
+
+    fun probarConexion(context: Context, peer: DispositivoConfianza): String {
+        return try {
+            val resp = if (peer.rolRemoto == RolRemoto.SERVIDOR) {
+                ejecutarPingDirectoAServidor(context, peer, TIMEOUT_CONEXION_WAN_MS)
+            } else {
+                ServidorSigilo.enviarSolicitudPorTunel(peer.idDispositivo, "PING", JSONObject(), 10_000L)
+            }
+            if (resp.optString("estado") != "PONG") {
+                GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, false)
+                throw IllegalStateException(resp.optString("mensaje", "El dispositivo rechazó la conexión."))
+            }
+            val nombre = resp.optString("nombre", peer.nombre)
+            val db = BaseDatosSync.obtener(context)
+            db.actualizarDireccionDispositivo(peer.idDispositivo, peer.ultimaIp, peer.puerto, nombre)
+            db.marcarUltimaConexionDispositivo(peer.idDispositivo)
+            GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, true)
+            if (peer.rolRemoto == RolRemoto.SERVIDOR) {
+                "Conectado con $nombre (${peer.ultimaIp}:${peer.puerto})"
+            } else {
+                "Túnel activo con $nombre (${peer.ultimaIp.ifBlank { "Internet" }})"
+            }
+        } catch (e: Exception) {
+            GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, false)
+            throw e
+        }
+    }
+
+    fun comprobarEnLineaRapido(
+        context: Context,
+        peer: DispositivoConfianza,
+        timeoutMs: Int = 3_500
+    ): Boolean {
+        return try {
+            val ok = if (peer.rolRemoto == RolRemoto.SERVIDOR) {
+                if (TunelClienteSigilo.estaConectadoAServidor(peer.idDispositivo)) {
+                    true
+                } else {
+                    val resp = ejecutarPingDirectoAServidor(context, peer, timeoutMs)
+                    resp.optString("estado") == "PONG"
+                }
+            } else {
+                if (!ServidorSigilo.tieneTunelActivo(peer.idDispositivo)) {
+                    false
+                } else {
+                    val resp = ServidorSigilo.enviarSolicitudPorTunel(
+                        peer.idDispositivo,
+                        "PING",
+                        JSONObject(),
+                        timeoutMs.toLong()
+                    )
+                    resp.optString("estado") == "PONG"
+                }
+            }
+            GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, ok)
+            ok
+        } catch (_: Exception) {
+            GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, false)
+            false
+        }
+    }
+
+    /**
+     * Envía un archivo directamente desde el Cliente hacia la IP pública y puerto del Servidor (UPLOAD_FILE).
+     */
+    fun subirArchivoAServidor(
+        context: Context,
+        servidor: DispositivoConfianza,
+        carpetaRemota: String,
+        rutaRelativa: String,
+        mimeType: String,
+        tamano: Long,
+        ultimaModificacion: Long,
+        abrirEntrada: () -> InputStream?,
+        estaCancelado: () -> Boolean = { false },
+        alAvanzarBytes: ((Long) -> Unit)? = null,
+        indiceArchivo: Int = 0,
+        totalArchivos: Int = 0
+    ) {
+        if (estaCancelado()) throw TransferenciaCanceladaException()
+        val prefs = PreferenciasSeguras(context)
+        val claveBytes = CriptoWan.decodificarBase64(servidor.claveCompartidaBase64)
+        val ts = System.currentTimeMillis()
+        val nonce = CriptoWan.codificarBase64(CriptoWan.generarBytesAleatorios(12))
+        val extra = "$carpetaRemota|$rutaRelativa|$tamano"
+        val firma = CriptoWan.calcularHmac(claveBytes, "UPLOAD_FILE|${prefs.idDispositivoLocal}|$ts|$nonce|$extra")
+
+        val flujoLocal = abrirEntrada()
+            ?: throw IllegalStateException("No se pudo leer el archivo local '$rutaRelativa'.")
+
+        flujoLocal.use { input ->
+            val socket = Socket()
+            socketTransferenciaActivo = socket
+            try {
+                socket.use { s ->
+                    if (estaCancelado()) throw TransferenciaCanceladaException()
+                    s.tcpNoDelay = true
+                    s.connect(InetSocketAddress(servidor.ultimaIp.trim(), servidor.puerto), TIMEOUT_CONEXION_WAN_MS)
+                    s.soTimeout = TIMEOUT_LECTURA_WAN_MS
+
+                    val salida = DataOutputStream(BufferedOutputStream(s.getOutputStream()))
+                    val entrada = DataInputStream(BufferedInputStream(s.getInputStream()))
+
+                    ProtocoloWan.escribirJson(
+                        salida,
+                        JSONObject().apply {
+                            put("accion", "UPLOAD_FILE")
+                            put("idDispositivo", prefs.idDispositivoLocal)
+                            put("nombre", prefs.nombreDispositivoLocal)
+                            put("carpetaRemota", carpetaRemota)
+                            put("rutaRelativa", rutaRelativa)
+                            put("mimeType", mimeType)
+                            put("tamano", tamano)
+                            put("ultimaModificacion", ultimaModificacion)
+                            if (totalArchivos > 0) {
+                                put("indiceArchivo", indiceArchivo)
+                                put("totalArchivos", totalArchivos)
+                            }
+                            put("timestamp", ts)
+                            put("nonce", nonce)
+                            put("firma", firma)
+                        }
+                    )
+
+                    val respReady = ProtocoloWan.leerJson(entrada)
+                    if (respReady.optString("estado") != "READY") {
+                        throw IllegalStateException(respReady.optString("mensaje", "El Servidor rechazó el archivo."))
+                    }
+
+                    CriptoWan.enviarFlujoCifrado(
+                        salida = salida,
+                        entradaArchivo = input,
+                        claveBytes = claveBytes,
+                        estaCancelado = estaCancelado,
+                        alAvanzarBytes = alAvanzarBytes
+                    )
+
+                    val respFinal = ProtocoloWan.leerJson(entrada)
+                    if (respFinal.optString("estado") != "UPLOAD_OK") {
+                        throw IllegalStateException(respFinal.optString("mensaje", "Error confirmando la recepción."))
+                    }
+                }
+            } catch (e: TransferenciaCanceladaException) {
+                throw e
+            } catch (e: Exception) {
+                if (estaCancelado()) throw TransferenciaCanceladaException()
+                throw e
+            } finally {
+                if (socketTransferenciaActivo === socket) {
+                    socketTransferenciaActivo = null
+                }
+            }
+        }
+    }
+
+    /**
+     * Envía un archivo desde el Servidor hacia un Cliente usando un canal de datos bajo demanda
+     * iniciado por el propio Cliente (PUSH_FILE_TO_CLIENT).
+     */
+    fun enviarArchivoACliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        carpetaRemota: String,
+        rutaRelativa: String,
+        mimeType: String,
+        tamano: Long,
+        ultimaModificacion: Long,
+        abrirEntrada: () -> InputStream?,
+        estaCancelado: () -> Boolean = { false },
+        alAvanzarBytes: ((Long) -> Unit)? = null
+    ) {
+        if (estaCancelado()) throw TransferenciaCanceladaException()
+        val claveBytes = CriptoWan.decodificarBase64(cliente.claveCompartidaBase64)
+        val flujoLocal = abrirEntrada()
+            ?: throw IllegalStateException("No se pudo leer el archivo local '$rutaRelativa'.")
+
+        flujoLocal.use { input ->
+            val payload = JSONObject().apply {
+                put("carpetaRemota", carpetaRemota)
+                put("rutaRelativa", rutaRelativa)
+                put("mimeType", mimeType)
+                put("tamano", tamano)
+                put("ultimaModificacion", ultimaModificacion)
+            }
+            val canal = ServidorSigilo.abrirCanalDatosConCliente(
+                idCliente = cliente.idDispositivo,
+                accion = "PUSH_FILE_TO_CLIENT",
+                payload = payload
+            )
+            socketTransferenciaActivo = canal.socket
+            try {
+                canal.use { ch ->
+                    val respReady = ProtocoloWan.leerJson(ch.entrada)
+                    if (respReady.optString("estado") != "READY") {
+                        throw IllegalStateException(respReady.optString("mensaje", "El Cliente rechazó el archivo."))
+                    }
+
+                    CriptoWan.enviarFlujoCifrado(
+                        salida = ch.salida,
+                        entradaArchivo = input,
+                        claveBytes = claveBytes,
+                        estaCancelado = estaCancelado,
+                        alAvanzarBytes = alAvanzarBytes
+                    )
+
+                    val respFinal = ProtocoloWan.leerJson(ch.entrada)
+                    if (respFinal.optString("estado") != "UPLOAD_OK") {
+                        throw IllegalStateException(respFinal.optString("mensaje", "Error confirmando la recepción en Cliente."))
+                    }
+                }
+            } catch (e: TransferenciaCanceladaException) {
+                throw e
+            } catch (e: Exception) {
+                if (estaCancelado()) throw TransferenciaCanceladaException()
+                throw e
+            } finally {
+                if (socketTransferenciaActivo === canal.socket) {
+                    socketTransferenciaActivo = null
+                }
+            }
+        }
+    }
+
+    // --- Exploración y gestión remota del Cliente desde el Servidor (vía túnel inverso) ---
+
+    fun listarDirectorioRemoto(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String
+    ): RespuestaDirectorioRemoto {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "LIST_DIR",
+            JSONObject().put("rutaRelativa", rutaRelativa)
+        )
+        if (resp.optString("estado") != "DIR_OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo listar el directorio remoto."))
+        }
+        val arr = resp.optJSONArray("entradas")
+        val lista = mutableListOf<EntradaRemota>()
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                lista.add(
+                    EntradaRemota(
+                        nombre = o.getString("nombre"),
+                        rutaRelativa = o.getString("rutaRelativa"),
+                        esDirectorio = o.optBoolean("esDirectorio", false),
+                        tamano = o.optLong("tamano", 0L),
+                        ultimaModificacion = o.optLong("ultimaModificacion", 0L),
+                        mimeType = o.optString("mimeType", "application/octet-stream"),
+                        estaSincronizada = o.optBoolean("estaSincronizada", false)
+                    )
+                )
+            }
+        }
+        return RespuestaDirectorioRemoto(
+            rutaActual = resp.optString("rutaActual", rutaRelativa),
+            estaSincronizadaActual = resp.optBoolean("estaSincronizadaActual", false),
+            entradas = lista
+        )
+    }
+
+    fun listarCarpetasSyncDeCliente(
+        context: Context,
+        cliente: DispositivoConfianza
+    ): List<CarpetaRemotaCliente> {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(cliente.idDispositivo, "LIST_SYNC_FOLDERS")
+        if (resp.optString("estado") != "FOLDERS_OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudieron consultar las carpetas del Cliente."))
+        }
+        val arr = resp.optJSONArray("carpetas")
+        val lista = mutableListOf<CarpetaRemotaCliente>()
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                lista.add(
+                    CarpetaRemotaCliente(
+                        id = o.getLong("id"),
+                        rutaLocal = o.optString("rutaLocal"),
+                        nombreMostrar = o.optString("nombreMostrar"),
+                        carpetaRemota = o.optString("carpetaRemota"),
+                        direccionSync = DireccionSync.desdeCodigo(o.optString("direccionSync")),
+                        modoCaliente = o.optBoolean("modoCaliente", true),
+                        activa = o.optBoolean("activa", true),
+                        archivosSubidos = o.optInt("archivosSubidos", 0),
+                        estadoUltimo = o.optString("estadoUltimo", "")
+                    )
+                )
+            }
+        }
+        return lista
+    }
+
+    fun anadirCarpetaSyncEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String,
+        direccion: DireccionSync = DireccionSync.CLIENTE_A_SERVIDOR
+    ) {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "ADD_SYNC_FOLDER",
+            JSONObject().apply {
+                put("rutaRelativa", rutaRelativa)
+                put("direccionSync", direccion.codigo)
+            }
+        )
+        if (resp.optString("estado") != "OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo añadir la carpeta en el Cliente."))
+        }
+    }
+
+    fun eliminarCarpetaSyncEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        carpetaId: Long = -1L,
+        rutaRelativa: String = ""
+    ) {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "REMOVE_SYNC_FOLDER",
+            JSONObject().apply {
+                put("carpetaId", carpetaId)
+                put("rutaRelativa", rutaRelativa)
+            }
+        )
+        if (resp.optString("estado") != "OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo eliminar la carpeta del Cliente."))
+        }
+    }
+
+    fun cambiarDireccionSyncEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        carpetaId: Long,
+        nuevaDireccion: DireccionSync
+    ) {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "SET_SYNC_DIRECTION",
+            JSONObject().apply {
+                put("carpetaId", carpetaId)
+                put("direccionSync", nuevaDireccion.codigo)
+            }
+        )
+        if (resp.optString("estado") != "OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo cambiar la dirección de sincronización."))
+        }
+    }
+
+    fun solicitarSincronizacionACliente(
+        context: Context,
+        cliente: DispositivoConfianza
+    ): ResultadoDisparoSyncRemota {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(cliente.idDispositivo, "TRIGGER_SYNC")
+        val estado = resp.optString("estado")
+        if (estado != "SYNC_STARTED" && estado != "ALREADY_RUNNING") {
+            throw IllegalStateException(resp.optString("mensaje", "El Cliente rechazó iniciar la sincronización."))
+        }
+        BaseDatosSync.obtener(context).marcarUltimaConexionDispositivo(cliente.idDispositivo)
+        return ResultadoDisparoSyncRemota(
+            iniciada = estado == "SYNC_STARTED",
+            sesionId = resp.optLong("sesionId", 0L)
+        )
+    }
+
+    fun consultarEstadoSyncCliente(
+        context: Context,
+        cliente: DispositivoConfianza
+    ): EstadoSyncRemota {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(cliente.idDispositivo, "GET_SYNC_STATUS")
+        if (resp.optString("estado") != "SYNC_STATUS_OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo consultar el progreso del Cliente."))
+        }
+        return EstadoSyncRemota(
+            enCurso = resp.optBoolean("enCurso", false),
+            indeterminado = resp.optBoolean("indeterminado", true),
+            porcentaje = resp.optInt("porcentaje", 0),
+            procesados = resp.optInt("procesados", 0),
+            totalArchivos = resp.optInt("totalArchivos", 0),
+            archivoActual = resp.optString("archivoActual", ""),
+            detalle = resp.optString("detalle", ""),
+            cancelando = resp.optBoolean("cancelando", false),
+            sesionId = resp.optLong("sesionId", 0L),
+            ultimoResumen = resp.optString("ultimoResumen", ""),
+            ultimosSubidos = resp.optInt("ultimosSubidos", 0),
+            ultimosActualizados = resp.optInt("ultimosActualizados", 0),
+            ultimosErrores = resp.optInt("ultimosErrores", 0),
+            ultimoCancelado = resp.optBoolean("ultimoCancelado", false)
+        )
+    }
+
+    fun cancelarSyncEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza
+    ) {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(cliente.idDispositivo, "CANCEL_SYNC")
+        if (resp.optString("estado") != "CANCEL_OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo cancelar en el Cliente."))
+        }
+    }
+
+    fun eliminarArchivoRemoto(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String
+    ) {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "DELETE_FILE",
+            JSONObject().put("rutaRelativa", rutaRelativa)
+        )
+        if (resp.optString("estado") != "OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo eliminar el archivo remoto."))
+        }
+    }
+
+    fun renombrarArchivoRemoto(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String,
+        nuevoNombre: String
+    ): ResultadoRenombradoRemoto {
+        val limpio = nuevoNombre.trim()
+        require(limpio.isNotEmpty()) { "El nuevo nombre no puede estar vacío." }
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "RENAME_FILE",
+            JSONObject().apply {
+                put("rutaRelativa", rutaRelativa)
+                put("nuevoNombre", limpio)
+            }
+        )
+        if (resp.optString("estado") != "RENAME_OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo renombrar el elemento remoto."))
+        }
+        return ResultadoRenombradoRemoto(
+            nuevaRuta = resp.optString("nuevaRuta", rutaRelativa),
+            nuevoNombre = resp.optString("nuevoNombre", limpio),
+            mimeType = resp.optString("mimeType", "application/octet-stream")
+        )
+    }
+
+    fun descargarArchivoRemoto(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String
+    ): ResultadoDescargaRemota {
+        val info = obtenerInfoArchivoRemoto(context, cliente, rutaRelativa)
+        val (bytes, ubicacion) = ServidorSigilo.guardarArchivoDescargado(
+            context = context,
+            nombreCliente = cliente.nombre,
+            nombreArchivo = info.nombre,
+            mimeType = info.mimeType,
+            ultimaModificacion = info.ultimaModificacion
+        ) { destino ->
+            descargarRangoAFlujo(
+                context = context,
+                cliente = cliente,
+                rutaRelativa = rutaRelativa,
+                offset = 0L,
+                longitud = info.tamano,
+                destino = destino
+            )
+        }
+        val db = BaseDatosSync.obtener(context)
+        db.marcarUltimaConexionDispositivo(cliente.idDispositivo)
+        db.registrarEvento("DESCARGA", "${cliente.nombre} → ${info.nombre} (${bytes / 1024L} KB)")
+        MotorSincronizacion.notificarCambiosUi(context)
+        return ResultadoDescargaRemota(bytes = bytes, ubicacion = ubicacion)
+    }
+
+    fun obtenerMiniaturaRemota(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String
+    ): ByteArray? {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "GET_THUMBNAIL",
+            JSONObject().put("rutaRelativa", rutaRelativa),
+            timeoutMs = 25_000L
+        )
+        if (resp.optString("estado") != "THUMB_OK") return null
+        val cifrado = CriptoWan.decodificarBase64(resp.getString("datosCifrados"))
+        val claveBytes = CriptoWan.decodificarBase64(cliente.claveCompartidaBase64)
+        return CriptoWan.descifrarBloqueGcm(claveBytes, cifrado)
+    }
+
+    fun obtenerInfoArchivoRemoto(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String
+    ): InfoArchivoRemoto {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "GET_FILE_INFO",
+            JSONObject().put("rutaRelativa", rutaRelativa)
+        )
+        if (resp.optString("estado") != "INFO_OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo consultar el archivo remoto."))
+        }
+        return InfoArchivoRemoto(
+            nombre = resp.optString("nombre", rutaRelativa.substringAfterLast('/')),
+            tamano = resp.optLong("tamano", 0L),
+            ultimaModificacion = resp.optLong("ultimaModificacion", 0L),
+            mimeType = resp.optString("mimeType", "application/octet-stream")
+        )
+    }
+
+    /**
+     * Descarga en streaming un rango cifrado desde el Cliente abriendo un canal de datos bajo demanda.
+     */
+    fun descargarRangoAFlujo(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String,
+        offset: Long,
+        longitud: Long,
+        destino: OutputStream
+    ): Long {
+        val claveBytes = CriptoWan.decodificarBase64(cliente.claveCompartidaBase64)
+        val payload = JSONObject().apply {
+            put("rutaRelativa", rutaRelativa)
+            put("offset", offset)
+            put("longitud", longitud)
+        }
+        val canal = ServidorSigilo.abrirCanalDatosConCliente(
+            idCliente = cliente.idDispositivo,
+            accion = "GET_FILE_RANGE",
+            payload = payload
+        )
+        canal.use { ch ->
+            val resp = ProtocoloWan.leerJson(ch.entrada)
+            if (resp.optString("estado") != "RANGE_OK") {
+                throw IllegalStateException(resp.optString("mensaje", "Error en streaming remoto."))
+            }
+            return CriptoWan.recibirFlujoCifrado(ch.entrada, destino, claveBytes)
+        }
+    }
+
+    private fun ejecutarPingDirectoAServidor(
+        context: Context,
+        servidor: DispositivoConfianza,
+        timeoutMs: Int
+    ): JSONObject {
+        val prefs = PreferenciasSeguras(context)
+        val claveBytes = CriptoWan.decodificarBase64(servidor.claveCompartidaBase64)
+        val ts = System.currentTimeMillis()
+        val nonce = CriptoWan.codificarBase64(CriptoWan.generarBytesAleatorios(12))
+        val firma = CriptoWan.calcularHmac(claveBytes, "PING|${prefs.idDispositivoLocal}|$ts|$nonce|")
+
+        Socket().use { socket ->
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress(servidor.ultimaIp.trim(), servidor.puerto), timeoutMs)
+            socket.soTimeout = timeoutMs
+
+            val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+            val entrada = DataInputStream(BufferedInputStream(socket.getInputStream()))
+            ProtocoloWan.escribirJson(
+                salida,
+                JSONObject().apply {
+                    put("accion", "PING")
+                    put("idDispositivo", prefs.idDispositivoLocal)
+                    put("nombre", prefs.nombreDispositivoLocal)
+                    put("timestamp", ts)
+                    put("nonce", nonce)
+                    put("firma", firma)
+                }
+            )
+            return ProtocoloWan.leerJson(entrada)
+        }
+    }
+}

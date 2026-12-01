@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raizVisor"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/violeta_profundo"
+    android:orientation="vertical">
+
+    <!-- Barra superior -->
+    <LinearLayout
+        android:id="@+id/barraSuperiorVisor"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/violeta_superficie_oscura"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="12dp">
+
+        <Button
+            android:id="@+id/btnCerrarVisor"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/fondo_boton_oscuro"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="← Cerrar"
+            android:textAllCaps="false"
+            android:textColor="@color/blanco"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtTituloVisor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:maxLines="1"
+                android:text="Archivo"
+                android:textColor="@color/blanco"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtContadorVisor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="1 / 1"
+                android:textColor="@color/violeta_suave_texto"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Área multimedia con soporte de deslizamiento horizontal -->
+    <FrameLayout
+        android:id="@+id/contenedorVisorMedia"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/imgVisorFoto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Vista previa"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <VideoView
+            android:id="@+id/videoVisorStream"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/progresoVisor"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center"
+            android:indeterminateTint="@color/violeta" />
+
+        <TextView
+            android:id="@+id/txtErrorVisor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:padding="24dp"
+            android:textColor="@color/violeta_suave_texto"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Barra inferior de navegación y acciones remotas -->
+    <LinearLayout
+        android:id="@+id/barraInferiorVisor"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/violeta_superficie_oscura"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="10dp">
+
+        <Button
+            android:id="@+id/btnAnteriorVisor"
+            android:layout_width="40dp"
+            android:layout_height="38dp"
+            android:background="@drawable/fondo_boton_oscuro"
+            android:text="‹"
+            android:textColor="@color/blanco"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnDescargarVisor"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/fondo_boton"
+            android:text="Descargar"
+            android:textAllCaps="false"
+            android:textColor="@color/blanco"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnRenombrarVisor"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/fondo_boton_oscuro"
+            android:text="Renombrar"
+            android:textAllCaps="false"
+            android:textColor="@color/blanco"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnEliminarVisor"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/fondo_boton_oscuro"
+            android:text="Eliminar"
+            android:textAllCaps="false"
+            android:textColor="@color/melocoton_acento"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnSiguienteVisor"
+            android:layout_width="40dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/fondo_boton_oscuro"
+            android:text="›"
+            android:textColor="@color/blanco"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>
