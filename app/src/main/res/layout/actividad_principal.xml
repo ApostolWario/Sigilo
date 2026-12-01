@@ -209,23 +209,47 @@
                             android:orientation="vertical"
                             android:paddingEnd="12dp">
 
-                            <TextView
-                                android:id="@+id/txtResumenRed"
+                            <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Internet: sin Servidor vinculado"
-                                android:textColor="@color/blanco"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <View
+                                    android:id="@+id/indicadorHeroCliente"
+                                    android:layout_width="13dp"
+                                    android:layout_height="13dp"
+                                    android:layout_marginEnd="8dp"
+                                    android:background="@drawable/esfera_desconectado" />
+
+                                <TextView
+                                    android:id="@+id/txtResumenRed"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="Servidor: sin vincular"
+                                    android:textColor="@color/blanco"
+                                    android:textSize="15sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/txtUltimaVezHeroCliente"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Última vez visto: nunca"
+                                android:textColor="@color/violeta_suave_texto"
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/txtResumenSync"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="2dp"
                                 android:text="Sin sincronizaciones todavía"
                                 android:textColor="@color/violeta_suave_texto"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -465,310 +489,7 @@
                     android:orientation="vertical" />
             </LinearLayout>
 
-            <!-- ================= PANEL 2: HORARIO Y EXCLUSIONES (APK Cliente) ================= -->
-            <LinearLayout
-                android:id="@+id/panelHorario"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/fondo_tarjeta"
-                    android:elevation="2dp"
-                    android:orientation="vertical"
-                    android:padding="18dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <FrameLayout
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
-                            android:background="@drawable/fondo_chip_melocoton">
-
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="Exclusiones"
-                                android:src="@drawable/ic_archivo"
-                                android:tint="@color/melocoton_acento" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="Exclusiones de sincronización"
-                                android:textColor="@color/tinta"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Omite archivos por comodín y directorios completos"
-                                android:textColor="@color/tinta_suave"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="Extensiones o archivos a obviar (comodines * y ?):"
-                        android:textColor="@color/tinta"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <EditText
-                        android:id="@+id/edtPatronesExcluidos"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/fondo_input"
-                        android:gravity="top|start"
-                        android:hint="Ej: *.pdf, *.tmp, *.log, thumb_*"
-                        android:inputType="textMultiLine"
-                        android:minLines="2"
-                        android:padding="12dp"
-                        android:textColor="@color/tinta"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Directorios a omitir (nombre o ruta relativa):"
-                        android:textColor="@color/tinta"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <EditText
-                        android:id="@+id/edtDirectoriosExcluidos"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/fondo_input"
-                        android:gravity="top|start"
-                        android:hint="Ej: .thumbnails, cache, WhatsApp/Backups"
-                        android:inputType="textMultiLine"
-                        android:minLines="2"
-                        android:padding="12dp"
-                        android:textColor="@color/tinta"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Separa varios valores con comas o saltos de línea. No distingue mayúsculas."
-                        android:textColor="@color/tinta_suave"
-                        android:textSize="11sp" />
-
-                    <Button
-                        android:id="@+id/btnGuardarExclusiones"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/fondo_boton"
-                        android:text="Guardar exclusiones"
-                        android:textAllCaps="false"
-                        android:textColor="@color/blanco"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/fondo_tarjeta"
-                    android:elevation="2dp"
-                    android:orientation="vertical"
-                    android:padding="18dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <FrameLayout
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
-                            android:background="@drawable/fondo_chip_azul">
-
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="Horario"
-                                android:src="@drawable/ic_nota_discreta"
-                                android:tint="@color/azul_acento" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="Tareas programadas"
-                                android:textColor="@color/tinta"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/txtResumenHorario"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Desactivada"
-                                android:textColor="@color/tinta_suave"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-
-                        <Switch
-                            android:id="@+id/swProgramacionActiva"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
-                    </LinearLayout>
-
-                    <RadioGroup
-                        android:id="@+id/rgModoHorario"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:orientation="horizontal">
-
-                        <RadioButton
-                            android:id="@+id/rbModoIntervalo"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:checked="true"
-                            android:text="Por intervalo"
-                            android:textColor="@color/tinta" />
-
-                        <RadioButton
-                            android:id="@+id/rbModoDiaria"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Hora diaria fija"
-                            android:textColor="@color/tinta" />
-                    </RadioGroup>
-
-                    <LinearLayout
-                        android:id="@+id/filaIntervalo"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Frecuencia:"
-                            android:textColor="@color/tinta"
-                            android:textSize="14sp" />
-
-                        <Spinner
-                            android:id="@+id/spIntervalo"
-                            android:layout_width="0dp"
-                            android:layout_height="44dp"
-                            android:layout_marginStart="12dp"
-                            android:layout_weight="1" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/filaHoraDiaria"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Hora diaria de respaldo:"
-                            android:textColor="@color/tinta"
-                            android:textSize="14sp" />
-
-                        <Button
-                            android:id="@+id/btnElegirHora"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:background="@drawable/fondo_boton_secundario"
-                            android:paddingStart="16dp"
-                            android:paddingEnd="16dp"
-                            android:text="03:00"
-                            android:textColor="@color/violeta"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <Switch
-                        android:id="@+id/swSoloWifi"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Solo con Wi-Fi (desactivar para usar datos 4G/5G)"
-                        android:textColor="@color/tinta" />
-
-                    <Switch
-                        android:id="@+id/swSoloCargando"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Solo mientras carga"
-                        android:textColor="@color/tinta" />
-
-                    <Switch
-                        android:id="@+id/swIniciarSistema"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Reactivar túnel y tareas al encender el teléfono"
-                        android:textColor="@color/tinta" />
-
-                    <Button
-                        android:id="@+id/btnGuardarHorario"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="16dp"
-                        android:background="@drawable/fondo_boton"
-                        android:text="Aplicar programación"
-                        android:textAllCaps="false"
-                        android:textColor="@color/blanco"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- ================= PANEL 3: CONEXIÓN INTERNET ================= -->
+            <!-- ================= PANEL 2: CONEXIÓN INTERNET ================= -->
             <LinearLayout
                 android:id="@+id/panelRed"
                 android:layout_width="match_parent"
@@ -1773,9 +1494,9 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Ocultación y Widget (exclusivo APK Cliente) -->
+                <!-- Preferencias generales del Cliente -->
                 <LinearLayout
-                    android:id="@+id/tarjetaOcultacionWidget"
+                    android:id="@+id/tarjetaPreferenciasCliente"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="14dp"
@@ -1784,148 +1505,37 @@
                     android:orientation="vertical"
                     android:padding="18dp">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <FrameLayout
-                            android:id="@+id/chipWidgetSeguridad"
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
-                            android:background="@drawable/fondo_chip_lavanda">
-
-                            <ImageView
-                                android:id="@+id/imgWidgetSeguridad"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="Widget"
-                                android:src="@drawable/ic_nota_discreta"
-                                android:tint="@color/violeta" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="Ocultación y Widget"
-                                android:textColor="@color/tinta"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/txtEstadoWidgets"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Widgets activos en inicio: 0"
-                                android:textColor="@color/tinta_suave"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnFijarWidget"
-                        android:layout_width="match_parent"
-                        android:layout_height="42dp"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/fondo_boton_secundario"
-                        android:text="Añadir widget a la pantalla de inicio"
-                        android:textAllCaps="false"
-                        android:textColor="@color/violeta"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Apariencia del widget"
-                        android:textColor="@color/tinta_suave"
-                        android:textSize="12sp" />
-
-                    <Spinner
-                        android:id="@+id/spEstiloWidget"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="4dp" />
-
-                    <EditText
-                        android:id="@+id/edtTituloWidget"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/fondo_input"
-                        android:hint="Título discreto del widget (ej. Notas rápidas)"
-                        android:inputType="text"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
+                        android:text="Opciones del Cliente"
                         android:textColor="@color/tinta"
-                        android:textSize="13sp" />
-
-                    <Button
-                        android:id="@+id/btnGuardarWidget"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/fondo_boton_secundario"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp"
-                        android:text="Actualizar widget"
-                        android:textAllCaps="false"
-                        android:textColor="@color/violeta"
-                        android:textSize="13sp"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
 
                     <Switch
-                        android:id="@+id/swOcultarIcono"
+                        android:id="@+id/swSoloWifi"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="Ocultar icono en el launcher"
-                        android:textColor="@color/tinta"
-                        android:textStyle="bold" />
+                        android:layout_marginTop="12dp"
+                        android:text="Sincronizar solo con Wi-Fi"
+                        android:textColor="@color/tinta" />
 
-                    <TextView
+                    <Switch
+                        android:id="@+id/swIniciarSistema"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Requiere tener un PIN definido. Coloca antes el widget en tu pantalla de inicio para volver a abrir Sigilo mediante tu PIN."
-                        android:textColor="@color/tinta_suave"
-                        android:textSize="12sp" />
+                        android:layout_marginTop="10dp"
+                        android:text="Reconectar túnel al iniciar el dispositivo"
+                        android:textColor="@color/tinta" />
 
                     <Switch
                         android:id="@+id/swBloquearCapturas"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="10dp"
                         android:text="Bloquear capturas y vista previa en recientes"
                         android:textColor="@color/tinta" />
-
-                    <Switch
-                        android:id="@+id/swCamuflajeDiagnostico"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Camuflaje diagnóstico (texto ilegible)"
-                        android:textColor="@color/tinta"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Disfraza toda la interfaz como un informe técnico y bloquea todos los botones. Mantén pulsado el icono superior 3 segundos para revelar el texto y desbloquear los controles."
-                        android:textColor="@color/tinta_suave"
-                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <!-- Registro de actividad -->
@@ -2010,17 +1620,6 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tabHorario"
-                android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:text="@string/tab_horario"
-                android:textColor="@color/tinta_suave"
-                android:textSize="12sp" />
-
-            <TextView
                 android:id="@+id/tabClientesServidor"
                 android:layout_width="0dp"
                 android:layout_height="38dp"
@@ -2053,7 +1652,7 @@
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:text="@string/tab_seguridad"
+                android:text="@string/tab_ajustes"
                 android:textColor="@color/tinta_suave"
                 android:textSize="12sp" />
         </LinearLayout>

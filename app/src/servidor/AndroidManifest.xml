@@ -14,7 +14,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Explorador remoto de directorios, miniaturas y carpetas sincronizadas de cada Cliente -->
+        <!-- Ventana de detalle de un Cliente vinculado (estado, exploración, subida y sincronización) -->
+        <activity
+            android:name=".red.ActividadDetalleCliente"
+            android:exported="false" />
+
+        <!-- Explorador remoto de carpetas autorizadas, miniaturas y gestión de archivos de cada Cliente -->
         <activity
             android:name=".red.ActividadExploradorRemoto"
             android:exported="false" />

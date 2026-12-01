@@ -1,6 +1,8 @@
 package com.ea.sigilo.red
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaRemotaCliente
 import com.ea.sigilo.datos.DireccionSync
@@ -8,6 +10,7 @@ import com.ea.sigilo.datos.DispositivoConfianza
 import com.ea.sigilo.datos.EntradaRemota
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RolRemoto
+import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -332,7 +335,8 @@ object ClienteSigilo {
         ultimaModificacion: Long,
         abrirEntrada: () -> InputStream?,
         estaCancelado: () -> Boolean = { false },
-        alAvanzarBytes: ((Long) -> Unit)? = null
+        alAvanzarBytes: ((Long) -> Unit)? = null,
+        subidaDirecta: Boolean = false
     ) {
         if (estaCancelado()) throw TransferenciaCanceladaException()
         val claveBytes = CriptoWan.decodificarBase64(cliente.claveCompartidaBase64)
@@ -346,6 +350,7 @@ object ClienteSigilo {
                 put("mimeType", mimeType)
                 put("tamano", tamano)
                 put("ultimaModificacion", ultimaModificacion)
+                put("subidaDirecta", subidaDirecta)
             }
             val canal = ServidorSigilo.abrirCanalDatosConCliente(
                 idCliente = cliente.idDispositivo,
@@ -384,6 +389,66 @@ object ClienteSigilo {
                 }
             }
         }
+    }
+
+    /**
+     * Sube un archivo elegido localmente en el Servidor (mediante ACTION_OPEN_DOCUMENT)
+     * directamente a una carpeta autorizada (y subcarpeta opcional) del Cliente.
+     */
+    fun subirArchivoDesdeUriACliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        carpetaRemota: String,
+        subrutaRelativa: String,
+        uriLocal: Uri,
+        alAvanzarBytes: ((Long, Long) -> Unit)? = null
+    ): Pair<String, Long> {
+        var nombreArchivo = ""
+        var tamano = -1L
+        try {
+            context.contentResolver.query(
+                uriLocal,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idxNombre = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val idxTam = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (idxNombre >= 0) nombreArchivo = cursor.getString(idxNombre).orEmpty()
+                    if (idxTam >= 0 && !cursor.isNull(idxTam)) tamano = cursor.getLong(idxTam)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        val nombreLimpio = ProtocoloWan.sanitizarSegmento(
+            nombreArchivo.ifBlank { uriLocal.lastPathSegment?.substringAfterLast('/') ?: "archivo" }
+        )
+        val mime = context.contentResolver.getType(uriLocal)
+            ?.takeIf { it.isNotBlank() }
+            ?: ExploradorSaf.deducirMimeType(nombreLimpio)
+        val subLimpia = ExploradorSaf.normalizarRutaRelativa(subrutaRelativa)
+        val rutaRelativa = if (subLimpia.isEmpty()) nombreLimpio else "$subLimpia/$nombreLimpio"
+
+        enviarArchivoACliente(
+            context = context,
+            cliente = cliente,
+            carpetaRemota = carpetaRemota,
+            rutaRelativa = rutaRelativa,
+            mimeType = mime,
+            tamano = tamano.coerceAtLeast(0L),
+            ultimaModificacion = System.currentTimeMillis(),
+            abrirEntrada = { context.contentResolver.openInputStream(uriLocal) },
+            alAvanzarBytes = { enviados -> alAvanzarBytes?.invoke(enviados, tamano) },
+            subidaDirecta = true
+        )
+
+        val db = BaseDatosSync.obtener(context)
+        db.marcarUltimaConexionDispositivo(cliente.idDispositivo)
+        db.registrarEvento("ENVIADO", "Subido a ${cliente.nombre}: $carpetaRemota/$rutaRelativa")
+        MotorSincronizacion.notificarCambiosUi(context)
+        return nombreLimpio to tamano.coerceAtLeast(0L)
     }
 
     // --- Exploración y gestión remota del Cliente desde el Servidor (vía túnel inverso) ---
@@ -455,44 +520,6 @@ object ClienteSigilo {
             }
         }
         return lista
-    }
-
-    fun anadirCarpetaSyncEnCliente(
-        context: Context,
-        cliente: DispositivoConfianza,
-        rutaRelativa: String,
-        direccion: DireccionSync = DireccionSync.CLIENTE_A_SERVIDOR
-    ) {
-        val resp = ServidorSigilo.enviarSolicitudPorTunel(
-            cliente.idDispositivo,
-            "ADD_SYNC_FOLDER",
-            JSONObject().apply {
-                put("rutaRelativa", rutaRelativa)
-                put("direccionSync", direccion.codigo)
-            }
-        )
-        if (resp.optString("estado") != "OK") {
-            throw IllegalStateException(resp.optString("mensaje", "No se pudo añadir la carpeta en el Cliente."))
-        }
-    }
-
-    fun eliminarCarpetaSyncEnCliente(
-        context: Context,
-        cliente: DispositivoConfianza,
-        carpetaId: Long = -1L,
-        rutaRelativa: String = ""
-    ) {
-        val resp = ServidorSigilo.enviarSolicitudPorTunel(
-            cliente.idDispositivo,
-            "REMOVE_SYNC_FOLDER",
-            JSONObject().apply {
-                put("carpetaId", carpetaId)
-                put("rutaRelativa", rutaRelativa)
-            }
-        )
-        if (resp.optString("estado") != "OK") {
-            throw IllegalStateException(resp.optString("mensaje", "No se pudo eliminar la carpeta del Cliente."))
-        }
     }
 
     fun cambiarDireccionSyncEnCliente(

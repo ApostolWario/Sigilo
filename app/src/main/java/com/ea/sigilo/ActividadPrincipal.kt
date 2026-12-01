@@ -3,7 +3,6 @@ package com.ea.sigilo
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -17,32 +16,25 @@ import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
 import com.ea.sigilo.datos.DispositivoConfianza
-import com.ea.sigilo.datos.EstiloWidget
-import com.ea.sigilo.datos.ModoProgramacion
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RolRemoto
 import com.ea.sigilo.datos.SesionBloqueo
+import com.ea.sigilo.red.ActividadDetalleCliente
 import com.ea.sigilo.red.ActividadEscanerQr
 import com.ea.sigilo.red.ActividadExploradorRemoto
 import com.ea.sigilo.red.CacheStreamServidor
@@ -55,13 +47,10 @@ import com.ea.sigilo.red.QrVinculacion
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TunelClienteSigilo
 import com.ea.sigilo.seguridad.ActividadDesbloqueo
-import com.ea.sigilo.seguridad.CamuflajeDiagnostico
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
 import com.ea.sigilo.seguridad.GestorVisibilidad
 import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
-import com.ea.sigilo.sincronizacion.ProgramadorSync
-import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,11 +59,12 @@ import java.util.concurrent.Executors
 
 /**
  * Pantalla principal de Sigilo. Se adapta automáticamente al APK instalado:
- * - Sigilo Cliente (violeta): carpetas locales, horario/exclusiones, conexión directa a IP pública + puerto + QR,
- *   túnel inverso saliente, modo oculto con PIN, camuflaje diagnóstico y widgets discretos.
+ * - Sigilo Cliente (violeta): estado en vivo del Servidor (esfera verde/roja y última conexión),
+ *   carpetas locales autorizadas, validación de permisos y batería, vinculación por IP/puerto/QR,
+ *   actualizaciones y ajustes.
  * - Sigilo Servidor (verde esmeralda): puerto TCP configurable, detección/edición de IP pública o DDNS,
- *   generación de código y QR, supervisión de Clientes en línea, sincronización remota, explorador/streaming
- *   con caché LRU vaciable y widget «Hosts en línea».
+ *   generación de código y QR, lista de Clientes en línea con acceso al panel de detalle de cada Cliente,
+ *   explorador de carpetas autorizadas, subida directa de archivos y widget «Hosts en línea».
  */
 class ActividadPrincipal : Activity() {
 
@@ -85,18 +75,6 @@ class ActividadPrincipal : Activity() {
     private val ejecutor = Executors.newCachedThreadPool()
     private val handler = Handler(Looper.getMainLooper())
     private var pestanaActual: Int = TAB_CARPETAS
-
-    // Camuflaje diagnóstico (Cliente)
-    private var camuflajeReveladoTemporal: Boolean = false
-    private var revelandoPorPulsacionLarga: Boolean = false
-    private val runnableRevelarCamuflaje = Runnable {
-        if (revelandoPorPulsacionLarga) {
-            revelandoPorPulsacionLarga = false
-            camuflajeReveladoTemporal = true
-            aplicarCamuflajeSiCorresponde()
-            Toast.makeText(this, "Interfaz revelada temporalmente.", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     // Cabecera y progreso persistente
     private lateinit var raizPrincipal: View
@@ -114,21 +92,21 @@ class ActividadPrincipal : Activity() {
 
     // Paneles
     private lateinit var panelCarpetas: View
-    private lateinit var panelHorario: View
     private lateinit var panelRed: View
     private lateinit var panelSeguridad: View
 
     // Navegación inferior
     private lateinit var barraInferiorNav: View
     private lateinit var tabCarpetas: TextView
-    private lateinit var tabHorario: TextView
     private lateinit var tabClientesServidor: TextView
     private lateinit var tabRed: TextView
     private lateinit var tabSeguridad: TextView
     private lateinit var btnFabAccionRapida: TextView
 
-    // Panel 1: Carpetas (Cliente)
+    // Panel 1: Carpetas autorizadas y estado (Cliente)
+    private lateinit var indicadorHeroCliente: View
     private lateinit var txtResumenRed: TextView
+    private lateinit var txtUltimaVezHeroCliente: TextView
     private lateinit var txtResumenSync: TextView
     private lateinit var txtAnilloCarpetas: TextView
     private lateinit var btnSincronizarTodo: Button
@@ -139,23 +117,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtSinCarpetas: TextView
     private lateinit var contenedorCarpetas: LinearLayout
 
-    // Panel 2: Horario y exclusiones (Cliente)
-    private lateinit var edtPatronesExcluidos: EditText
-    private lateinit var edtDirectoriosExcluidos: EditText
-    private lateinit var txtResumenHorario: TextView
-    private lateinit var swProgramacionActiva: Switch
-    private lateinit var rgModoHorario: RadioGroup
-    private lateinit var rbModoIntervalo: RadioButton
-    private lateinit var rbModoDiaria: RadioButton
-    private lateinit var filaIntervalo: View
-    private lateinit var spIntervalo: Spinner
-    private lateinit var filaHoraDiaria: View
-    private lateinit var btnElegirHora: Button
-    private lateinit var swSoloWifi: Switch
-    private lateinit var swSoloCargando: Switch
-    private lateinit var swIniciarSistema: Switch
-
-    // Panel 3: Conexión Internet (Cliente y Servidor)
+    // Panel 2: Conexión Internet / Clientes
     private lateinit var tarjetaHeroServidor: View
     private lateinit var txtResumenServidorClientes: TextView
     private lateinit var txtResumenServidorSync: TextView
@@ -206,7 +168,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var contenedorConfianza: LinearLayout
     private lateinit var txtAyudaVinculacion: TextView
 
-    // Panel 4: Oculto / Ajustes
+    // Panel 3: Ajustes
     private lateinit var chipRolDispositivo: View
     private lateinit var imgRolDispositivo: ImageView
     private lateinit var txtRolActualDispositivo: TextView
@@ -220,31 +182,15 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtEstadoPin: TextView
     private lateinit var btnConfigurarPin: Button
     private lateinit var btnEliminarPin: Button
-    private lateinit var tarjetaOcultacionWidget: View
-    private lateinit var txtEstadoWidgets: TextView
-    private lateinit var btnFijarWidget: Button
-    private lateinit var spEstiloWidget: Spinner
-    private lateinit var edtTituloWidget: EditText
-    private lateinit var btnGuardarWidget: Button
-    private lateinit var swOcultarIcono: Switch
+    private lateinit var tarjetaPreferenciasCliente: View
+    private lateinit var swSoloWifi: Switch
+    private lateinit var swIniciarSistema: Switch
     private lateinit var swBloquearCapturas: Switch
-    private lateinit var swCamuflajeDiagnostico: Switch
     private lateinit var btnLimpiarHistorial: TextView
     private lateinit var txtHistorialEventos: TextView
 
     private var ignorandoSwitches: Boolean = false
     private var ultimoCodigoQrGenerado: String = ""
-
-    private val intervalosMinutos = listOf(5, 15, 30, 60, 180, 360, 720)
-    private val etiquetasIntervalos = listOf(
-        "Cada 5 minutos",
-        "Cada 15 minutos",
-        "Cada 30 minutos",
-        "Cada 1 hora",
-        "Cada 3 horas",
-        "Cada 6 horas",
-        "Cada 12 horas"
-    )
 
     private val receptorActualizaciones = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -313,7 +259,10 @@ class ActividadPrincipal : Activity() {
         val tabInicial = if (esServidor) {
             if (tabSolicitada == TAB_SEGURIDAD) TAB_SEGURIDAD else TAB_RED
         } else {
-            if (tabSolicitada in TAB_CARPETAS..TAB_SEGURIDAD) tabSolicitada else TAB_CARPETAS
+            when (tabSolicitada) {
+                TAB_CARPETAS, TAB_RED, TAB_SEGURIDAD -> tabSolicitada
+                else -> TAB_CARPETAS
+            }
         }
         seleccionarPestana(tabInicial)
         refrescarTodaLaInterfaz()
@@ -324,7 +273,7 @@ class ActividadPrincipal : Activity() {
         val tabSolicitada = intent?.getIntExtra(EXTRA_TAB_INICIAL, -1) ?: -1
         if (esServidor && (tabSolicitada == TAB_RED || tabSolicitada == TAB_SEGURIDAD)) {
             seleccionarPestana(tabSolicitada)
-        } else if (!esServidor && tabSolicitada in TAB_CARPETAS..TAB_SEGURIDAD) {
+        } else if (!esServidor && (tabSolicitada == TAB_CARPETAS || tabSolicitada == TAB_RED || tabSolicitada == TAB_SEGURIDAD)) {
             seleccionarPestana(tabSolicitada)
         }
     }
@@ -349,7 +298,6 @@ class ActividadPrincipal : Activity() {
         } catch (_: Exception) {
         }
         handler.removeCallbacks(refrescoPeriodico)
-        handler.removeCallbacks(runnableRevelarCamuflaje)
         super.onStop()
     }
 
@@ -368,7 +316,6 @@ class ActividadPrincipal : Activity() {
             TunelClienteSigilo.iniciar(this)
         }
 
-        camuflajeReveladoTemporal = false
         refrescarTodaLaInterfaz()
         handler.removeCallbacks(refrescoPeriodico)
         handler.post(refrescoPeriodico)
@@ -377,33 +324,6 @@ class ActividadPrincipal : Activity() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         SesionBloqueo.registrarActividad()
-    }
-
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (estaCamuflajeBloqueando()) {
-            val dentroLogo = estaDentroDeVista(chipLogoCabecera, ev)
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    if (dentroLogo) {
-                        revelandoPorPulsacionLarga = true
-                        handler.removeCallbacks(runnableRevelarCamuflaje)
-                        handler.postDelayed(runnableRevelarCamuflaje, 3_000L)
-                    }
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (revelandoPorPulsacionLarga && !dentroLogo) {
-                        revelandoPorPulsacionLarga = false
-                        handler.removeCallbacks(runnableRevelarCamuflaje)
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    revelandoPorPulsacionLarga = false
-                    handler.removeCallbacks(runnableRevelarCamuflaje)
-                }
-            }
-            return true
-        }
-        return super.dispatchTouchEvent(ev)
     }
 
     override fun onDestroy() {
@@ -434,9 +354,9 @@ class ActividadPrincipal : Activity() {
                         activa = true
                     )
                 )
-                db.registrarEvento("CARPETA", "Añadida carpeta local «$nombre» (destino: $remoto, id=$id).")
+                db.registrarEvento("CARPETA", "Autorizada carpeta local «$nombre» (destino: $remoto, id=$id).")
                 refrescarTodaLaInterfaz()
-                Toast.makeText(this, "Carpeta «$nombre» añadida.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Carpeta «$nombre» autorizada.", Toast.LENGTH_SHORT).show()
             }
             REQ_ELEGIR_CARPETA_RECEPCION -> {
                 val treeUri = data.data ?: return
@@ -491,19 +411,19 @@ class ActividadPrincipal : Activity() {
         btnCancelarSync = findViewById(R.id.btnCancelarSync)
 
         panelCarpetas = findViewById(R.id.panelCarpetas)
-        panelHorario = findViewById(R.id.panelHorario)
         panelRed = findViewById(R.id.panelRed)
         panelSeguridad = findViewById(R.id.panelSeguridad)
 
         barraInferiorNav = findViewById(R.id.barraInferiorNav)
         tabCarpetas = findViewById(R.id.tabCarpetas)
-        tabHorario = findViewById(R.id.tabHorario)
         tabClientesServidor = findViewById(R.id.tabClientesServidor)
         tabRed = findViewById(R.id.tabRed)
         tabSeguridad = findViewById(R.id.tabSeguridad)
         btnFabAccionRapida = findViewById(R.id.btnFabAccionRapida)
 
+        indicadorHeroCliente = findViewById(R.id.indicadorHeroCliente)
         txtResumenRed = findViewById(R.id.txtResumenRed)
+        txtUltimaVezHeroCliente = findViewById(R.id.txtUltimaVezHeroCliente)
         txtResumenSync = findViewById(R.id.txtResumenSync)
         txtAnilloCarpetas = findViewById(R.id.txtAnilloCarpetas)
         btnSincronizarTodo = findViewById(R.id.btnSincronizarTodo)
@@ -513,21 +433,6 @@ class ActividadPrincipal : Activity() {
         txtContadorCarpetas = findViewById(R.id.txtContadorCarpetas)
         txtSinCarpetas = findViewById(R.id.txtSinCarpetas)
         contenedorCarpetas = findViewById(R.id.contenedorCarpetas)
-
-        edtPatronesExcluidos = findViewById(R.id.edtPatronesExcluidos)
-        edtDirectoriosExcluidos = findViewById(R.id.edtDirectoriosExcluidos)
-        txtResumenHorario = findViewById(R.id.txtResumenHorario)
-        swProgramacionActiva = findViewById(R.id.swProgramacionActiva)
-        rgModoHorario = findViewById(R.id.rgModoHorario)
-        rbModoIntervalo = findViewById(R.id.rbModoIntervalo)
-        rbModoDiaria = findViewById(R.id.rbModoDiaria)
-        filaIntervalo = findViewById(R.id.filaIntervalo)
-        spIntervalo = findViewById(R.id.spIntervalo)
-        filaHoraDiaria = findViewById(R.id.filaHoraDiaria)
-        btnElegirHora = findViewById(R.id.btnElegirHora)
-        swSoloWifi = findViewById(R.id.swSoloWifi)
-        swSoloCargando = findViewById(R.id.swSoloCargando)
-        swIniciarSistema = findViewById(R.id.swIniciarSistema)
 
         tarjetaHeroServidor = findViewById(R.id.tarjetaHeroServidor)
         txtResumenServidorClientes = findViewById(R.id.txtResumenServidorClientes)
@@ -589,15 +494,10 @@ class ActividadPrincipal : Activity() {
         txtEstadoPin = findViewById(R.id.txtEstadoPin)
         btnConfigurarPin = findViewById(R.id.btnConfigurarPin)
         btnEliminarPin = findViewById(R.id.btnEliminarPin)
-        tarjetaOcultacionWidget = findViewById(R.id.tarjetaOcultacionWidget)
-        txtEstadoWidgets = findViewById(R.id.txtEstadoWidgets)
-        btnFijarWidget = findViewById(R.id.btnFijarWidget)
-        spEstiloWidget = findViewById(R.id.spEstiloWidget)
-        edtTituloWidget = findViewById(R.id.edtTituloWidget)
-        btnGuardarWidget = findViewById(R.id.btnGuardarWidget)
-        swOcultarIcono = findViewById(R.id.swOcultarIcono)
+        tarjetaPreferenciasCliente = findViewById(R.id.tarjetaPreferenciasCliente)
+        swSoloWifi = findViewById(R.id.swSoloWifi)
+        swIniciarSistema = findViewById(R.id.swIniciarSistema)
         swBloquearCapturas = findViewById(R.id.swBloquearCapturas)
-        swCamuflajeDiagnostico = findViewById(R.id.swCamuflajeDiagnostico)
         btnLimpiarHistorial = findViewById(R.id.btnLimpiarHistorial)
         txtHistorialEventos = findViewById(R.id.txtHistorialEventos)
     }
@@ -616,7 +516,6 @@ class ActividadPrincipal : Activity() {
             barraInferiorNav.setBackgroundResource(R.drawable.fondo_barra_inferior_servidor)
             btnFabAccionRapida.setBackgroundResource(R.drawable.fondo_fab_verde)
             tabCarpetas.visibility = View.GONE
-            tabHorario.visibility = View.GONE
             tabRed.visibility = View.GONE
             tabClientesServidor.visibility = View.VISIBLE
             tabSeguridad.text = getString(R.string.tab_ajustes)
@@ -646,7 +545,7 @@ class ActividadPrincipal : Activity() {
             chipRolDispositivo.setBackgroundResource(R.drawable.fondo_chip_verde)
             imgRolDispositivo.setImageResource(R.drawable.ic_rol_servidor)
             imgRolDispositivo.imageTintList = ColorStateList.valueOf(verde)
-            txtRolActualDispositivo.text = "Sigilo Servidor (${packageName})"
+            txtRolActualDispositivo.text = "Sigilo Servidor ($packageName)"
             txtRolActualDispositivo.setTextColor(verde)
             btnComprobarActualizaciones.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
             btnComprobarActualizaciones.setTextColor(verde)
@@ -654,7 +553,7 @@ class ActividadPrincipal : Activity() {
 
             tarjetaWidgetServidor.visibility = View.VISIBLE
             tarjetaPinSeguridad.visibility = View.GONE
-            tarjetaOcultacionWidget.visibility = View.GONE
+            tarjetaPreferenciasCliente.visibility = View.GONE
         } else {
             txtTituloCabecera.text = "Sigilo"
             txtSubtituloCabecera.text = "Cliente directo cifrado · Internet"
@@ -665,10 +564,10 @@ class ActividadPrincipal : Activity() {
             tarjetaConectarServidorCliente.visibility = View.VISIBLE
             txtTituloConfianza.text = "Servidores vinculados"
             txtAyudaVinculacion.text = getString(R.string.ayuda_rol_cliente)
-            txtRolActualDispositivo.text = "Sigilo Cliente (${packageName})"
+            txtRolActualDispositivo.text = "Sigilo Cliente ($packageName)"
             tarjetaWidgetServidor.visibility = View.GONE
             tarjetaPinSeguridad.visibility = View.VISIBLE
-            tarjetaOcultacionWidget.visibility = View.VISIBLE
+            tarjetaPreferenciasCliente.visibility = View.VISIBLE
         }
     }
 
@@ -704,7 +603,6 @@ class ActividadPrincipal : Activity() {
 
     private fun configurarEventos() {
         tabCarpetas.setOnClickListener { seleccionarPestana(TAB_CARPETAS) }
-        tabHorario.setOnClickListener { seleccionarPestana(TAB_HORARIO) }
         tabClientesServidor.setOnClickListener { seleccionarPestana(TAB_RED) }
         tabRed.setOnClickListener { seleccionarPestana(TAB_RED) }
         tabSeguridad.setOnClickListener { seleccionarPestana(TAB_SEGURIDAD) }
@@ -743,46 +641,6 @@ class ActividadPrincipal : Activity() {
         }
         findViewById<Button>(R.id.btnPermitirBateriaSinRestricciones).setOnClickListener {
             GestorPermisosAlmacenamiento.solicitarBateriaSinRestricciones(this)
-        }
-
-        findViewById<Button>(R.id.btnGuardarExclusiones).setOnClickListener {
-            prefs.patronesExcluidos = edtPatronesExcluidos.text.toString()
-            prefs.directoriosExcluidos = edtDirectoriosExcluidos.text.toString()
-            db.registrarEvento("AJUSTES", "Filtros de exclusión actualizados.")
-            Toast.makeText(this, "Exclusiones guardadas.", Toast.LENGTH_SHORT).show()
-        }
-
-        rgModoHorario.setOnCheckedChangeListener { _, checkedId ->
-            val esDiaria = checkedId == R.id.rbModoDiaria
-            filaIntervalo.visibility = if (esDiaria) View.GONE else View.VISIBLE
-            filaHoraDiaria.visibility = if (esDiaria) View.VISIBLE else View.GONE
-        }
-
-        btnElegirHora.setOnClickListener {
-            TimePickerDialog(
-                this,
-                { _, hourOfDay, minute ->
-                    prefs.horaDiaria = hourOfDay
-                    prefs.minutoDiario = minute
-                    btnElegirHora.text = String.format("%02d:%02d", hourOfDay, minute)
-                },
-                prefs.horaDiaria,
-                prefs.minutoDiario,
-                true
-            ).show()
-        }
-
-        findViewById<Button>(R.id.btnGuardarHorario).setOnClickListener {
-            prefs.programacionActiva = swProgramacionActiva.isChecked
-            prefs.modoProgramacion = if (rbModoDiaria.isChecked) ModoProgramacion.HORA_DIARIA else ModoProgramacion.INTERVALO
-            val pos = spIntervalo.selectedItemPosition.coerceIn(0, intervalosMinutos.lastIndex)
-            prefs.intervaloMinutos = intervalosMinutos[pos]
-            prefs.soloWifi = swSoloWifi.isChecked
-            prefs.soloCargando = swSoloCargando.isChecked
-            prefs.iniciarConSistema = swIniciarSistema.isChecked
-            ProgramadorSync.aplicarProgramacion(this)
-            txtResumenHorario.text = ProgramadorSync.describirProgramacion(prefs)
-            Toast.makeText(this, "Programación aplicada.", Toast.LENGTH_SHORT).show()
         }
 
         btnSincronizarServidorGlobal.setOnClickListener {
@@ -932,40 +790,14 @@ class ActividadPrincipal : Activity() {
         btnConfigurarPin.setOnClickListener { mostrarDialogoDefinirPin() }
         btnEliminarPin.setOnClickListener { confirmarEliminarPin() }
 
-        btnFijarWidget.setOnClickListener {
-            val ok = GestorVisibilidad.solicitarFijarWidget(this, prefs.estiloWidget)
-            if (!ok) {
-                Toast.makeText(
-                    this,
-                    "Añade el widget manualmente desde el selector de widgets de tu pantalla de inicio.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-
-        btnGuardarWidget.setOnClickListener {
-            val pos = spEstiloWidget.selectedItemPosition.coerceIn(0, EstiloWidget.entries.lastIndex)
-            prefs.estiloWidget = EstiloWidget.entries[pos]
-            prefs.tituloDiscretoWidget = edtTituloWidget.text.toString().trim().ifEmpty { "Notas rápidas" }
-            WidgetAcceso.actualizarTodos(this)
-            Toast.makeText(this, "Widget actualizado.", Toast.LENGTH_SHORT).show()
-        }
-
-        swOcultarIcono.setOnCheckedChangeListener { _, isChecked ->
+        swSoloWifi.setOnCheckedChangeListener { _, isChecked ->
             if (ignorandoSwitches) return@setOnCheckedChangeListener
-            if (isChecked && !prefs.tienePinConfigurado()) {
-                ignorandoSwitches = true
-                swOcultarIcono.isChecked = false
-                ignorandoSwitches = false
-                Toast.makeText(this, "Define primero un PIN antes de ocultar el icono.", Toast.LENGTH_LONG).show()
-                return@setOnCheckedChangeListener
-            }
-            GestorVisibilidad.establecerIconoOculto(this, isChecked)
-            Toast.makeText(
-                this,
-                if (isChecked) "Icono ocultado. Usa el widget + PIN para abrir Sigilo." else "Icono restaurado.",
-                Toast.LENGTH_LONG
-            ).show()
+            prefs.soloWifi = isChecked
+        }
+
+        swIniciarSistema.setOnCheckedChangeListener { _, isChecked ->
+            if (ignorandoSwitches) return@setOnCheckedChangeListener
+            prefs.iniciarConSistema = isChecked
         }
 
         swBloquearCapturas.setOnCheckedChangeListener { _, isChecked ->
@@ -976,13 +808,6 @@ class ActividadPrincipal : Activity() {
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-        }
-
-        swCamuflajeDiagnostico.setOnCheckedChangeListener { _, isChecked ->
-            if (ignorandoSwitches) return@setOnCheckedChangeListener
-            prefs.camuflajeDiagnostico = isChecked
-            camuflajeReveladoTemporal = false
-            aplicarCamuflajeSiCorresponde()
         }
 
         btnLimpiarHistorial.setOnClickListener {
@@ -999,44 +824,10 @@ class ActividadPrincipal : Activity() {
             edtPuertoServidor.setText(prefs.puertoServidorWan.toString())
             edtPuertoRemotoServidor.setText(PreferenciasSeguras.PUERTO_DEFECTO_WAN.toString())
 
-            edtPatronesExcluidos.setText(prefs.patronesExcluidos)
-            edtDirectoriosExcluidos.setText(prefs.directoriosExcluidos)
-
-            spIntervalo.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, etiquetasIntervalos)
-            val idxInt = intervalosMinutos.indexOf(prefs.intervaloMinutos).let { if (it >= 0) it else 3 }
-            spIntervalo.setSelection(idxInt)
-
-            swProgramacionActiva.isChecked = prefs.programacionActiva
-            val esDiaria = prefs.modoProgramacion == ModoProgramacion.HORA_DIARIA
-            rbModoDiaria.isChecked = esDiaria
-            rbModoIntervalo.isChecked = !esDiaria
-            filaIntervalo.visibility = if (esDiaria) View.GONE else View.VISIBLE
-            filaHoraDiaria.visibility = if (esDiaria) View.VISIBLE else View.GONE
-            btnElegirHora.text = String.format("%02d:%02d", prefs.horaDiaria, prefs.minutoDiario)
-            swSoloWifi.isChecked = prefs.soloWifi
-            swSoloCargando.isChecked = prefs.soloCargando
-            swIniciarSistema.isChecked = prefs.iniciarConSistema
-            txtResumenHorario.text = ProgramadorSync.describirProgramacion(prefs)
-
             swServicioRedActivo.isChecked = if (esServidor) prefs.servidorActivo else prefs.tunelClienteActivo
-
-            spEstiloWidget.adapter = ArrayAdapter(
-                this,
-                android.R.layout.simple_spinner_dropdown_item,
-                EstiloWidget.entries.map { it.etiqueta }
-            )
-            spEstiloWidget.setSelection(EstiloWidget.entries.indexOf(prefs.estiloWidget).coerceAtLeast(0))
-            spEstiloWidget.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    val estilo = EstiloWidget.entries.getOrNull(position) ?: EstiloWidget.DISCRETO_NOTAS
-                    edtTituloWidget.visibility = if (estilo == EstiloWidget.DISCRETO_NOTAS) View.VISIBLE else View.GONE
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-            edtTituloWidget.setText(prefs.tituloDiscretoWidget)
-            swOcultarIcono.isChecked = GestorVisibilidad.estaIconoOculto(this)
+            swSoloWifi.isChecked = prefs.soloWifi
+            swIniciarSistema.isChecked = prefs.iniciarConSistema
             swBloquearCapturas.isChecked = prefs.bloquearCapturas
-            swCamuflajeDiagnostico.isChecked = prefs.camuflajeDiagnostico
 
             val vActual = ComprobadorActualizaciones.obtenerVersionInstalada(this)
             txtVersionAppActual.text = "Versión instalada: v$vActual"
@@ -1048,7 +839,6 @@ class ActividadPrincipal : Activity() {
     private fun seleccionarPestana(tab: Int) {
         pestanaActual = tab
         panelCarpetas.visibility = if (!esServidor && tab == TAB_CARPETAS) View.VISIBLE else View.GONE
-        panelHorario.visibility = if (!esServidor && tab == TAB_HORARIO) View.VISIBLE else View.GONE
         panelRed.visibility = if (tab == TAB_RED) View.VISIBLE else View.GONE
         panelSeguridad.visibility = if (tab == TAB_SEGURIDAD) View.VISIBLE else View.GONE
 
@@ -1067,7 +857,6 @@ class ActividadPrincipal : Activity() {
             estilizar(tabSeguridad, tab == TAB_SEGURIDAD)
         } else {
             estilizar(tabCarpetas, tab == TAB_CARPETAS)
-            estilizar(tabHorario, tab == TAB_HORARIO)
             estilizar(tabRed, tab == TAB_RED)
             estilizar(tabSeguridad, tab == TAB_SEGURIDAD)
         }
@@ -1092,8 +881,6 @@ class ActividadPrincipal : Activity() {
             btnBloquearAhora.visibility = if (prefs.tienePinConfigurado()) View.VISIBLE else View.GONE
             txtEstadoPin.text = if (prefs.tienePinConfigurado()) "PIN activo y protegido" else "PIN no configurado"
             btnEliminarPin.visibility = if (prefs.tienePinConfigurado()) View.VISIBLE else View.GONE
-            txtEstadoWidgets.text = "Widgets activos en inicio: ${GestorVisibilidad.cantidadWidgetsColocados(this)}"
-            aplicarCamuflajeSiCorresponde()
         }
     }
 
@@ -1119,10 +906,21 @@ class ActividadPrincipal : Activity() {
     private fun actualizarResumenHeroCliente() {
         val servidores = db.listarServidoresActivos()
         val conectados = servidores.count { TunelClienteSigilo.estaConectadoAServidor(it.idDispositivo) }
+        val enLinea = conectados > 0
+        val ultimaTs = servidores.maxOfOrNull { it.ultimaConexion } ?: 0L
+
+        indicadorHeroCliente.setBackgroundResource(
+            if (enLinea) R.drawable.esfera_conectado else R.drawable.esfera_desconectado
+        )
         txtResumenRed.text = when {
-            servidores.isEmpty() -> "Internet: sin Servidor vinculado"
-            conectados > 0 -> "Internet: conectado con $conectados/${servidores.size} Servidor(es)"
-            else -> "Internet: ${servidores.size} Servidor(es) · reconectando túnel…"
+            servidores.isEmpty() -> "Servidor: sin vincular"
+            enLinea -> "Servidor en línea ($conectados/${servidores.size})"
+            else -> "Servidor desconectado"
+        }
+        txtUltimaVezHeroCliente.text = if (enLinea) {
+            "Conectado ahora · Última conexión: ${formatearUltimaConexion(ultimaTs)}"
+        } else {
+            "Última vez visto: ${formatearUltimaConexion(ultimaTs)}"
         }
         txtResumenSync.text = prefs.ultimoResumenGlobal.ifBlank { "Sin sincronizaciones todavía" }
         txtAnilloCarpetas.text = db.listarCarpetasActivas().size.toString()
@@ -1341,7 +1139,7 @@ class ActividadPrincipal : Activity() {
             item.findViewById<Button>(R.id.btnQuitarCarpeta).setOnClickListener {
                 AlertDialog.Builder(this)
                     .setTitle("Quitar carpeta")
-                    .setMessage("¿Dejar de sincronizar «${c.nombreMostrar}»?")
+                    .setMessage("¿Dejar de compartir y sincronizar «${c.nombreMostrar}»?")
                     .setPositiveButton("Quitar") { _, _ ->
                         db.eliminarCarpeta(c.id)
                         refrescarTodaLaInterfaz()
@@ -1413,46 +1211,43 @@ class ActividadPrincipal : Activity() {
             val txtNombre = item.findViewById<TextView>(R.id.txtNombreConfianza)
             val txtRol = item.findViewById<TextView>(R.id.txtRolConfianza)
             val txtDetalle = item.findViewById<TextView>(R.id.txtDetalleConfianza)
+            val txtUltimaVez = item.findViewById<TextView>(R.id.txtUltimaVezConfianza)
             val swActivo = item.findViewById<Switch>(R.id.swDispositivoActivo)
             val filaAcciones = item.findViewById<View>(R.id.filaAccionesCliente)
-            val btnSyncCli = item.findViewById<Button>(R.id.btnSincronizarCliente)
+            val btnAbrirDetalle = item.findViewById<Button>(R.id.btnAbrirDetalleCliente)
             val btnExplorarCli = item.findViewById<Button>(R.id.btnExplorarCliente)
             val btnProbar = item.findViewById<Button>(R.id.btnProbarDispositivo)
             val btnRevocar = item.findViewById<Button>(R.id.btnRevocarDispositivo)
 
             txtNombre.text = peer.nombre
-            indicador.visibility = View.VISIBLE
             indicador.setBackgroundResource(if (conectado) R.drawable.esfera_conectado else R.drawable.esfera_desconectado)
-            txtEstado.visibility = View.VISIBLE
             txtEstado.text = if (conectado) "En línea" else "Desconectado"
             txtEstado.setTextColor(if (conectado) colorOk else colorRojo)
+            txtUltimaVez.text = "Última vez visto: ${formatearUltimaConexion(peer.ultimaConexion)}"
 
             if (esServidor) {
                 chip.setBackgroundResource(R.drawable.fondo_chip_verde)
                 img.imageTintList = ColorStateList.valueOf(verde)
                 txtRol.setBackgroundResource(R.drawable.fondo_pill_estado_verde)
                 txtRol.setTextColor(verde)
-                txtRol.text = "Cliente · Túnel inverso"
+                txtRol.text = "Cliente · Toca para abrir detalle"
                 txtDetalle.text = if (peer.ultimaIp.isNotBlank()) "Última IP: ${peer.ultimaIp}" else "Esperando conexión del Cliente"
 
                 filaAcciones.visibility = View.VISIBLE
-                btnSyncCli.visibility = View.VISIBLE
-                btnSyncCli.setBackgroundResource(R.drawable.fondo_boton_verde)
+                btnAbrirDetalle.visibility = View.VISIBLE
                 btnExplorarCli.visibility = View.VISIBLE
-                btnExplorarCli.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
-                btnExplorarCli.setTextColor(verde)
                 btnProbar.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
                 btnProbar.setTextColor(verde)
 
-                btnSyncCli.setOnClickListener {
-                    ejecutor.execute {
-                        val res = MotorSincronizacion.sincronizarClienteDesdeServidor(applicationContext, peer, "Servidor")
-                        runOnUiThread {
-                            Toast.makeText(this, res.mensaje, Toast.LENGTH_LONG).show()
-                            refrescarTodaLaInterfaz()
-                        }
+                val abrirPanelCliente = View.OnClickListener {
+                    val i = Intent(this, ActividadDetalleCliente::class.java).apply {
+                        putExtra(ActividadDetalleCliente.EXTRA_ID_CLIENTE, peer.idDispositivo)
                     }
+                    startActivity(i)
                 }
+                item.setOnClickListener(abrirPanelCliente)
+                btnAbrirDetalle.setOnClickListener(abrirPanelCliente)
+
                 btnExplorarCli.setOnClickListener {
                     val i = Intent(this, ActividadExploradorRemoto::class.java).apply {
                         putExtra(ActividadExploradorRemoto.EXTRA_ID_CLIENTE, peer.idDispositivo)
@@ -1512,6 +1307,11 @@ class ActividadPrincipal : Activity() {
 
             contenedorConfianza.addView(item)
         }
+    }
+
+    private fun formatearUltimaConexion(ts: Long): String {
+        if (ts <= 0L) return "nunca"
+        return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(ts))
     }
 
     private fun actualizarBarraProgreso() {
@@ -1633,37 +1433,14 @@ class ActividadPrincipal : Activity() {
     private fun confirmarEliminarPin() {
         AlertDialog.Builder(this)
             .setTitle("Quitar PIN")
-            .setMessage("Si quitas el PIN, también se restaurará el icono en el launcher si estaba oculto. ¿Continuar?")
+            .setMessage("¿Desactivar el PIN de desbloqueo de Sigilo Cliente?")
             .setPositiveButton("Quitar") { _, _ ->
                 prefs.eliminarPin()
-                if (GestorVisibilidad.estaIconoOculto(this)) {
-                    GestorVisibilidad.establecerIconoOculto(this, false)
-                    ignorandoSwitches = true
-                    swOcultarIcono.isChecked = false
-                    ignorandoSwitches = false
-                }
                 db.registrarEvento("SEGURIDAD", "PIN eliminado.")
                 refrescarTodaLaInterfaz()
             }
             .setNegativeButton("Cancelar", null)
             .show()
-    }
-
-    private fun estaCamuflajeBloqueando(): Boolean {
-        return !esServidor && prefs.camuflajeDiagnostico && !camuflajeReveladoTemporal
-    }
-
-    private fun aplicarCamuflajeSiCorresponde() {
-        if (esServidor) return
-        val activo = estaCamuflajeBloqueando()
-        CamuflajeDiagnostico.aplicarSobreArbol(raizPrincipal, activo)
-    }
-
-    private fun estaDentroDeVista(vista: View, ev: MotionEvent): Boolean {
-        val loc = IntArray(2)
-        vista.getLocationOnScreen(loc)
-        return ev.rawX >= loc[0] && ev.rawX <= loc[0] + vista.width &&
-            ev.rawY >= loc[1] && ev.rawY <= loc[1] + vista.height
     }
 
     private fun lanzarSelectorCarpeta(requestCode: Int) {
@@ -1701,7 +1478,6 @@ class ActividadPrincipal : Activity() {
     companion object {
         const val EXTRA_TAB_INICIAL = "extra_tab_inicial"
         const val TAB_CARPETAS = 0
-        const val TAB_HORARIO = 1
         const val TAB_RED = 2
         const val TAB_SEGURIDAD = 3
 

@@ -5,17 +5,18 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#1C2126"
-        android:pathData="M0,0h108v108h-108z" />
-    <!-- Nube estilizada -->
+        android:fillColor="@color/fondo_icono_app"
+        android:pathData="M0,0H108V108H0Z" />
     <path
-        android:fillColor="#F2EBDD"
-        android:pathData="M34,68h42c7.7,0 14,-6.3 14,-14c0,-7.1 -5.3,-13 -12.2,-13.9C75.1,31.3 66.9,25 57,25c-10.8,0 -19.8,7.8 -21.6,18.1C28.8,44.6 24,50.5 24,57.5C24,63.3 28.5,68 34,68z" />
-    <!-- Escudo / candado naranja en el centro -->
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,23L78,32V52.5C78,68.2 67.6,81.4 54,86C40.4,81.4 30,68.2 30,52.5V32L54,23Z" />
     <path
-        android:fillColor="#FF6A1F"
-        android:pathData="M54,41l13,5v11c0,8.2 -5.5,15.6 -13,18c-7.5,-2.4 -13,-9.8 -13,-18V46L54,41z" />
+        android:fillColor="@color/fondo_icono_app"
+        android:pathData="M54,29.5L72.5,36.5V52.2C72.5,64.4 64.5,74.8 54,78.6C43.5,74.8 35.5,64.4 35.5,52.2V36.5L54,29.5Z" />
     <path
-        android:fillColor="#1C2126"
-        android:pathData="M54,52c-2.2,0 -4,1.8 -4,4c0,1.5 0.8,2.8 2,3.5V64h4v-4.5c1.2,-0.7 2,-2 2,-3.5C58,53.8 56.2,52 54,52z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M43,49H59.5L55.3,44.8L58.4,41.7L67.7,51L58.4,60.3L55.3,57.2L59.5,53H43V49Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M65,61H48.5L52.7,65.2L49.6,68.3L40.3,59L49.6,49.7L52.7,52.8L48.5,57H65V61Z" />
 </vector>

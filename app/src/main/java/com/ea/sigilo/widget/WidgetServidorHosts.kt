@@ -15,7 +15,7 @@ import com.ea.sigilo.R
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.DispositivoConfianza
 import com.ea.sigilo.datos.RolRemoto
-import com.ea.sigilo.red.ActividadExploradorRemoto
+import com.ea.sigilo.red.ActividadDetalleCliente
 import com.ea.sigilo.red.ClienteSigilo
 import com.ea.sigilo.red.GestorVinculacion
 import java.text.SimpleDateFormat
@@ -221,9 +221,9 @@ class WidgetServidorHosts : AppWidgetProvider() {
                         vistas.setTextViewText(fila.estado, textoEstado)
                         vistas.setTextColor(fila.estado, if (conectado) colorConectado else colorDesconectado)
 
-                        val intentHost = Intent(context, ActividadExploradorRemoto::class.java).apply {
+                        val intentHost = Intent(context, ActividadDetalleCliente::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            putExtra(ActividadExploradorRemoto.EXTRA_ID_CLIENTE, peer.idDispositivo)
+                            putExtra(ActividadDetalleCliente.EXTRA_ID_CLIENTE, peer.idDispositivo)
                         }
                         val piHost = PendingIntent.getActivity(
                             context,

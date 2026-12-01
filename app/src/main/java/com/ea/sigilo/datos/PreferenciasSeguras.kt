@@ -158,43 +158,7 @@ class PreferenciasSeguras(context: Context) {
         get() = !esApkServidor && prefs.getBoolean(CLAVE_BLOQUEAR_CAPTURAS, false)
         set(value) = prefs.edit().putBoolean(CLAVE_BLOQUEAR_CAPTURAS, value).apply()
 
-    var camuflajeDiagnostico: Boolean
-        get() = !esApkServidor && prefs.getBoolean(CLAVE_CAMUFLAJE_DIAGNOSTICO, false)
-        set(value) = prefs.edit().putBoolean(CLAVE_CAMUFLAJE_DIAGNOSTICO, value).apply()
-
-    var estiloWidget: EstiloWidget
-        get() = EstiloWidget.desdeCodigo(prefs.getString(CLAVE_ESTILO_WIDGET, null))
-        set(value) = prefs.edit().putString(CLAVE_ESTILO_WIDGET, value.codigo).apply()
-
-    var tituloDiscretoWidget: String
-        get() = prefs.getString(CLAVE_TITULO_WIDGET, "Notas rápidas") ?: "Notas rápidas"
-        set(value) = prefs.edit().putString(CLAVE_TITULO_WIDGET, value).apply()
-
-    // --- Detección en caliente y programación ---
-
-    var monitorCalienteActivo: Boolean
-        get() = prefs.getBoolean(CLAVE_MONITOR_CALIENTE, false)
-        set(value) = prefs.edit().putBoolean(CLAVE_MONITOR_CALIENTE, value).apply()
-
-    var programacionActiva: Boolean
-        get() = prefs.getBoolean(CLAVE_PROGRAMACION_ACTIVA, false)
-        set(value) = prefs.edit().putBoolean(CLAVE_PROGRAMACION_ACTIVA, value).apply()
-
-    var modoProgramacion: ModoProgramacion
-        get() = ModoProgramacion.desdeCodigo(prefs.getString(CLAVE_MODO_PROGRAMACION, null))
-        set(value) = prefs.edit().putString(CLAVE_MODO_PROGRAMACION, value.codigo).apply()
-
-    var intervaloMinutos: Int
-        get() = prefs.getInt(CLAVE_INTERVALO_MIN, 60)
-        set(value) = prefs.edit().putInt(CLAVE_INTERVALO_MIN, value.coerceAtLeast(5)).apply()
-
-    var horaDiaria: Int
-        get() = prefs.getInt(CLAVE_HORA_DIARIA, 3)
-        set(value) = prefs.edit().putInt(CLAVE_HORA_DIARIA, value.coerceIn(0, 23)).apply()
-
-    var minutoDiario: Int
-        get() = prefs.getInt(CLAVE_MINUTO_DIARIO, 0)
-        set(value) = prefs.edit().putInt(CLAVE_MINUTO_DIARIO, value.coerceIn(0, 59)).apply()
+    // --- Red y comportamiento general ---
 
     /**
      * Por defecto false en Sigilo para permitir sincronización por datos móviles (4G/5G) y Wi-Fi.
@@ -202,10 +166,6 @@ class PreferenciasSeguras(context: Context) {
     var soloWifi: Boolean
         get() = prefs.getBoolean(CLAVE_SOLO_WIFI, false)
         set(value) = prefs.edit().putBoolean(CLAVE_SOLO_WIFI, value).apply()
-
-    var soloCargando: Boolean
-        get() = prefs.getBoolean(CLAVE_SOLO_CARGANDO, false)
-        set(value) = prefs.edit().putBoolean(CLAVE_SOLO_CARGANDO, value).apply()
 
     var iniciarConSistema: Boolean
         get() = prefs.getBoolean(CLAVE_INICIAR_SISTEMA, true)
@@ -218,16 +178,6 @@ class PreferenciasSeguras(context: Context) {
     var ultimoResumenGlobal: String
         get() = prefs.getString(CLAVE_ULTIMO_RESUMEN, "Sin sincronizaciones todavía") ?: ""
         set(value) = prefs.edit().putString(CLAVE_ULTIMO_RESUMEN, value).apply()
-
-    // --- Exclusiones de sincronización (comodines y directorios) ---
-
-    var patronesExcluidos: String
-        get() = prefs.getString(CLAVE_PATRONES_EXCLUIDOS, "") ?: ""
-        set(value) = prefs.edit().putString(CLAVE_PATRONES_EXCLUIDOS, value.trim()).apply()
-
-    var directoriosExcluidos: String
-        get() = prefs.getString(CLAVE_DIRECTORIOS_EXCLUIDOS, "") ?: ""
-        set(value) = prefs.edit().putString(CLAVE_DIRECTORIOS_EXCLUIDOS, value.trim()).apply()
 
     // --- Cifrado con Android Keystore ---
 
@@ -332,23 +282,11 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_INTENTOS_FALLIDOS = "pin_fallos"
         private const val CLAVE_BLOQUEO_HASTA = "pin_bloqueo_hasta"
         private const val CLAVE_BLOQUEAR_CAPTURAS = "bloquear_capturas"
-        private const val CLAVE_CAMUFLAJE_DIAGNOSTICO = "camuflaje_diagnostico"
-        private const val CLAVE_ESTILO_WIDGET = "estilo_widget"
-        private const val CLAVE_TITULO_WIDGET = "titulo_widget"
 
-        private const val CLAVE_MONITOR_CALIENTE = "monitor_caliente_activo"
-        private const val CLAVE_PROGRAMACION_ACTIVA = "programacion_activa"
-        private const val CLAVE_MODO_PROGRAMACION = "modo_programacion"
-        private const val CLAVE_INTERVALO_MIN = "intervalo_minutos"
-        private const val CLAVE_HORA_DIARIA = "hora_diaria"
-        private const val CLAVE_MINUTO_DIARIO = "minuto_diario"
         private const val CLAVE_SOLO_WIFI = "solo_wifi"
-        private const val CLAVE_SOLO_CARGANDO = "solo_cargando"
         private const val CLAVE_INICIAR_SISTEMA = "iniciar_con_sistema"
         private const val CLAVE_ULTIMA_SYNC_GLOBAL = "ultima_sync_global"
         private const val CLAVE_ULTIMO_RESUMEN = "ultimo_resumen_global"
-        private const val CLAVE_PATRONES_EXCLUIDOS = "patrones_excluidos"
-        private const val CLAVE_DIRECTORIOS_EXCLUIDOS = "directorios_excluidos"
     }
 }
 

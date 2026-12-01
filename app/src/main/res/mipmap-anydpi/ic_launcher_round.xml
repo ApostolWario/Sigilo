@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Fondo circular Sigilo (violeta en Cliente, esmeralda en Servidor) -->
+    <path
+        android:fillColor="@color/fondo_icono_app"
+        android:pathData="M54,4A50,50 0 1,1 53.99,4Z" />
+    <!-- Escudo de transferencia cifrada -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,23L78,32V52.5C78,68.2 67.6,81.4 54,86C40.4,81.4 30,68.2 30,52.5V32L54,23Z" />
+    <path
+        android:fillColor="@color/fondo_icono_app"
+        android:pathData="M54,29.5L72.5,36.5V52.2C72.5,64.4 64.5,74.8 54,78.6C43.5,74.8 35.5,64.4 35.5,52.2V36.5L54,29.5Z" />
+    <!-- Flechas bidireccionales -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M43,49H59.5L55.3,44.8L58.4,41.7L67.7,51L58.4,60.3L55.3,57.2L59.5,53H43V49Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M65,61H48.5L52.7,65.2L49.6,68.3L40.3,59L49.6,49.7L52.7,52.8L48.5,57H65V61Z" />
+</vector>

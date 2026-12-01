@@ -9,17 +9,11 @@
 
     <application>
 
-        <!-- Actividad de entrada del launcher en el Cliente (ocultable desde Modo Oculto) -->
+        <!-- Actividad principal visible directamente en el launcher del Cliente -->
         <activity
-            android:name=".ActividadLanzador"
-            android:enabled="true"
-            android:excludeFromRecents="true"
+            android:name=".ActividadPrincipal"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/nombre_app"
-            android:noHistory="true"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -33,45 +27,13 @@
             android:screenOrientation="portrait"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
-        <!-- Pantalla de desbloqueo por PIN -->
+        <!-- Pantalla de desbloqueo opcional por PIN -->
         <activity
             android:name=".seguridad.ActividadDesbloqueo"
             android:excludeFromRecents="true"
-            android:exported="true"
+            android:exported="false"
             android:noHistory="true"
             android:theme="@style/Tema.Desbloqueo" />
-
-        <!-- JobService para tareas de sincronización programadas -->
-        <service
-            android:name=".sincronizacion.ServicioTrabajoSync"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <!-- Widget discreto de acceso con PIN -->
-        <receiver
-            android:name=".widget.WidgetAcceso"
-            android:exported="true"
-            android:label="@string/widget_nombre">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_acceso_info" />
-        </receiver>
-
-        <!-- Widget Stealth 1x1 traslúcido -->
-        <receiver
-            android:name=".widget.WidgetStealth"
-            android:exported="true"
-            android:label="@string/widget_stealth_nombre">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_stealth_info" />
-        </receiver>
 
     </application>
 

@@ -2,11 +2,9 @@ package com.ea.sigilo.sincronizacion
 
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
-import android.os.BatteryManager
 import com.ea.sigilo.BuildConfig
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
@@ -20,7 +18,6 @@ import com.ea.sigilo.red.ClienteSigilo
 import com.ea.sigilo.red.ProtocoloWan
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TransferenciaCanceladaException
-import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -670,7 +667,7 @@ object MotorSincronizacion {
     ): ResultadoSincronizacion {
         val prefs = PreferenciasSeguras(appCtx)
         val db = BaseDatosSync.obtener(appCtx)
-        val filtro = FiltroExclusion.desdeTexto(prefs.patronesExcluidos, prefs.directoriosExcluidos)
+        val filtro = FiltroExclusion.VACIO
 
         emitirProgreso(
             appCtx,
@@ -850,7 +847,7 @@ object MotorSincronizacion {
         val appCtx = context.applicationContext
         val prefs = PreferenciasSeguras(appCtx)
         val db = BaseDatosSync.obtener(appCtx)
-        val filtro = FiltroExclusion.desdeTexto(prefs.patronesExcluidos, prefs.directoriosExcluidos)
+        val filtro = FiltroExclusion.VACIO
 
         emitirProgreso(
             appCtx,
@@ -1244,15 +1241,6 @@ object MotorSincronizacion {
         if (!ignorarRestricciones && prefs.soloWifi && !esWifi) {
             return "En espera de conexión Wi-Fi según la configuración."
         }
-        if (!ignorarRestricciones && prefs.soloCargando) {
-            val bateriaIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val estado = bateriaIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-            val cargando = estado == BatteryManager.BATTERY_STATUS_CHARGING ||
-                estado == BatteryManager.BATTERY_STATUS_FULL
-            if (!cargando) {
-                return "En espera de cargador según la configuración."
-            }
-        }
         return null
     }
 
@@ -1261,8 +1249,6 @@ object MotorSincronizacion {
         context.sendBroadcast(intent)
         if (BuildConfig.ES_SERVIDOR) {
             WidgetServidorHosts.actualizarTodos(context)
-        } else {
-            WidgetAcceso.actualizarTodos(context)
         }
     }
 }

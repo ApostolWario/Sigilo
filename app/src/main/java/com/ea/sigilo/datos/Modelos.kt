@@ -142,30 +142,6 @@ data class RegistroEvento(
     val mensaje: String
 )
 
-enum class EstiloWidget(val codigo: String, val etiqueta: String) {
-    DISCRETO_NOTAS("notas", "Discreto (Notas rápidas)"),
-    MINIMALISTA("minimal", "Minimalista (Utilidad)"),
-    ESTADO_SYNC("estado", "Estado de respaldo"),
-    STEALTH("stealth", "Stealth (1×1 traslúcido)");
-
-    companion object {
-        fun desdeCodigo(codigo: String?): EstiloWidget {
-            return entries.firstOrNull { it.codigo == codigo } ?: DISCRETO_NOTAS
-        }
-    }
-}
-
-enum class ModoProgramacion(val codigo: String) {
-    INTERVALO("intervalo"),
-    HORA_DIARIA("diaria");
-
-    companion object {
-        fun desdeCodigo(codigo: String?): ModoProgramacion {
-            return entries.firstOrNull { it.codigo == codigo } ?: INTERVALO
-        }
-    }
-}
-
 /**
  * Estado en tiempo real de la sincronización activa para la barra de progreso y cancelación.
  */
