@@ -27,6 +27,7 @@
     <application
         android:name=".AplicacionSigilo"
         android:allowBackup="false"
+        android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/nombre_app"
         android:roundIcon="@mipmap/ic_launcher_round"

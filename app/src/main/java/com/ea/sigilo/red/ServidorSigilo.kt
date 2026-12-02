@@ -140,6 +140,7 @@ object ServidorSigilo {
         val puertoDeseado = prefs.puertoServidorWan
 
         if (estaActivo() && puertoActivo == puertoDeseado) {
+            ejecutorClientes?.execute { sincronizarEscuchaTailscale(appCtx, puertoActivo) }
             return puertoActivo
         }
         if (estaActivo()) {
@@ -190,8 +191,38 @@ object ServidorSigilo {
             "Servidor Sigilo escuchando en el puerto TCP $puertoActivo (Tailscale y Wi-Fi local)."
         )
         DescubrimientoLocalSigilo.iniciarAnuncioServidor(appCtx, puertoActivo)
+        ejecutorClientes?.execute { sincronizarEscuchaTailscale(appCtx, puertoActivo) }
         MotorSincronizacion.notificarCambiosUi(appCtx)
         return puertoActivo
+    }
+
+    fun actualizarEscuchaTailscaleAsync(context: Context) {
+        if (!BuildConfig.ES_SERVIDOR) return
+        val appCtx = context.applicationContext
+        val puerto = if (estaActivo()) puertoActivo else 0
+        val exec = ejecutorClientes
+        if (exec != null && !exec.isShutdown) {
+            exec.execute { sincronizarEscuchaTailscale(appCtx, puerto) }
+        } else {
+            Thread({ sincronizarEscuchaTailscale(appCtx, puerto) }, "sigilo-ts-listen").start()
+        }
+    }
+
+    private fun sincronizarEscuchaTailscale(appCtx: Context, puerto: Int) {
+        val prefs = PreferenciasSeguras(appCtx)
+        if (puerto > 0 && prefs.modoConexion == ModoConexion.TAILSCALE && prefs.tailscaleHabilitado) {
+            try {
+                PuenteTailscaleSigilo.consultarEstado(appCtx, iniciarSiHabilitado = true)
+                PuenteTailscaleSigilo.configurarEscuchaServidor(appCtx, puerto)
+            } catch (_: Exception) {
+            }
+        } else {
+            PuenteTailscaleSigilo.configurarEscuchaServidor(appCtx, 0)
+        }
+    }
+
+    private fun esLoopback(ip: String): Boolean {
+        return ip == "127.0.0.1" || ip == "::1" || ip == "0:0:0:0:0:0:0:1"
     }
 
     @Synchronized
@@ -199,6 +230,8 @@ object ServidorSigilo {
         enMarcha.set(false)
         puertoActivo = 0
         DescubrimientoLocalSigilo.detenerAnuncioServidor()
+        val appCtx = context.applicationContext
+        Thread({ PuenteTailscaleSigilo.configurarEscuchaServidor(appCtx, 0) }, "sigilo-ts-stop-listen").start()
         try {
             serverSocket?.close()
         } catch (_: Exception) {
@@ -327,8 +360,9 @@ object ServidorSigilo {
     }
 
     private fun manejarConexionEntrante(context: Context, socket: Socket, esViaRelay: Boolean = false) {
-        val ipRemota = if (esViaRelay) "Relay" else (socket.inetAddress?.hostAddress ?: "")
-        if (!esViaRelay && GestorVinculacion.estaIpBloqueada(ipRemota)) {
+        val ipSocket = socket.inetAddress?.hostAddress ?: ""
+        val esViaTsnetLocal = esLoopback(ipSocket)
+        if (!esViaRelay && !esViaTsnetLocal && GestorVinculacion.estaIpBloqueada(ipSocket)) {
             try {
                 socket.close()
             } catch (_: Exception) {
@@ -348,6 +382,20 @@ object ServidorSigilo {
             val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
 
             val cabecera = ProtocoloWan.leerJson(entrada)
+            val ipTsCabecera = cabecera.optString("ipTailscale", "").trim()
+            val ipRemota = when {
+                esViaRelay -> "Relay"
+                esViaTsnetLocal && ProtocoloWan.esIpTailscale(ipTsCabecera) -> ipTsCabecera
+                esViaTsnetLocal -> "Tailscale"
+                else -> ipSocket
+            }
+            if (esViaTsnetLocal && ProtocoloWan.esIpTailscale(ipRemota) && GestorVinculacion.estaIpBloqueada(ipRemota)) {
+                try {
+                    socket.close()
+                } catch (_: Exception) {
+                }
+                return
+            }
             val accion = cabecera.optString("accion")
 
             when (accion) {
@@ -452,7 +500,8 @@ object ServidorSigilo {
         val ipTsCliente = cabecera.optString("ipTailscale", "").trim().ifBlank {
             if (ProtocoloWan.esIpTailscale(ipRemota)) ipRemota else peer.ipTailscale
         }
-        db.actualizarDireccionDispositivo(peer.idDispositivo, ipRemota, 0, nombreCliente)
+        val ipGuardar = if (ipRemota == "Tailscale") ipTsCliente.ifBlank { peer.ultimaIp } else ipRemota
+        db.actualizarDireccionDispositivo(peer.idDispositivo, ipGuardar, 0, nombreCliente)
         if (ipTsCliente.isNotBlank() && ProtocoloWan.esIpTailscale(ipTsCliente)) {
             db.actualizarIpTailscaleDispositivo(peer.idDispositivo, ipTsCliente, 0, nombreCliente)
         }
@@ -688,9 +737,10 @@ object ServidorSigilo {
             return
         }
         val db = BaseDatosSync.obtener(context)
+        val ipGuardar = if (ipRemota == "Tailscale") peer.ipTailscale.ifBlank { peer.ultimaIp } else ipRemota
         db.actualizarDireccionDispositivo(
             peer.idDispositivo,
-            ipRemota,
+            ipGuardar,
             0,
             cabecera.optString("nombre", peer.nombre)
         )
@@ -720,7 +770,9 @@ object ServidorSigilo {
             json.put("relayPuerto", prefs.relayPuerto)
             json.put("relayUsarTls", prefs.relayUsarTls)
         }
-        val ipTs = prefs.ipTailscaleServidor.ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
+        val ipTs = PuenteTailscaleSigilo.estadoActual.ipTailscale
+            .ifBlank { prefs.ipTailscaleServidor }
+            .ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
         if (ipTs.isNotBlank()) {
             json.put("ipTailscale", ipTs)
         }
@@ -754,9 +806,10 @@ object ServidorSigilo {
         }
 
         val db = BaseDatosSync.obtener(context)
+        val ipGuardar = if (ipRemota == "Tailscale") peer.ipTailscale.ifBlank { peer.ultimaIp } else ipRemota
         db.actualizarDireccionDispositivo(
             peer.idDispositivo,
-            ipRemota,
+            ipGuardar,
             0,
             cabecera.optString("nombre", peer.nombre)
         )

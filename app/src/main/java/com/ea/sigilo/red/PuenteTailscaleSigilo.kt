@@ -27,6 +27,8 @@ data class EstadoTailscale(
     val hostname: String = "",
     val tailnet: String = "",
     val ultimoError: String = "",
+    val puertoEscucha: Int = 0,
+    val errorEscucha: String = "",
     val peers: List<PeerTailscale> = emptyList()
 ) {
     val estaConectado: Boolean
@@ -37,12 +39,14 @@ data class EstadoTailscale(
 }
 
 /**
- * Puente Tailscale en espacio de usuario (exclusivo del APK Cliente).
+ * Puente Tailscale en espacio de usuario compartido por Sigilo Cliente y Sigilo Servidor.
  *
  * Gestiona el binario nativo embebido `libsigilotsnet.so` (compilado con tailscale.com/tsnet),
- * que se conecta a la cuenta Tailscale del usuario sin requerir permiso VpnService ni mostrar
- * el icono VPN de Android, y expone un canal local autenticado en 127.0.0.1 para abrir sockets
- * TCP directos hacia la IP Tailscale (100.x.y.z) de Sigilo Servidor.
+ * que se conecta a la cuenta Tailscale del usuario sin requerir la app oficial de Tailscale,
+ * sin permiso VpnService ni icono VPN de Android:
+ * - En Cliente: expone un canal local `DIAL` en 127.0.0.1 para abrir sockets TCP hacia el Servidor.
+ * - En Servidor: abre un listener `LISTEN` sobre la red Tailscale y reenvía cada conexión entrante
+ *   hacia el puerto TCP local de `ServidorSigilo` (127.0.0.1:<puerto>).
  */
 object PuenteTailscaleSigilo {
 
@@ -67,26 +71,26 @@ object PuenteTailscaleSigilo {
         private set
 
     fun tieneBinarioDisponible(context: Context): Boolean {
-        if (BuildConfig.ES_SERVIDOR) return false
         val bin = File(context.applicationInfo.nativeLibraryDir, NOMBRE_BINARIO)
         return bin.exists() && bin.canExecute()
     }
 
-    fun estaConectado(): Boolean = !BuildConfig.ES_SERVIDOR && estadoActual.estaConectado
+    fun estaConectado(): Boolean = estadoActual.estaConectado
 
     /**
-     * Inicia o reconecta el nodo Tailscale embebido en el Cliente.
+     * Inicia o reconecta el nodo Tailscale embebido (tanto en Cliente como en Servidor).
      * Acepta:
      * - Un API Access Token (`tskey-api-...`): genera al vuelo una Auth Key de un solo uso vía API v2.
      * - Una Auth Key (`tskey-auth-...`): se entrega directamente a tsnet.
-     * - Vacío: tsnet usa la sesión ya guardada o genera una URL interactiva de login (`estadoActual.authUrl`).
+     * - Vacío en Servidor con OAuth Client configurado y sin sesión previa (o forzarReinicio):
+     *   emite automáticamente una Auth Key efímera mediante el OAuth Client del Servidor.
+     * - Vacío en cualquier otro caso: tsnet usa la sesión ya guardada o genera una URL interactiva de login.
      */
     fun iniciar(
         context: Context,
         authKeyOpcional: String = "",
         forzarReinicio: Boolean = false
     ): EstadoTailscale {
-        if (BuildConfig.ES_SERVIDOR) return EstadoTailscale()
         val appCtx = context.applicationContext
         val prefs = PreferenciasSeguras(appCtx)
         val puerto = asegurarProcesoActivo(appCtx)
@@ -108,7 +112,29 @@ object PuenteTailscaleSigilo {
                     ""
                 }
             }
+            tokenBruto.isEmpty() &&
+                BuildConfig.ES_SERVIDOR &&
+                prefs.tieneOAuthTailscaleConfigurado() &&
+                (forzarReinicio || !tieneEstadoGuardado) -> {
+                try {
+                    ApiTailscaleServidor.generarAuthKeyDesdeOAuth(
+                        prefs = prefs,
+                        descripcion = "Sigilo Servidor (${prefs.tailscaleHostname})"
+                    )
+                } catch (e: Exception) {
+                    val err = e.message ?: "No se pudo autenticar el Servidor con OAuth Tailscale."
+                    estadoActual = estadoActual.copy(ultimoError = err)
+                    MotorSincronizacion.notificarCambiosUi(appCtx)
+                    throw IOException(err, e)
+                }
+            }
             else -> tokenBruto
+        }
+
+        val puertoEscuchaSrv = if (BuildConfig.ES_SERVIDOR && ServidorSigilo.estaActivo()) {
+            ServidorSigilo.puertoActivo
+        } else {
+            0
         }
 
         val req = JSONObject()
@@ -118,6 +144,8 @@ object PuenteTailscaleSigilo {
             .put("authKey", authKeyEfectiva)
             .put("dns", obtenerDnsSistema(appCtx))
             .put("force", forzarReinicio)
+            .put("listenPort", puertoEscuchaSrv)
+            .put("forwardPort", puertoEscuchaSrv)
 
         val resp = llamarControl(puerto, req, TIMEOUT_CONTROL_MS)
         if (!resp.optBoolean("ok", false)) {
@@ -134,6 +162,41 @@ object PuenteTailscaleSigilo {
     }
 
     /**
+     * Configura o detiene en caliente el listener TCP entrante de `tsnet` en Sigilo Servidor
+     * (reenvía conexiones entrantes de la tailnet hacia `127.0.0.1:[puertoTcp]`).
+     * Pasar `0` detiene la escucha sin cerrar la sesión Tailscale.
+     */
+    fun configurarEscuchaServidor(context: Context, puertoTcp: Int) {
+        if (!BuildConfig.ES_SERVIDOR) return
+        val appCtx = context.applicationContext
+        val puertoLimpio = puertoTcp.coerceIn(0, 65535)
+        val activo = procesoActivo?.isAlive == true && puertoControlLocal > 0
+        if (!activo) {
+            if (puertoLimpio > 0 && PreferenciasSeguras(appCtx).tailscaleHabilitado) {
+                try {
+                    iniciar(appCtx)
+                } catch (_: Exception) {
+                }
+            }
+            return
+        }
+        try {
+            val req = JSONObject()
+                .put("op", "LISTEN")
+                .put("secret", secretoLocal)
+                .put("listenPort", puertoLimpio)
+                .put("forwardPort", puertoLimpio)
+            val resp = llamarControl(puertoControlLocal, req, TIMEOUT_CONTROL_MS)
+            if (resp.optBoolean("ok", false)) {
+                val nuevo = parsearEstado(resp)
+                estadoActual = nuevo
+                MotorSincronizacion.notificarCambiosUi(appCtx)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
      * Consulta el estado actual del nodo Tailscale (Running / NeedsLogin / Starting / Stopped),
      * la URL de login si está pendiente y la lista de dispositivos (peers) de la tailnet.
      */
@@ -141,7 +204,6 @@ object PuenteTailscaleSigilo {
         context: Context,
         iniciarSiHabilitado: Boolean = false
     ): EstadoTailscale {
-        if (BuildConfig.ES_SERVIDOR) return EstadoTailscale()
         val appCtx = context.applicationContext
         val prefs = PreferenciasSeguras(appCtx)
 
@@ -176,14 +238,16 @@ object PuenteTailscaleSigilo {
     }
 
     /**
-     * Cierra sesión de la cuenta Tailscale en Sigilo Cliente y borra el estado local del nodo.
+     * Cierra sesión de la cuenta Tailscale integrada y borra el estado local del nodo.
      */
     fun cerrarSesion(context: Context): EstadoTailscale {
-        if (BuildConfig.ES_SERVIDOR) return EstadoTailscale()
         val appCtx = context.applicationContext
         val prefs = PreferenciasSeguras(appCtx)
         prefs.tailscaleAuthKey = ""
         prefs.tailscaleHabilitado = false
+        if (BuildConfig.ES_SERVIDOR) {
+            prefs.ipTailscaleServidor = ""
+        }
 
         try {
             if (procesoActivo?.isAlive == true && puertoControlLocal > 0) {
@@ -452,6 +516,8 @@ object PuenteTailscaleSigilo {
             hostname = json.optString("hostname", "").trim(),
             tailnet = json.optString("tailnet", "").trim(),
             ultimoError = json.optString("lastError", "").trim(),
+            puertoEscucha = json.optInt("listenPort", 0),
+            errorEscucha = json.optString("listenError", "").trim(),
             peers = peers
         )
     }
@@ -463,10 +529,21 @@ object PuenteTailscaleSigilo {
         val cambioRelevante = previo.estado != nuevo.estado ||
             previo.authUrl != nuevo.authUrl ||
             previo.ipTailscale != nuevo.ipTailscale ||
+            previo.puertoEscucha != nuevo.puertoEscucha ||
             previo.peers.size != nuevo.peers.size
 
-        if (recienConectado) {
-            val prefs = PreferenciasSeguras(context)
+        val prefs = PreferenciasSeguras(context)
+        if (BuildConfig.ES_SERVIDOR) {
+            if (nuevo.ipTailscale.isNotBlank() && prefs.ipTailscaleServidor != nuevo.ipTailscale) {
+                prefs.ipTailscaleServidor = nuevo.ipTailscale
+            }
+            if (ServidorSigilo.estaActivo() &&
+                ServidorSigilo.puertoActivo > 0 &&
+                (recienConectado || (nuevo.estaConectado && nuevo.puertoEscucha != ServidorSigilo.puertoActivo))
+            ) {
+                configurarEscuchaServidor(context, ServidorSigilo.puertoActivo)
+            }
+        } else if (recienConectado) {
             if (prefs.modoConexion == ModoConexion.TAILSCALE && prefs.tunelClienteActivo) {
                 TunelClienteSigilo.reconectarAhora(context)
             }

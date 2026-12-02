@@ -173,8 +173,11 @@ class ActividadPrincipal : Activity() {
     private lateinit var seccionControlesServidor: View
     private lateinit var bloqueTailscaleServidor: View
     private lateinit var txtEstadoTailscaleServidor: TextView
-    private lateinit var edtIpTailscaleServidor: EditText
-    private lateinit var btnDetectarIpTailscaleServidor: Button
+    private lateinit var edtTailscaleHostnameServidor: EditText
+    private lateinit var edtTailscaleAuthKeyServidor: EditText
+    private lateinit var btnConectarTailscaleServidor: Button
+    private lateinit var btnCerrarSesionTailscaleServidor: Button
+    private lateinit var btnAbrirLoginTailscaleServidor: Button
     private lateinit var edtTailscaleOAuthClientIdServidor: EditText
     private lateinit var edtTailscaleOAuthClientSecretServidor: EditText
     private lateinit var edtTailscaleOAuthTagServidor: EditText
@@ -282,6 +285,9 @@ class ActividadPrincipal : Activity() {
                 actualizarInfoCacheStream()
                 refrescarListaConfianza()
                 actualizarResumenHeroServidor()
+                if (prefs.modoConexion == ModoConexion.TAILSCALE || prefs.tailscaleHabilitado) {
+                    sondearEstadoTailscaleAsync(iniciarSiHabilitado = false)
+                }
             } else {
                 actualizarInfoDispositivoLocal()
                 refrescarListaConfianza()
@@ -321,6 +327,9 @@ class ActividadPrincipal : Activity() {
         cargarValoresIniciales()
 
         if (esServidor) {
+            if (prefs.tailscaleHabilitado) {
+                sondearEstadoTailscaleAsync(iniciarSiHabilitado = true)
+            }
             if (prefs.servidorActivo) {
                 ServidorSigilo.iniciar(this)
             }
@@ -599,8 +608,11 @@ class ActividadPrincipal : Activity() {
         seccionControlesServidor = findViewById(R.id.seccionControlesServidor)
         bloqueTailscaleServidor = findViewById(R.id.bloqueTailscaleServidor)
         txtEstadoTailscaleServidor = findViewById(R.id.txtEstadoTailscaleServidor)
-        edtIpTailscaleServidor = findViewById(R.id.edtIpTailscaleServidor)
-        btnDetectarIpTailscaleServidor = findViewById(R.id.btnDetectarIpTailscaleServidor)
+        edtTailscaleHostnameServidor = findViewById(R.id.edtTailscaleHostnameServidor)
+        edtTailscaleAuthKeyServidor = findViewById(R.id.edtTailscaleAuthKeyServidor)
+        btnConectarTailscaleServidor = findViewById(R.id.btnConectarTailscaleServidor)
+        btnCerrarSesionTailscaleServidor = findViewById(R.id.btnCerrarSesionTailscaleServidor)
+        btnAbrirLoginTailscaleServidor = findViewById(R.id.btnAbrirLoginTailscaleServidor)
         edtTailscaleOAuthClientIdServidor = findViewById(R.id.edtTailscaleOAuthClientIdServidor)
         edtTailscaleOAuthClientSecretServidor = findViewById(R.id.edtTailscaleOAuthClientSecretServidor)
         edtTailscaleOAuthTagServidor = findViewById(R.id.edtTailscaleOAuthTagServidor)
@@ -645,6 +657,7 @@ class ActividadPrincipal : Activity() {
         btnEscanearQr = findViewById(R.id.btnEscanearQr)
 
         blindarCampoTokenSecreto(edtTailscaleAuthKeyCliente)
+        blindarCampoTokenSecreto(edtTailscaleAuthKeyServidor)
         blindarCampoTokenSecreto(edtTailscaleOAuthClientIdServidor)
         blindarCampoTokenSecreto(edtTailscaleOAuthClientSecretServidor)
 
@@ -906,22 +919,93 @@ class ActividadPrincipal : Activity() {
             cambiarModoConexion(ModoConexion.LOCAL)
         }
 
-        btnDetectarIpTailscaleServidor.setOnClickListener {
-            val ipTs = ProtocoloWan.obtenerIpTailscaleDispositivo()
-            if (ipTs.isNotBlank()) {
-                prefs.ipTailscaleServidor = ipTs
-                edtIpTailscaleServidor.setText(ipTs)
-                ultimoCodigoQrGenerado = ""
-                actualizarInfoDispositivoLocal()
-                actualizarEstadoCodigoVinculacion()
-                Toast.makeText(this, "IP Tailscale detectada: $ipTs", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(
-                    this,
-                    "No se detectó IP 100.x.y.z. Abre y activa la app oficial de Tailscale en este teléfono.",
-                    Toast.LENGTH_LONG
-                ).show()
+        btnConectarTailscaleServidor.setOnClickListener {
+            val hostname = edtTailscaleHostnameServidor.text.toString().trim()
+                .ifEmpty { prefs.hostnameTailscalePorDefecto() }
+            val tokenIngresado = edtTailscaleAuthKeyServidor.text.toString().trim()
+            prefs.tailscaleHostname = hostname
+            edtTailscaleHostnameServidor.setText(prefs.tailscaleHostname)
+            if (tokenIngresado.isNotEmpty()) {
+                prefs.tailscaleAuthKey = tokenIngresado
+                edtTailscaleAuthKeyServidor.text?.clear()
+                actualizarPistasTokensProtegidos()
             }
+            btnConectarTailscaleServidor.isEnabled = false
+            btnConectarTailscaleServidor.text = "Conectando…"
+            ejecutor.execute {
+                val res = try {
+                    val st = PuenteTailscaleSigilo.iniciar(
+                        context = applicationContext,
+                        authKeyOpcional = tokenIngresado,
+                        forzarReinicio = true
+                    )
+                    if (ServidorSigilo.estaActivo() && ServidorSigilo.puertoActivo > 0) {
+                        PuenteTailscaleSigilo.configurarEscuchaServidor(applicationContext, ServidorSigilo.puertoActivo)
+                    }
+                    Result.success(st)
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    btnConectarTailscaleServidor.isEnabled = true
+                    btnConectarTailscaleServidor.text = "Conectar Tailscale"
+                    res.onSuccess { st ->
+                        pintarEstadoTailscaleServidor(st)
+                        actualizarInfoDispositivoLocal()
+                        actualizarEstadoCodigoVinculacion()
+                        val msg = when {
+                            st.estaConectado -> "Servidor conectado a Tailscale (${st.ipTailscale})."
+                            st.authUrl.isNotBlank() -> "Pulsa el botón para iniciar sesión en tu cuenta Tailscale."
+                            else -> "Autenticando Servidor en Tailscale…"
+                        }
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            this,
+                            err.message ?: "No se pudo iniciar Tailscale en el Servidor.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+
+        btnAbrirLoginTailscaleServidor.setOnClickListener {
+            val url = PuenteTailscaleSigilo.estadoActual.authUrl.trim()
+            if (url.isBlank()) {
+                Toast.makeText(this, "Todavía no hay enlace de login disponible. Pulsa «Conectar Tailscale».", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            SesionBloqueo.iniciarFlujoExterno()
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+                Toast.makeText(this, "No se pudo abrir el navegador: $url", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        btnCerrarSesionTailscaleServidor.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Cerrar sesión de Tailscale")
+                .setMessage("Se desconectará la cuenta Tailscale integrada en Sigilo Servidor. ¿Continuar?")
+                .setPositiveButton("Cerrar sesión") { _, _ ->
+                    ejecutor.execute {
+                        val st = PuenteTailscaleSigilo.cerrarSesion(applicationContext)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            edtTailscaleAuthKeyServidor.text?.clear()
+                            ultimoCodigoQrGenerado = ""
+                            actualizarPistasTokensProtegidos()
+                            pintarEstadoTailscaleServidor(st)
+                            actualizarInfoDispositivoLocal()
+                            actualizarEstadoCodigoVinculacion()
+                            Toast.makeText(this, "Sesión Tailscale cerrada en el Servidor.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
         }
 
         btnGuardarOAuthTailscaleServidor.setOnClickListener {
@@ -1092,17 +1176,11 @@ class ActividadPrincipal : Activity() {
         }
 
         btnAplicarRedServidor.setOnClickListener {
-            val ipTs = edtIpTailscaleServidor.text.toString().trim()
-            if (ipTs.isNotEmpty() && !QrVinculacion.esDireccionValida(ipTs)) {
-                Toast.makeText(this, "La IP Tailscale no es válida.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
             val puerto = edtPuertoServidor.text.toString().trim().toIntOrNull()
             if (puerto == null || puerto !in 1024..65535) {
                 Toast.makeText(this, "Introduce un puerto TCP entre 1024 y 65535.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            if (ipTs.isNotEmpty()) prefs.ipTailscaleServidor = ipTs
             prefs.puertoServidorWan = puerto
             ultimoCodigoQrGenerado = ""
             if (prefs.servidorActivo) {
@@ -1298,9 +1376,8 @@ class ActividadPrincipal : Activity() {
             edtPuertoServidor.setText(prefs.puertoServidorWan.toString())
             edtPuertoRemotoServidor.setText(PreferenciasSeguras.PUERTO_DEFECTO_WAN.toString())
 
-            edtIpTailscaleServidor.setText(
-                prefs.ipTailscaleServidor.ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
-            )
+            edtTailscaleHostnameServidor.setText(prefs.tailscaleHostname)
+            edtTailscaleAuthKeyServidor.text?.clear()
             edtTailscaleOAuthClientIdServidor.text?.clear()
             edtTailscaleOAuthClientSecretServidor.text?.clear()
             edtTailscaleOAuthTagServidor.setText(prefs.tailscaleOAuthTag)
@@ -1488,27 +1565,15 @@ class ActividadPrincipal : Activity() {
             val ipLocal = ProtocoloWan.obtenerIpLocalDispositivo()
             val puerto = if (ServidorSigilo.estaActivo()) ServidorSigilo.puertoActivo else prefs.puertoServidorWan
             val estadoTcp = if (ServidorSigilo.estaActivo()) "Escuchando TCP :$puerto" else "Detenido"
-            val ipTsDetectada = ProtocoloWan.obtenerIpTailscaleDispositivo()
-            val ipTsActiva = prefs.ipTailscaleServidor.ifBlank { ipTsDetectada }
-            if (ipTsDetectada.isNotBlank() && edtIpTailscaleServidor.text.toString().isBlank()) {
-                edtIpTailscaleServidor.setText(ipTsDetectada)
-            }
-            txtEstadoTailscaleServidor.text = if (ipTsDetectada.isNotBlank()) {
-                "Tailscale oficial activo ✓ · IP: $ipTsDetectada:$puerto"
-            } else if (ipTsActiva.isNotBlank()) {
-                "IP Tailscale guardada: $ipTsActiva (abre la app oficial de Tailscale)"
-            } else {
-                "App oficial de Tailscale no detectada (sin IP 100.x.y.z activa)"
-            }
-            txtEstadoTailscaleServidor.setTextColor(
-                getColor(if (ipTsDetectada.isNotBlank()) R.color.verde_ok else R.color.tinta_suave)
-            )
+            val tsSt = PuenteTailscaleSigilo.estadoActual
+            val ipTsActiva = tsSt.ipTailscale.ifBlank { prefs.ipTailscaleServidor }
+            pintarEstadoTailscaleServidor(tsSt)
             txtInfoDispositivoLocal.text = when (modo) {
-                ModoConexion.TAILSCALE -> "Tailscale: ${ipTsActiva.ifBlank { "sin detectar" }}:$puerto · $estadoTcp"
+                ModoConexion.TAILSCALE -> "Tailscale: ${ipTsActiva.ifBlank { "sin conectar" }}:$puerto · $estadoTcp"
                 ModoConexion.LOCAL -> "Wi-Fi local: $ipLocal:$puerto · Descubrimiento LAN activo · $estadoTcp"
             }
             txtHintPortForward.text = when (modo) {
-                ModoConexion.TAILSCALE -> "Modo Tailscale: mantén activa la app oficial de Tailscale en este teléfono. No necesitas abrir puertos en el router."
+                ModoConexion.TAILSCALE -> "Modo Tailscale integrado: sin app externa ni apertura de puertos en el router."
                 ModoConexion.LOCAL -> "Modo Wi-Fi local: los Clientes en tu misma red descubrirán este Servidor automáticamente ($ipLocal:$puerto)."
             }
         } else {
@@ -1556,6 +1621,10 @@ class ActividadPrincipal : Activity() {
         aplicarModoConexionUi()
         actualizarInfoDispositivoLocal()
         if (esServidor) {
+            ServidorSigilo.actualizarEscuchaTailscaleAsync(this)
+            if (nuevoModo == ModoConexion.TAILSCALE) {
+                sondearEstadoTailscaleAsync(iniciarSiHabilitado = true)
+            }
             actualizarEstadoCodigoVinculacion()
         } else {
             if (nuevoModo == ModoConexion.LOCAL) {
@@ -1833,7 +1902,7 @@ class ActividadPrincipal : Activity() {
         val puerto = if (ServidorSigilo.estaActivo()) ServidorSigilo.puertoActivo else prefs.puertoServidorWan
 
         if (modo == ModoConexion.TAILSCALE) {
-            val ipTs = prefs.ipTailscaleServidor.ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
+            val ipTs = PuenteTailscaleSigilo.estadoActual.ipTailscale.ifBlank { prefs.ipTailscaleServidor }
             if (ipTs.isNotBlank() && QrVinculacion.esDireccionValida(ipTs)) {
                 val akEfimera = if (codigoParaAuthKeyQr == codigo) authKeyEfimeraQrActual else ""
                 val uriQr = QrVinculacion.construirUriTailscale(
@@ -1859,7 +1928,7 @@ class ActividadPrincipal : Activity() {
             } else {
                 contenedorQrVinculacion.visibility = View.GONE
                 txtAvisoQrVinculacion.text =
-                    "Activa la app oficial de Tailscale en este teléfono y pulsa «Detectar» para generar el QR."
+                    "Conecta tu cuenta Tailscale arriba para obtener una IP 100.x.y.z y generar el QR."
             }
             return
         }
@@ -1883,7 +1952,7 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun sondearEstadoTailscaleAsync(iniciarSiHabilitado: Boolean) {
-        if (esServidor || consultandoTailscale) return
+        if (consultandoTailscale) return
         consultandoTailscale = true
         ejecutor.execute {
             val st = try {
@@ -1895,10 +1964,54 @@ class ActividadPrincipal : Activity() {
             }
             runOnUiThread {
                 if (!isFinishing && !isDestroyed && prefs.modoConexion == ModoConexion.TAILSCALE) {
-                    pintarEstadoTailscaleCliente(st)
+                    if (esServidor) {
+                        pintarEstadoTailscaleServidor(st)
+                        actualizarEstadoCodigoVinculacion()
+                    } else {
+                        pintarEstadoTailscaleCliente(st)
+                    }
                 }
             }
         }
+    }
+
+    private fun pintarEstadoTailscaleServidor(st: EstadoTailscale) {
+        if (!esServidor) return
+        val puerto = if (ServidorSigilo.estaActivo()) ServidorSigilo.puertoActivo else prefs.puertoServidorWan
+        val textoEstado = when {
+            st.estaConectado && st.errorEscucha.isNotBlank() ->
+                "Conectado · IP: ${st.ipTailscale} (aviso escucha: ${st.errorEscucha})"
+            st.estaConectado && ServidorSigilo.estaActivo() ->
+                "Conectado ✓ · IP: ${st.ipTailscale}:$puerto (escuchando)"
+            st.estaConectado ->
+                "Conectado ✓ · IP: ${st.ipTailscale} (activa el Servidor para aceptar Clientes)"
+            st.necesitaLogin && st.authUrl.isNotBlank() ->
+                "Pendiente de inicio de sesión · Pulsa el botón de abajo para abrir Tailscale en el navegador."
+            st.necesitaLogin ->
+                "Solicitando enlace de inicio de sesión a Tailscale…"
+            st.estado == "Starting" ->
+                "Conectando Servidor con Tailscale…"
+            st.ultimoError.isNotBlank() ->
+                "Desconectado (${st.ultimoError})"
+            else ->
+                "Desconectado · Pulsa «Conectar Tailscale» para iniciar sesión sin app externa."
+        }
+        txtEstadoTailscaleServidor.text = textoEstado
+        txtEstadoTailscaleServidor.setTextColor(
+            getColor(
+                when {
+                    st.estaConectado && st.errorEscucha.isBlank() -> R.color.verde_ok
+                    st.ultimoError.isNotBlank() || st.errorEscucha.isNotBlank() -> R.color.rojo_alerta
+                    else -> R.color.tinta_suave
+                }
+            )
+        )
+
+        btnAbrirLoginTailscaleServidor.visibility =
+            if (!st.estaConectado && st.authUrl.isNotBlank()) View.VISIBLE else View.GONE
+        btnCerrarSesionTailscaleServidor.visibility =
+            if (st.estaConectado || prefs.tailscaleHabilitado) View.VISIBLE else View.GONE
+        btnConectarTailscaleServidor.text = if (st.estaConectado) "Reconectar" else "Conectar Tailscale"
     }
 
     private fun pintarEstadoTailscaleCliente(st: EstadoTailscale) {
@@ -1948,7 +2061,7 @@ class ActividadPrincipal : Activity() {
         }
         if (st.peers.isEmpty()) {
             txtEstadoPeersTailscale.text =
-                "Sin otros dispositivos visibles en tu tailnet. Abre la app oficial de Tailscale en el Servidor."
+                "Sin otros dispositivos visibles en tu tailnet. Conecta tu cuenta Tailscale en Sigilo Servidor."
             return
         }
         txtEstadoPeersTailscale.text =
@@ -2515,6 +2628,14 @@ class ActividadPrincipal : Activity() {
             "Token guardado (protegido) · escribe otro para reemplazar"
         } else {
             "Token opcional (tskey-api-… o tskey-auth-…); vacío = login web"
+        }
+        edtTailscaleAuthKeyServidor.hint = when {
+            prefs.tailscaleAuthKey.isNotBlank() ->
+                "Token guardado (protegido) · escribe otro para reemplazar"
+            prefs.tieneOAuthTailscaleConfigurado() ->
+                "Opcional · vacío usará tu OAuth Client guardado"
+            else ->
+                "Token opcional (tskey-api-… o tskey-auth-…); vacío = OAuth / login web"
         }
         edtTailscaleOAuthClientIdServidor.hint = if (prefs.tailscaleOAuthClientId.isNotBlank()) {
             "OAuth Client ID guardado (protegido) · escribe otro para reemplazar"

@@ -189,34 +189,43 @@ type statusPayload struct {
 	Hostname    string     `json:"hostname"`
 	Tailnet     string     `json:"tailnet"`
 	LastError   string     `json:"lastError"`
+	ListenPort  int        `json:"listenPort"`
+	ListenError string     `json:"listenError"`
 	Peers       []peerInfo `json:"peers"`
 }
 
 type controlRequest struct {
-	Op        string `json:"op"`
-	Secret    string `json:"secret"`
-	Hostname  string `json:"hostname"`
-	AuthKey   string `json:"authKey"`
-	DNS       string `json:"dns"`
-	Force     bool   `json:"force"`
-	Host      string `json:"host"`
-	Port      int    `json:"port"`
-	TimeoutMs int    `json:"timeoutMs"`
+	Op          string `json:"op"`
+	Secret      string `json:"secret"`
+	Hostname    string `json:"hostname"`
+	AuthKey     string `json:"authKey"`
+	DNS         string `json:"dns"`
+	Force       bool   `json:"force"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	TimeoutMs   int    `json:"timeoutMs"`
+	ListenPort  int    `json:"listenPort"`
+	ForwardPort int    `json:"forwardPort"`
 }
 
 type bridgeManager struct {
-	mu          sync.Mutex
-	stateDir    string
-	secret      string
-	srv         *tsnet.Server
-	lc          *tailscale.LocalClient
-	watchCancel context.CancelFunc
-	hostname    string
-	state       string
-	authURL     string
-	tailscaleIP string
-	tailnet     string
-	lastError   string
+	mu           sync.Mutex
+	stateDir     string
+	secret       string
+	srv          *tsnet.Server
+	lc           *tailscale.LocalClient
+	watchCancel  context.CancelFunc
+	hostname     string
+	state        string
+	authURL      string
+	tailscaleIP  string
+	tailnet      string
+	lastError    string
+	listenPort   int
+	forwardPort  int
+	tsListener   net.Listener
+	listenCancel context.CancelFunc
+	listenError  string
 }
 
 func newBridgeManager(stateDir, secret string) *bridgeManager {
@@ -235,19 +244,33 @@ func (m *bridgeManager) verifySecret(provided string) bool {
 	return subtle.ConstantTimeCompare([]byte(m.secret), []byte(provided)) == 1
 }
 
-func (m *bridgeManager) start(hostname, authKey, dns string, force bool) error {
+func (m *bridgeManager) start(hostname, authKey, dns string, force bool, listenPort, forwardPort int) error {
 	if strings.TrimSpace(dns) != "" {
 		updateDNSServers(dns)
 	}
 	hostname = sanitizeHostname(hostname)
 	authKey = strings.TrimSpace(authKey)
+	if listenPort > 0 && forwardPort <= 0 {
+		forwardPort = listenPort
+	}
 
 	m.mu.Lock()
 	if !force && m.srv != nil && authKey == "" && m.hostname == hostname {
+		if listenPort > 0 && (m.listenPort != listenPort || m.forwardPort != forwardPort || m.listenCancel == nil) {
+			m.stopListenLocked()
+			m.listenPort = listenPort
+			m.forwardPort = forwardPort
+			m.listenError = ""
+			m.startListenLocked(m.srv, listenPort, forwardPort)
+		}
 		m.mu.Unlock()
 		return nil
 	}
 	m.stopLocked()
+	if listenPort > 0 {
+		m.listenPort = listenPort
+		m.forwardPort = forwardPort
+	}
 
 	if err := os.MkdirAll(m.stateDir, 0o700); err != nil {
 		m.lastError = err.Error()
@@ -305,10 +328,145 @@ func (m *bridgeManager) start(hostname, authKey, dns string, force bool) error {
 	m.state = "Starting"
 	m.authURL = ""
 	m.lastError = ""
+	m.listenError = ""
+	if m.listenPort > 0 {
+		fp := m.forwardPort
+		if fp <= 0 {
+			fp = m.listenPort
+		}
+		m.startListenLocked(s, m.listenPort, fp)
+	}
 	m.mu.Unlock()
 
 	go m.watchBus(ctx, s, lc)
 	return nil
+}
+
+func (m *bridgeManager) setListen(listenPort, forwardPort int) error {
+	if listenPort < 0 || listenPort > 65535 {
+		return errors.New("Puerto de escucha Tailscale inválido.")
+	}
+	if listenPort > 0 && forwardPort <= 0 {
+		forwardPort = listenPort
+	}
+	if forwardPort < 0 || forwardPort > 65535 {
+		return errors.New("Puerto de reenvío local inválido.")
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if listenPort == 0 {
+		m.stopListenLocked()
+		m.listenPort = 0
+		m.forwardPort = 0
+		m.listenError = ""
+		return nil
+	}
+
+	if m.listenPort == listenPort && m.forwardPort == forwardPort && m.listenCancel != nil {
+		return nil
+	}
+
+	m.stopListenLocked()
+	m.listenPort = listenPort
+	m.forwardPort = forwardPort
+	m.listenError = ""
+	if m.srv != nil {
+		m.startListenLocked(m.srv, listenPort, forwardPort)
+	}
+	return nil
+}
+
+func (m *bridgeManager) stopListenLocked() {
+	if m.listenCancel != nil {
+		m.listenCancel()
+		m.listenCancel = nil
+	}
+	if m.tsListener != nil {
+		_ = m.tsListener.Close()
+		m.tsListener = nil
+	}
+}
+
+func (m *bridgeManager) startListenLocked(s *tsnet.Server, listenPort, forwardPort int) {
+	lctx, lcancel := context.WithCancel(context.Background())
+	m.listenCancel = lcancel
+	go m.runListener(lctx, s, listenPort, forwardPort)
+}
+
+func (m *bridgeManager) runListener(ctx context.Context, s *tsnet.Server, listenPort, forwardPort int) {
+	addr := fmt.Sprintf(":%d", listenPort)
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		ln, err := s.Listen("tcp", addr)
+		if err != nil {
+			m.mu.Lock()
+			if m.srv == s {
+				m.listenError = err.Error()
+			}
+			m.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		}
+
+		m.mu.Lock()
+		if m.srv != s || ctx.Err() != nil {
+			m.mu.Unlock()
+			_ = ln.Close()
+			return
+		}
+		m.tsListener = ln
+		m.listenError = ""
+		m.mu.Unlock()
+
+		stopWatch := make(chan struct{})
+		go func() {
+			select {
+			case <-ctx.Done():
+				_ = ln.Close()
+			case <-stopWatch:
+			}
+		}()
+
+		for {
+			tsConn, err := ln.Accept()
+			if err != nil {
+				close(stopWatch)
+				_ = ln.Close()
+				if ctx.Err() != nil {
+					return
+				}
+				break
+			}
+			go forwardIncomingConn(tsConn, forwardPort)
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(1 * time.Second):
+		}
+	}
+}
+
+func forwardIncomingConn(tsConn net.Conn, forwardPort int) {
+	defer tsConn.Close()
+	localConn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", forwardPort), 5*time.Second)
+	if err != nil {
+		return
+	}
+	defer localConn.Close()
+	if tc, ok := localConn.(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+	}
+	spliceConns(tsConn, localConn)
 }
 
 func (m *bridgeManager) watchBus(ctx context.Context, s *tsnet.Server, lc *tailscale.LocalClient) {
@@ -377,6 +535,7 @@ func (m *bridgeManager) watchBus(ctx context.Context, s *tsnet.Server, lc *tails
 }
 
 func (m *bridgeManager) stopLocked() {
+	m.stopListenLocked()
 	if m.watchCancel != nil {
 		m.watchCancel()
 		m.watchCancel = nil
@@ -390,6 +549,7 @@ func (m *bridgeManager) stopLocked() {
 	m.authURL = ""
 	m.tailscaleIP = ""
 	m.tailnet = ""
+	m.listenError = ""
 }
 
 func (m *bridgeManager) stop() {
@@ -435,6 +595,8 @@ func (m *bridgeManager) status() statusPayload {
 		Hostname:    m.hostname,
 		Tailnet:     m.tailnet,
 		LastError:   m.lastError,
+		ListenPort:  m.listenPort,
+		ListenError: m.listenError,
 		Peers:       []peerInfo{},
 	}
 	m.mu.Unlock()
@@ -625,7 +787,13 @@ func handleConn(mgr *bridgeManager, conn net.Conn) {
 	case "PING":
 		_ = writeJSONFrame(conn, map[string]any{"ok": true, "op": "PONG"})
 	case "START":
-		if err := mgr.start(req.Hostname, req.AuthKey, req.DNS, req.Force); err != nil {
+		if err := mgr.start(req.Hostname, req.AuthKey, req.DNS, req.Force, req.ListenPort, req.ForwardPort); err != nil {
+			writeError(conn, err.Error())
+			return
+		}
+		_ = writeJSONFrame(conn, mgr.status())
+	case "LISTEN":
+		if err := mgr.setListen(req.ListenPort, req.ForwardPort); err != nil {
 			writeError(conn, err.Error())
 			return
 		}
@@ -720,7 +888,7 @@ func main() {
 	}()
 
 	if autoStart {
-		_ = mgr.start(hostname, authKey, "", false)
+		_ = mgr.start(hostname, authKey, "", false, 0, 0)
 	}
 
 	port := ln.Addr().(*net.TCPAddr).Port
