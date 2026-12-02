@@ -6,7 +6,7 @@ import android.content.Intent
 import com.ea.sigilo.BuildConfig
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.red.ServidorSigilo
-import com.ea.sigilo.widget.WidgetAcceso
+import com.ea.sigilo.widget.WidgetStealth
 import com.ea.sigilo.widget.WidgetServidorHosts
 
 /**
@@ -31,7 +31,7 @@ class ReceptorArranque : BroadcastReceiver() {
                 ServidorSigilo.iniciar(context)
             }
         } else {
-            WidgetAcceso.actualizarTodos(context)
+            WidgetStealth.actualizarInstancias(context)
             if (!prefs.iniciarConSistema || !prefs.tunelClienteActivo) return
             val etiquetaOrigen = when (accion) {
                 Intent.ACTION_MY_PACKAGE_REPLACED -> "Actualización de app"

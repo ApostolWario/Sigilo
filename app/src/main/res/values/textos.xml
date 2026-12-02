@@ -2,8 +2,6 @@
 <resources>
     <string name="nombre_app">Sigilo</string>
     <string name="subtitulo_app">Sincronización cifrada por Tailscale y Wi-Fi local</string>
-    <string name="widget_nombre">Notas rápidas</string>
-    <string name="widget_descripcion">Widget discreto con desbloqueo por PIN para abrir Sigilo Cliente.</string>
     <string name="widget_stealth_nombre">Stealth</string>
     <string name="widget_stealth_descripcion">Widget 1×1 totalmente traslúcido para abrir Sigilo con PIN.</string>
     <string name="widget_servidor_nombre">Hosts en línea</string>

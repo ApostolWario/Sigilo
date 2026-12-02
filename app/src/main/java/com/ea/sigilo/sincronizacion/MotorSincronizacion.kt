@@ -19,7 +19,7 @@ import com.ea.sigilo.red.ProtocoloWan
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TransferenciaCanceladaException
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
-import com.ea.sigilo.widget.WidgetAcceso
+import com.ea.sigilo.widget.WidgetStealth
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -1257,7 +1257,7 @@ object MotorSincronizacion {
         if (BuildConfig.ES_SERVIDOR) {
             WidgetServidorHosts.actualizarTodos(context)
         } else {
-            WidgetAcceso.actualizarTodos(context)
+            WidgetStealth.actualizarInstancias(context)
         }
     }
 }

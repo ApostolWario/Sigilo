@@ -10,9 +10,6 @@ import android.os.Build
 import com.ea.sigilo.ActividadLanzador
 import com.ea.sigilo.BuildConfig
 import com.ea.sigilo.datos.BaseDatosSync
-import com.ea.sigilo.datos.EstiloWidget
-import com.ea.sigilo.datos.PreferenciasSeguras
-import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import com.ea.sigilo.widget.WidgetStealth
 
@@ -58,9 +55,7 @@ object GestorVisibilidad {
         if (BuildConfig.ES_SERVIDOR) return 0
         return try {
             val manager = AppWidgetManager.getInstance(context)
-            val idsAcceso = manager.getAppWidgetIds(ComponentName(context, WidgetAcceso::class.java))
-            val idsStealth = manager.getAppWidgetIds(ComponentName(context, WidgetStealth::class.java))
-            idsAcceso.size + idsStealth.size
+            manager.getAppWidgetIds(ComponentName(context, WidgetStealth::class.java)).size
         } catch (_: Exception) {
             0
         }
@@ -76,26 +71,18 @@ object GestorVisibilidad {
         }
     }
 
-    fun solicitarFijarWidget(
-        context: Context,
-        estilo: EstiloWidget = PreferenciasSeguras(context).estiloWidget
-    ): Boolean {
+    fun solicitarFijarWidget(context: Context): Boolean {
         if (BuildConfig.ES_SERVIDOR || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         return try {
             val manager = AppWidgetManager.getInstance(context)
             if (!manager.isRequestPinAppWidgetSupported) return false
-            val claseProveedor = if (estilo == EstiloWidget.STEALTH) {
-                WidgetStealth::class.java
-            } else {
-                WidgetAcceso::class.java
-            }
-            val proveedor = ComponentName(context, claseProveedor)
-            val intentExito = Intent(context, claseProveedor).apply {
-                action = WidgetAcceso.ACCION_FORZAR_ACTUALIZACION
+            val proveedor = ComponentName(context, WidgetStealth::class.java)
+            val intentExito = Intent(context, WidgetStealth::class.java).apply {
+                action = WidgetStealth.ACCION_FORZAR_ACTUALIZACION
             }
             val callback = PendingIntent.getBroadcast(
                 context,
-                if (estilo == EstiloWidget.STEALTH) 4102 else 4101,
+                4102,
                 intentExito,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

@@ -23,22 +23,18 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
 import com.ea.sigilo.datos.DispositivoConfianza
-import com.ea.sigilo.datos.EstiloWidget
 import com.ea.sigilo.datos.ModoConexion
 import com.ea.sigilo.datos.PeerTailscale
 import com.ea.sigilo.datos.PreferenciasSeguras
@@ -70,7 +66,6 @@ import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.GestorInicioAutomatico
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
 import com.ea.sigilo.sincronizacion.ServicioInicioCliente
-import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -159,6 +154,9 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtAnilloClientesServidor: TextView
     private lateinit var btnSincronizarServidorGlobal: Button
     private lateinit var tarjetaPermisoAlmacenamientoServidor: View
+    private lateinit var tarjetaConfigRed: View
+    private lateinit var tarjetaDispositivosVinculados: View
+    private lateinit var tarjetaAyudaVinculacion: View
     private lateinit var chipRedLocal: View
     private lateinit var imgRedLocal: ImageView
     private lateinit var txtTituloDispositivoRed: TextView
@@ -252,9 +250,6 @@ class ActividadPrincipal : Activity() {
     private lateinit var tarjetaOcultacionWidget: View
     private lateinit var txtEstadoWidgets: TextView
     private lateinit var btnFijarWidget: Button
-    private lateinit var spEstiloWidget: Spinner
-    private lateinit var edtTituloWidget: EditText
-    private lateinit var btnGuardarWidget: Button
     private lateinit var swOcultarIcono: Switch
     private lateinit var swCamuflajeDiagnostico: Switch
     private lateinit var tarjetaPreferenciasCliente: View
@@ -263,7 +258,9 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtEstadoInicioAuto: TextView
     private lateinit var btnAjustesInicioAutoFabricante: Button
     private lateinit var swBloquearCapturas: Switch
+    private lateinit var btnExportarHistorial: TextView
     private lateinit var btnLimpiarHistorial: TextView
+    private lateinit var scrollHistorialEventos: android.widget.ScrollView
     private lateinit var txtHistorialEventos: TextView
 
     private var ignorandoSwitches: Boolean = false
@@ -367,7 +364,10 @@ class ActividadPrincipal : Activity() {
 
         val tabSolicitada = intent?.getIntExtra(EXTRA_TAB_INICIAL, -1) ?: -1
         val tabInicial = if (esServidor) {
-            if (tabSolicitada == TAB_SEGURIDAD) TAB_SEGURIDAD else TAB_RED
+            when (tabSolicitada) {
+                TAB_CLIENTES_SERVIDOR, TAB_RED, TAB_SEGURIDAD -> tabSolicitada
+                else -> TAB_CLIENTES_SERVIDOR
+            }
         } else {
             when (tabSolicitada) {
                 TAB_CARPETAS, TAB_RED, TAB_SEGURIDAD -> tabSolicitada
@@ -381,7 +381,7 @@ class ActividadPrincipal : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         val tabSolicitada = intent?.getIntExtra(EXTRA_TAB_INICIAL, -1) ?: -1
-        if (esServidor && (tabSolicitada == TAB_RED || tabSolicitada == TAB_SEGURIDAD)) {
+        if (esServidor && (tabSolicitada == TAB_CLIENTES_SERVIDOR || tabSolicitada == TAB_RED || tabSolicitada == TAB_SEGURIDAD)) {
             seleccionarPestana(tabSolicitada)
         } else if (!esServidor && (tabSolicitada == TAB_CARPETAS || tabSolicitada == TAB_RED || tabSolicitada == TAB_SEGURIDAD)) {
             seleccionarPestana(tabSolicitada)
@@ -549,6 +549,10 @@ class ActividadPrincipal : Activity() {
                     ejecutarVinculacionDirecta(host, puerto, codigo)
                 }
             }
+            REQ_EXPORTAR_LOG -> {
+                val uri = data.data ?: return
+                exportarLogEnUri(uri)
+            }
         }
     }
 
@@ -612,6 +616,9 @@ class ActividadPrincipal : Activity() {
         txtAnilloClientesServidor = findViewById(R.id.txtAnilloClientesServidor)
         btnSincronizarServidorGlobal = findViewById(R.id.btnSincronizarServidorGlobal)
         tarjetaPermisoAlmacenamientoServidor = findViewById(R.id.tarjetaPermisoAlmacenamientoServidor)
+        tarjetaConfigRed = findViewById(R.id.tarjetaConfigRed)
+        tarjetaDispositivosVinculados = findViewById(R.id.tarjetaDispositivosVinculados)
+        tarjetaAyudaVinculacion = findViewById(R.id.tarjetaAyudaVinculacion)
         chipRedLocal = findViewById(R.id.chipRedLocal)
         imgRedLocal = findViewById(R.id.imgRedLocal)
         txtTituloDispositivoRed = findViewById(R.id.txtTituloDispositivoRed)
@@ -706,9 +713,6 @@ class ActividadPrincipal : Activity() {
         tarjetaOcultacionWidget = findViewById(R.id.tarjetaOcultacionWidget)
         txtEstadoWidgets = findViewById(R.id.txtEstadoWidgets)
         btnFijarWidget = findViewById(R.id.btnFijarWidget)
-        spEstiloWidget = findViewById(R.id.spEstiloWidget)
-        edtTituloWidget = findViewById(R.id.edtTituloWidget)
-        btnGuardarWidget = findViewById(R.id.btnGuardarWidget)
         swOcultarIcono = findViewById(R.id.swOcultarIcono)
         swCamuflajeDiagnostico = findViewById(R.id.swCamuflajeDiagnostico)
         tarjetaPreferenciasCliente = findViewById(R.id.tarjetaPreferenciasCliente)
@@ -717,7 +721,9 @@ class ActividadPrincipal : Activity() {
         txtEstadoInicioAuto = findViewById(R.id.txtEstadoInicioAuto)
         btnAjustesInicioAutoFabricante = findViewById(R.id.btnAjustesInicioAutoFabricante)
         swBloquearCapturas = findViewById(R.id.swBloquearCapturas)
+        btnExportarHistorial = findViewById(R.id.btnExportarHistorial)
         btnLimpiarHistorial = findViewById(R.id.btnLimpiarHistorial)
+        scrollHistorialEventos = findViewById(R.id.scrollHistorialEventos)
         txtHistorialEventos = findViewById(R.id.txtHistorialEventos)
     }
 
@@ -731,8 +737,8 @@ class ActividadPrincipal : Activity() {
 
             barraInferiorNav.setBackgroundResource(R.drawable.fondo_barra_inferior_servidor)
             tabCarpetas.visibility = View.GONE
-            tabRed.visibility = View.GONE
             tabClientesServidor.visibility = View.VISIBLE
+            tabRed.visibility = View.VISIBLE
             tabSeguridad.text = getString(R.string.tab_ajustes)
 
             txtProgresoPorcentaje.setTextColor(verde)
@@ -761,6 +767,7 @@ class ActividadPrincipal : Activity() {
             txtRolActualDispositivo.setTextColor(verde)
             btnComprobarActualizaciones.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
             btnComprobarActualizaciones.setTextColor(verde)
+            btnExportarHistorial.setTextColor(verde)
             btnLimpiarHistorial.setTextColor(verde)
 
             tarjetaWidgetServidor.visibility = View.VISIBLE
@@ -833,7 +840,7 @@ class ActividadPrincipal : Activity() {
 
     private fun configurarEventos() {
         tabCarpetas.setOnClickListener { seleccionarPestana(TAB_CARPETAS) }
-        tabClientesServidor.setOnClickListener { seleccionarPestana(TAB_RED) }
+        tabClientesServidor.setOnClickListener { seleccionarPestana(TAB_CLIENTES_SERVIDOR) }
         tabRed.setOnClickListener { seleccionarPestana(TAB_RED) }
         tabSeguridad.setOnClickListener { seleccionarPestana(TAB_SEGURIDAD) }
 
@@ -1393,22 +1400,14 @@ class ActividadPrincipal : Activity() {
         btnEliminarPin.setOnClickListener { confirmarEliminarPin() }
 
         btnFijarWidget.setOnClickListener {
-            val ok = GestorVisibilidad.solicitarFijarWidget(this, prefs.estiloWidget)
+            val ok = GestorVisibilidad.solicitarFijarWidget(this)
             if (!ok) {
                 Toast.makeText(
                     this,
-                    "Añade el widget manualmente desde el selector de widgets de tu pantalla de inicio.",
+                    "Añade el widget «Stealth» manualmente desde el selector de widgets de tu pantalla de inicio.",
                     Toast.LENGTH_LONG
                 ).show()
             }
-        }
-
-        btnGuardarWidget.setOnClickListener {
-            val pos = spEstiloWidget.selectedItemPosition.coerceIn(0, EstiloWidget.entries.lastIndex)
-            prefs.estiloWidget = EstiloWidget.entries[pos]
-            prefs.tituloDiscretoWidget = edtTituloWidget.text.toString().trim().ifEmpty { "Notas rápidas" }
-            WidgetAcceso.actualizarTodos(this)
-            Toast.makeText(this, "Widget actualizado.", Toast.LENGTH_SHORT).show()
         }
 
         swOcultarIcono.setOnCheckedChangeListener { _, isChecked ->
@@ -1495,6 +1494,20 @@ class ActividadPrincipal : Activity() {
             }
         }
 
+        scrollHistorialEventos.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+
+        btnExportarHistorial.setOnClickListener {
+            iniciarExportacionLogTxt()
+        }
+
         btnLimpiarHistorial.setOnClickListener {
             db.limpiarEventos()
             refrescarHistorial()
@@ -1538,21 +1551,6 @@ class ActividadPrincipal : Activity() {
             swSoloWifi.isChecked = prefs.soloWifi
             swIniciarSistema.isChecked = prefs.iniciarConSistema
 
-            spEstiloWidget.adapter = ArrayAdapter(
-                this,
-                android.R.layout.simple_spinner_dropdown_item,
-                EstiloWidget.entries.map { it.etiqueta }
-            )
-            spEstiloWidget.setSelection(EstiloWidget.entries.indexOf(prefs.estiloWidget).coerceAtLeast(0))
-            spEstiloWidget.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    val estilo = EstiloWidget.entries.getOrNull(position) ?: EstiloWidget.DISCRETO_NOTAS
-                    edtTituloWidget.visibility = if (estilo == EstiloWidget.DISCRETO_NOTAS) View.VISIBLE else View.GONE
-                    aplicarCamuflajeSiCorresponde()
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-            edtTituloWidget.setText(prefs.tituloDiscretoWidget)
             swOcultarIcono.isChecked = GestorVisibilidad.estaIconoOculto(this)
             swBloquearCapturas.isChecked = prefs.bloquearCapturas
             swCamuflajeDiagnostico.isChecked = prefs.camuflajeDiagnostico
@@ -1567,7 +1565,9 @@ class ActividadPrincipal : Activity() {
     private fun seleccionarPestana(tab: Int) {
         pestanaActual = tab
         panelCarpetas.visibility = if (!esServidor && tab == TAB_CARPETAS) View.VISIBLE else View.GONE
-        panelRed.visibility = if (tab == TAB_RED) View.VISIBLE else View.GONE
+        panelRed.visibility = if (
+            tab == TAB_RED || (esServidor && tab == TAB_CLIENTES_SERVIDOR)
+        ) View.VISIBLE else View.GONE
         panelSeguridad.visibility = if (tab == TAB_SEGURIDAD) View.VISIBLE else View.GONE
 
         val colorActivo = getColor(R.color.blanco)
@@ -1581,9 +1581,21 @@ class ActividadPrincipal : Activity() {
         }
 
         if (esServidor) {
-            estilizar(tabClientesServidor, tab == TAB_RED)
+            val enClientes = tab == TAB_CLIENTES_SERVIDOR
+            val enConexion = tab == TAB_RED
+            tarjetaHeroServidor.visibility = if (enClientes) View.VISIBLE else View.GONE
+            tarjetaDispositivosVinculados.visibility = if (enClientes) View.VISIBLE else View.GONE
+            tarjetaConfigRed.visibility = if (enConexion) View.VISIBLE else View.GONE
+            tarjetaAyudaVinculacion.visibility = if (enConexion) View.VISIBLE else View.GONE
+            actualizarPermisosYBateria()
+
+            estilizar(tabClientesServidor, enClientes)
+            estilizar(tabRed, enConexion)
             estilizar(tabSeguridad, tab == TAB_SEGURIDAD)
         } else {
+            tarjetaConfigRed.visibility = View.VISIBLE
+            tarjetaDispositivosVinculados.visibility = View.VISIBLE
+            tarjetaAyudaVinculacion.visibility = View.VISIBLE
             estilizar(tabCarpetas, tab == TAB_CARPETAS)
             estilizar(tabRed, tab == TAB_RED)
             estilizar(tabSeguridad, tab == TAB_SEGURIDAD)
@@ -1625,7 +1637,8 @@ class ActividadPrincipal : Activity() {
         val bateriaOk = GestorPermisosAlmacenamiento.estaBateriaSinRestricciones(this)
 
         if (esServidor) {
-            tarjetaPermisoAlmacenamientoServidor.visibility = if (tieneAlmacenamiento) View.GONE else View.VISIBLE
+            tarjetaPermisoAlmacenamientoServidor.visibility =
+                if (!tieneAlmacenamiento && pestanaActual == TAB_CLIENTES_SERVIDOR) View.VISIBLE else View.GONE
         } else {
             tarjetaPermisoAlmacenamiento.visibility = if (tieneAlmacenamiento) View.GONE else View.VISIBLE
             tarjetaBateriaSinRestricciones.visibility = if (bateriaOk) View.GONE else View.VISIBLE
@@ -2944,15 +2957,102 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun refrescarHistorial() {
-        val eventos = db.listarEventos(35)
+        val eventos = db.listarEventosUltimas24Horas()
         if (eventos.isEmpty()) {
-            txtHistorialEventos.text = "Sin eventos todavía."
+            txtHistorialEventos.text = "Sin eventos en las últimas 24 h."
             return
         }
         val fmt = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
         txtHistorialEventos.text = eventos.joinToString("\n") { ev ->
             "[${fmt.format(Date(ev.timestamp))}] ${ev.tipo}: ${ev.mensaje}"
         }
+    }
+
+    private fun iniciarExportacionLogTxt() {
+        val eventos = db.listarEventosUltimas24Horas()
+        if (eventos.isEmpty()) {
+            Toast.makeText(this, "No hay eventos en las últimas 24 h para exportar.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val rolArchivo = if (esServidor) "servidor" else "cliente"
+        val sello = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.getDefault()).format(Date())
+        val nombreArchivo = "sigilo-log-$rolArchivo-$sello.txt"
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, nombreArchivo)
+        }
+        SesionBloqueo.iniciarFlujoExterno()
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_EXPORTAR_LOG)
+        } catch (_: Exception) {
+            SesionBloqueo.finalizarFlujoExterno()
+            ejecutor.execute {
+                val res = try {
+                    val dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: filesDir
+                    dir.mkdirs()
+                    val destino = java.io.File(dir, nombreArchivo)
+                    val (contenido, total) = construirTextoLog24h()
+                    destino.writeText(contenido, Charsets.UTF_8)
+                    Result.success("Log ($total eventos) guardado en ${destino.absolutePath}")
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    res.onSuccess { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+                        .onFailure { Toast.makeText(this, it.message ?: "Error exportando log.", Toast.LENGTH_LONG).show() }
+                }
+            }
+        }
+    }
+
+    private fun exportarLogEnUri(uri: Uri) {
+        ejecutor.execute {
+            val res = try {
+                val (contenido, total) = construirTextoLog24h()
+                contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    out.write(contenido.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                } ?: throw IllegalStateException("No se pudo abrir el archivo de destino.")
+                Result.success(total)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                res.onSuccess { total ->
+                    Toast.makeText(this, "Log de 24 h exportado ($total evento(s)).", Toast.LENGTH_LONG).show()
+                }.onFailure { err ->
+                    Toast.makeText(this, err.message ?: "No se pudo exportar el log.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun construirTextoLog24h(): Pair<String, Int> {
+        val eventos = db.listarEventosUltimas24Horas()
+        val fmtCab = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val rol = if (esServidor) "Sigilo Servidor" else "Sigilo Cliente"
+        val version = ComprobadorActualizaciones.obtenerVersionInstalada(this)
+        val sb = StringBuilder()
+        sb.appendLine("====================================================")
+        sb.appendLine("$rol v$version - Actividad reciente (últimas 24 h)")
+        sb.appendLine("Dispositivo: ${prefs.nombreDispositivoLocal}")
+        sb.appendLine("Exportado: ${fmtCab.format(Date())}")
+        sb.appendLine("Total de eventos (24 h): ${eventos.size}")
+        sb.appendLine("====================================================")
+        sb.appendLine()
+        for (ev in eventos) {
+            sb.append('[')
+                .append(fmtCab.format(Date(ev.timestamp)))
+                .append("] ")
+                .append(ev.tipo)
+                .append(": ")
+                .appendLine(ev.mensaje)
+        }
+        return sb.toString() to eventos.size
     }
 
     private fun comprobarActualizacionesAsync() {
@@ -3140,6 +3240,7 @@ class ActividadPrincipal : Activity() {
     companion object {
         const val EXTRA_TAB_INICIAL = "extra_tab_inicial"
         const val TAB_CARPETAS = 0
+        const val TAB_CLIENTES_SERVIDOR = 1
         const val TAB_RED = 2
         const val TAB_SEGURIDAD = 3
 
@@ -3147,5 +3248,6 @@ class ActividadPrincipal : Activity() {
         private const val REQ_ELEGIR_CARPETA_RECEPCION = 2002
         private const val REQ_ESCANEAR_QR = 2003
         private const val REQ_PERMISO_CAMARA = 2004
+        private const val REQ_EXPORTAR_LOG = 2005
     }
 }

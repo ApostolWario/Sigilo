@@ -149,7 +149,7 @@ class WidgetServidorHosts : AppWidgetProvider() {
 
             val intentPrincipal = Intent(context, ActividadPrincipal::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra(ActividadPrincipal.EXTRA_TAB_INICIAL, ActividadPrincipal.TAB_RED)
+                putExtra(ActividadPrincipal.EXTRA_TAB_INICIAL, ActividadPrincipal.TAB_CLIENTES_SERVIDOR)
             }
             val piPrincipal = PendingIntent.getActivity(
                 context,

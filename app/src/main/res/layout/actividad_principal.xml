@@ -651,6 +651,7 @@
 
                 <!-- Tarjeta 1: Identidad del dispositivo y estado de red -->
                 <LinearLayout
+                    android:id="@+id/tarjetaConfigRed"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/fondo_tarjeta"
@@ -1571,6 +1572,7 @@
 
                 <!-- Sección 3: Dispositivos vinculados -->
                 <LinearLayout
+                    android:id="@+id/tarjetaDispositivosVinculados"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
@@ -1625,6 +1627,7 @@
 
                 <!-- Guía breve -->
                 <LinearLayout
+                    android:id="@+id/tarjetaAyudaVinculacion"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
@@ -2017,48 +2020,7 @@
                         android:layout_height="42dp"
                         android:layout_marginTop="12dp"
                         android:background="@drawable/fondo_boton_secundario"
-                        android:text="Añadir widget a la pantalla de inicio"
-                        android:textAllCaps="false"
-                        android:textColor="@color/violeta"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Apariencia del widget"
-                        android:textColor="@color/tinta_suave"
-                        android:textSize="12sp" />
-
-                    <Spinner
-                        android:id="@+id/spEstiloWidget"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="4dp" />
-
-                    <EditText
-                        android:id="@+id/edtTituloWidget"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/fondo_input"
-                        android:hint="Título discreto del widget (ej. Notas rápidas)"
-                        android:inputType="text"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="@color/tinta"
-                        android:textSize="13sp" />
-
-                    <Button
-                        android:id="@+id/btnGuardarWidget"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/fondo_boton_secundario"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp"
-                        android:text="Actualizar widget"
+                        android:text="Añadir widget Stealth (1×1 traslúcido) al inicio"
                         android:textAllCaps="false"
                         android:textColor="@color/violeta"
                         android:textSize="13sp"
@@ -2077,7 +2039,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Requiere tener un PIN definido. Coloca antes el widget Stealth o discreto en tu pantalla de inicio para volver a abrir Sigilo mediante tu PIN."
+                        android:text="Requiere tener un PIN definido. Coloca antes el widget Stealth (1×1 traslúcido) en tu pantalla de inicio para volver a abrir Sigilo mediante tu PIN."
                         android:textColor="@color/tinta_suave"
                         android:textSize="12sp" />
 
@@ -2183,31 +2145,54 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Actividad reciente"
+                            android:text="Actividad reciente (24 h)"
                             android:textColor="@color/tinta"
-                            android:textSize="16sp"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnExportarHistorial"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:padding="6dp"
+                            android:text="Exportar .txt"
+                            android:textColor="@color/violeta"
+                            android:textSize="12.5sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/btnLimpiarHistorial"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
                             android:padding="6dp"
                             android:text="Limpiar"
                             android:textColor="@color/violeta"
-                            android:textSize="13sp"
+                            android:textSize="12.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/txtHistorialEventos"
+                    <ScrollView
+                        android:id="@+id/scrollHistorialEventos"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
+                        android:layout_height="260dp"
                         android:layout_marginTop="8dp"
-                        android:text="Sin eventos todavía."
-                        android:textColor="@color/tinta_suave"
-                        android:textSize="12sp"
-                        android:typeface="monospace" />
+                        android:background="@drawable/fondo_input"
+                        android:fadeScrollbars="false"
+                        android:fillViewport="true"
+                        android:padding="10dp"
+                        android:scrollbars="vertical">
+
+                        <TextView
+                            android:id="@+id/txtHistorialEventos"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Sin eventos en las últimas 24 h."
+                            android:textColor="@color/tinta_suave"
+                            android:textIsSelectable="true"
+                            android:textSize="11.5sp"
+                            android:typeface="monospace" />
+                    </ScrollView>
                 </LinearLayout>
             </LinearLayout>
 

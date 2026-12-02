@@ -287,21 +287,13 @@ class PreferenciasSeguras(context: Context) {
         get() = !esApkServidor && prefs.getBoolean(CLAVE_CAMUFLAJE_DIAGNOSTICO, false)
         set(value) = prefs.edit().putBoolean(CLAVE_CAMUFLAJE_DIAGNOSTICO, value).apply()
 
-    var estiloWidget: EstiloWidget
-        get() = EstiloWidget.desdeCodigo(prefs.getString(CLAVE_ESTILO_WIDGET, null))
-        set(value) = prefs.edit().putString(CLAVE_ESTILO_WIDGET, value.codigo).apply()
-
-    var tituloDiscretoWidget: String
-        get() = prefs.getString(CLAVE_TITULO_WIDGET, "Notas rápidas") ?: "Notas rápidas"
-        set(value) = prefs.edit().putString(CLAVE_TITULO_WIDGET, value).apply()
-
     // --- Red y comportamiento general ---
 
     /**
-     * Por defecto false en Sigilo para permitir sincronización por datos móviles (4G/5G) y Wi-Fi.
+     * Por defecto true en Sigilo Cliente (el usuario puede desactivarlo para usar datos móviles).
      */
     var soloWifi: Boolean
-        get() = prefs.getBoolean(CLAVE_SOLO_WIFI, false)
+        get() = prefs.getBoolean(CLAVE_SOLO_WIFI, true)
         set(value) = prefs.edit().putBoolean(CLAVE_SOLO_WIFI, value).apply()
 
     var iniciarConSistema: Boolean

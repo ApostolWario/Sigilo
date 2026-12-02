@@ -1,5 +1,6 @@
 package com.ea.sigilo.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -9,6 +10,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import com.ea.sigilo.BuildConfig
 import com.ea.sigilo.R
+import com.ea.sigilo.seguridad.ActividadDesbloqueo
 
 /**
  * Widget «Stealth» 1×1 totalmente traslúcido exclusivo del APK Cliente.
@@ -18,7 +20,7 @@ class WidgetStealth : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == WidgetAcceso.ACCION_FORZAR_ACTUALIZACION) {
+        if (intent.action == ACCION_FORZAR_ACTUALIZACION) {
             actualizarInstancias(context)
         }
     }
@@ -49,6 +51,8 @@ class WidgetStealth : AppWidgetProvider() {
     }
 
     companion object {
+        const val ACCION_FORZAR_ACTUALIZACION = "com.ea.sigilo.widget.ACCION_FORZAR_ACTUALIZACION"
+
         fun actualizarInstancias(context: Context) {
             if (BuildConfig.ES_SERVIDOR) return
             val manager = AppWidgetManager.getInstance(context)
@@ -58,13 +62,26 @@ class WidgetStealth : AppWidgetProvider() {
             }
         }
 
+        private fun construirPendingIntentDesbloqueo(context: Context, requestCode: Int): PendingIntent {
+            val intentDesbloqueo = Intent(context, ActividadDesbloqueo::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putExtra(ActividadDesbloqueo.EXTRA_FORZAR_PIN, true)
+            }
+            return PendingIntent.getActivity(
+                context,
+                requestCode,
+                intentDesbloqueo,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
         private fun actualizarInstancia(
             context: Context,
             manager: AppWidgetManager,
             appWidgetId: Int
         ) {
             val vistas = RemoteViews(context.packageName, R.layout.widget_stealth)
-            val pi = WidgetAcceso.construirPendingIntentDesbloqueo(context, appWidgetId + 1500)
+            val pi = construirPendingIntentDesbloqueo(context, appWidgetId + 1500)
             vistas.setOnClickPendingIntent(R.id.widgetContenedor, pi)
             vistas.setOnClickPendingIntent(R.id.widgetStealthBoton, pi)
             manager.updateAppWidget(appWidgetId, vistas)

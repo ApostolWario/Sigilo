@@ -522,14 +522,45 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         }
         db.insert("historial_eventos", null, cv)
         if (contadorInsercionesEvento.incrementAndGet() % 25 == 0) {
+            val hace7Dias = System.currentTimeMillis() - (7L * 24L * 60L * 60L * 1000L)
             db.execSQL(
                 """
-                DELETE FROM historial_eventos WHERE id NOT IN (
-                    SELECT id FROM historial_eventos ORDER BY timestamp DESC LIMIT 500
-                )
-                """.trimIndent()
+                DELETE FROM historial_eventos
+                WHERE timestamp < ?
+                   OR id NOT IN (
+                       SELECT id FROM historial_eventos ORDER BY timestamp DESC LIMIT 2000
+                   )
+                """.trimIndent(),
+                arrayOf(hace7Dias.toString())
             )
         }
+    }
+
+    fun listarEventosUltimas24Horas(limite: Int = 2000): List<RegistroEvento> {
+        val desdeMs = System.currentTimeMillis() - (24L * 60L * 60L * 1000L)
+        val lista = mutableListOf<RegistroEvento>()
+        readableDatabase.query(
+            "historial_eventos",
+            null,
+            "timestamp >= ?",
+            arrayOf(desdeMs.toString()),
+            null,
+            null,
+            "timestamp DESC",
+            limite.toString()
+        ).use { c ->
+            while (c.moveToNext()) {
+                lista.add(
+                    RegistroEvento(
+                        id = c.getLong(c.getColumnIndexOrThrow("id")),
+                        timestamp = c.getLong(c.getColumnIndexOrThrow("timestamp")),
+                        tipo = c.getString(c.getColumnIndexOrThrow("tipo")),
+                        mensaje = c.getString(c.getColumnIndexOrThrow("mensaje"))
+                    )
+                )
+            }
+        }
+        return lista
     }
 
     fun listarEventos(limite: Int = 50): List<RegistroEvento> {
