@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/capaCamuflajeDiagnostico"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0A0E13"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <!-- Cabecera técnica estilo diagnóstico del sistema operativo (sin botones) -->
+    <LinearLayout
+        android:id="@+id/cabeceraDiagnosticoSistema"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#10161E"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp">
+
+        <!-- Indicador discreto superior izquierdo (zona secreta de revelación por 3s) -->
+        <FrameLayout
+            android:id="@+id/zonaDesbloqueoCamuflaje"
+            android:layout_width="46dp"
+            android:layout_height="40dp"
+            android:background="#161F2A">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="SYS"
+                android:textColor="#58A6FF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:typeface="monospace" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtDiagCabeceraTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Android System Diagnostics"
+                android:textColor="#E6EDF3"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:typeface="monospace" />
+
+            <TextView
+                android:id="@+id/txtDiagCabeceraSubtitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="HAL Telemetry · Kernel &amp; Hardware Monitor"
+                android:textColor="#7D8590"
+                android:textSize="10.5sp"
+                android:typeface="monospace" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtDiagEstadoPulso"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="● LIVE"
+            android:textColor="#3FB950"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1F2A37" />
+
+    <!-- Panel de métricas reales del dispositivo en tiempo real -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0F141B"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="HARDWARE TELEMETRY SNAPSHOT"
+            android:textColor="#58A6FF"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/txtDiagMetricasEquipo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingMultiplier="1.28"
+            android:text="Inicializando lectura de sensores y subsistemas HAL…"
+            android:textColor="#C9D1D9"
+            android:textSize="11sp"
+            android:typeface="monospace" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1F2A37" />
+
+    <!-- Cabecera de consola tipo terminal de sistema -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0D1218"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/txtDiagPrompt"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="sysdiag@android:/ $ monitor --hal --dmesg --stream"
+            android:textColor="#6E7681"
+            android:textSize="10.5sp"
+            android:typeface="monospace" />
+    </LinearLayout>
+
+    <!-- Consola continua estilo dmesg / kernel log -->
+    <ScrollView
+        android:id="@+id/scrollDiagConsola"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#070A0E"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never">
+
+        <TextView
+            android:id="@+id/txtDiagConsola"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingMultiplier="1.25"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="12dp"
+            android:text=""
+            android:textColor="#C9D1D9"
+            android:textSize="10.5sp"
+            android:typeface="monospace" />
+    </ScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1F2A37" />
+
+    <!-- Pie técnico de solo lectura -->
+    <LinearLayout
+        android:id="@+id/pieDiagnosticoSistema"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0D1218"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp">
+
+        <TextView
+            android:id="@+id/txtDiagPie"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="READ-ONLY DIAGNOSTIC STREAM · NO INTERACTIVE CONTROLS"
+            android:textColor="#6E7681"
+            android:textSize="10sp"
+            android:typeface="monospace" />
+    </LinearLayout>
+</LinearLayout>

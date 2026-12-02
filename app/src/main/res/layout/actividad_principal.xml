@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/contenedorRaizApp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+<LinearLayout
     android:id="@+id/raizPrincipal"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -2177,7 +2182,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Camuflaje diagnóstico (texto ilegible)"
+                        android:text="Camuflaje diagnóstico (consola de sistema)"
                         android:textColor="@color/tinta"
                         android:textStyle="bold" />
 
@@ -2185,7 +2190,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Disfraza toda la interfaz como un informe técnico y bloquea todos los botones. Mantén pulsado el icono superior 3 segundos para revelar el texto y desbloquear los controles."
+                        android:text="Reemplaza toda la interfaz y retira botones por una consola de diagnóstico del sistema con métricas reales en vivo (CPU, RAM, batería, red y registro tipo SO). Mantén pulsado el indicador SYS superior izquierdo 3 segundos para revelar Sigilo."
                         android:textColor="@color/tinta_suave"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -2344,12 +2349,6 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <View
-                android:id="@+id/espacioFabBarraInferior"
-                android:layout_width="64dp"
-                android:layout_height="1dp"
-                android:visibility="gone" />
-
             <TextView
                 android:id="@+id/tabRed"
                 android:layout_width="0dp"
@@ -2374,19 +2373,8 @@
                 android:textColor="@color/tinta_suave"
                 android:textSize="13sp" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/btnFabAccionRapida"
-            android:layout_width="54dp"
-            android:layout_height="54dp"
-            android:layout_gravity="top|center_horizontal"
-            android:background="@drawable/fondo_fab_violeta"
-            android:elevation="12dp"
-            android:gravity="center"
-            android:text="+"
-            android:textColor="@color/blanco"
-            android:textSize="28sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>
+
+    <include layout="@layout/vista_camuflaje_diagnostico" />
+</FrameLayout>

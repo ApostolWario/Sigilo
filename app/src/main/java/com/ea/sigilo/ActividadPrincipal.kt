@@ -100,13 +100,17 @@ class ActividadPrincipal : Activity() {
         if (revelandoPorPulsacionLarga) {
             revelandoPorPulsacionLarga = false
             camuflajeReveladoTemporal = true
+            zonaDesbloqueoCamuflaje.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             aplicarCamuflajeSiCorresponde()
             Toast.makeText(this, "Interfaz revelada temporalmente.", Toast.LENGTH_SHORT).show()
         }
     }
 
     // Cabecera y progreso persistente
+    private lateinit var contenedorRaizApp: View
     private lateinit var raizPrincipal: View
+    private lateinit var capaCamuflajeDiagnostico: View
+    private lateinit var zonaDesbloqueoCamuflaje: View
     private lateinit var chipLogoCabecera: View
     private lateinit var imgLogoCabecera: ImageView
     private lateinit var txtTituloCabecera: TextView
@@ -128,10 +132,8 @@ class ActividadPrincipal : Activity() {
     private lateinit var barraInferiorNav: View
     private lateinit var tabCarpetas: TextView
     private lateinit var tabClientesServidor: TextView
-    private lateinit var espacioFabBarraInferior: View
     private lateinit var tabRed: TextView
     private lateinit var tabSeguridad: TextView
-    private lateinit var btnFabAccionRapida: TextView
 
     // Panel 1: Carpetas autorizadas y estado (Cliente)
     private lateinit var indicadorHeroCliente: View
@@ -397,6 +399,7 @@ class ActividadPrincipal : Activity() {
         revelandoPorPulsacionLarga = false
         handler.removeCallbacks(runnableRevelarCamuflaje)
         handler.removeCallbacks(refrescoPeriodico)
+        CamuflajeDiagnostico.detenerConsola()
         super.onStop()
     }
 
@@ -441,17 +444,17 @@ class ActividadPrincipal : Activity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (estaCamuflajeBloqueando()) {
-            val dentroLogo = estaDentroDeVista(chipLogoCabecera, ev)
+            val dentroZona = estaDentroDeVista(zonaDesbloqueoCamuflaje, ev)
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (dentroLogo) {
+                    if (dentroZona) {
                         revelandoPorPulsacionLarga = true
                         handler.removeCallbacks(runnableRevelarCamuflaje)
                         handler.postDelayed(runnableRevelarCamuflaje, 3_000L)
                     }
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (revelandoPorPulsacionLarga && !dentroLogo) {
+                    if (revelandoPorPulsacionLarga && !dentroZona) {
                         revelandoPorPulsacionLarga = false
                         handler.removeCallbacks(runnableRevelarCamuflaje)
                     }
@@ -467,6 +470,7 @@ class ActividadPrincipal : Activity() {
     }
 
     override fun onDestroy() {
+        CamuflajeDiagnostico.detenerConsola()
         handler.removeCallbacksAndMessages(null)
         ejecutor.shutdownNow()
         super.onDestroy()
@@ -560,7 +564,10 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun enlazarVistas() {
+        contenedorRaizApp = findViewById(R.id.contenedorRaizApp)
         raizPrincipal = findViewById(R.id.raizPrincipal)
+        capaCamuflajeDiagnostico = findViewById(R.id.capaCamuflajeDiagnostico)
+        zonaDesbloqueoCamuflaje = findViewById(R.id.zonaDesbloqueoCamuflaje)
         chipLogoCabecera = findViewById(R.id.chipLogoCabecera)
         imgLogoCabecera = findViewById(R.id.imgLogoCabecera)
         txtTituloCabecera = findViewById(R.id.txtTituloCabecera)
@@ -581,10 +588,8 @@ class ActividadPrincipal : Activity() {
         barraInferiorNav = findViewById(R.id.barraInferiorNav)
         tabCarpetas = findViewById(R.id.tabCarpetas)
         tabClientesServidor = findViewById(R.id.tabClientesServidor)
-        espacioFabBarraInferior = findViewById(R.id.espacioFabBarraInferior)
         tabRed = findViewById(R.id.tabRed)
         tabSeguridad = findViewById(R.id.tabSeguridad)
-        btnFabAccionRapida = findViewById(R.id.btnFabAccionRapida)
 
         indicadorHeroCliente = findViewById(R.id.indicadorHeroCliente)
         txtResumenRed = findViewById(R.id.txtResumenRed)
@@ -717,12 +722,6 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun aplicarEstilosSegunRol() {
-        val margenFabServidorPx = (14 * resources.displayMetrics.density).toInt()
-        (barraInferiorNav.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
-            lp.topMargin = if (esServidor) margenFabServidorPx else 0
-            barraInferiorNav.layoutParams = lp
-        }
-
         if (esServidor) {
             val verde = getColor(R.color.verde_servidor)
             val menta = getColor(R.color.menta)
@@ -731,9 +730,6 @@ class ActividadPrincipal : Activity() {
             txtSubtituloCabecera.text = "Servidor directo TCP · Internet cifrado"
 
             barraInferiorNav.setBackgroundResource(R.drawable.fondo_barra_inferior_servidor)
-            btnFabAccionRapida.setBackgroundResource(R.drawable.fondo_fab_verde)
-            btnFabAccionRapida.visibility = View.VISIBLE
-            espacioFabBarraInferior.visibility = View.VISIBLE
             tabCarpetas.visibility = View.GONE
             tabRed.visibility = View.GONE
             tabClientesServidor.visibility = View.VISIBLE
@@ -774,8 +770,6 @@ class ActividadPrincipal : Activity() {
         } else {
             txtTituloCabecera.text = "Sigilo"
             txtSubtituloCabecera.text = "Cliente directo cifrado · Internet"
-            btnFabAccionRapida.visibility = View.GONE
-            espacioFabBarraInferior.visibility = View.GONE
             txtTituloDispositivoRed.text = "Cliente directo en Internet"
             swServicioRedActivo.text = "Mantener túnel cifrado hacia el Servidor"
             tarjetaHeroServidor.visibility = View.GONE
@@ -794,9 +788,13 @@ class ActividadPrincipal : Activity() {
     private fun aplicarWindowInsets() {
         val cabecera = findViewById<View>(R.id.cabeceraPrincipal)
         val contenedorBarra = findViewById<View>(R.id.contenedorBarraInferior)
+        val cabeceraDiag = findViewById<View>(R.id.cabeceraDiagnosticoSistema)
+        val pieDiag = findViewById<View>(R.id.pieDiagnosticoSistema)
         val padTopBase = cabecera.paddingTop
         val padBottomBase = contenedorBarra.paddingBottom
-        raizPrincipal.setOnApplyWindowInsetsListener { _, insets ->
+        val padTopDiagBase = cabeceraDiag.paddingTop
+        val padBottomDiagBase = pieDiag.paddingBottom
+        contenedorRaizApp.setOnApplyWindowInsetsListener { _, insets ->
             val top: Int
             val bottom: Int
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -816,9 +814,21 @@ class ActividadPrincipal : Activity() {
                 contenedorBarra.paddingRight,
                 padBottomBase + bottom
             )
+            cabeceraDiag.setPadding(
+                cabeceraDiag.paddingLeft,
+                padTopDiagBase + top,
+                cabeceraDiag.paddingRight,
+                cabeceraDiag.paddingBottom
+            )
+            pieDiag.setPadding(
+                pieDiag.paddingLeft,
+                pieDiag.paddingTop,
+                pieDiag.paddingRight,
+                padBottomDiagBase + bottom
+            )
             insets
         }
-        raizPrincipal.requestApplyInsets()
+        contenedorRaizApp.requestApplyInsets()
     }
 
     private fun configurarEventos() {
@@ -826,16 +836,6 @@ class ActividadPrincipal : Activity() {
         tabClientesServidor.setOnClickListener { seleccionarPestana(TAB_RED) }
         tabRed.setOnClickListener { seleccionarPestana(TAB_RED) }
         tabSeguridad.setOnClickListener { seleccionarPestana(TAB_SEGURIDAD) }
-
-        btnFabAccionRapida.setOnClickListener {
-            if (esServidor) {
-                seleccionarPestana(TAB_RED)
-                generarNuevoCodigoVinculacion()
-            } else {
-                seleccionarPestana(TAB_CARPETAS)
-                lanzarSelectorCarpeta(REQ_ELEGIR_CARPETA_LOCAL)
-            }
-        }
 
         btnBloquearAhora.setOnClickListener {
             camuflajeReveladoTemporal = false
@@ -2751,9 +2751,32 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun aplicarCamuflajeSiCorresponde() {
-        if (esServidor) return
+        if (esServidor) {
+            capaCamuflajeDiagnostico.visibility = View.GONE
+            raizPrincipal.visibility = View.VISIBLE
+            return
+        }
         val activo = estaCamuflajeBloqueando()
-        CamuflajeDiagnostico.aplicarSobreArbol(raizPrincipal, activo)
+        if (activo) {
+            raizPrincipal.visibility = View.GONE
+            capaCamuflajeDiagnostico.visibility = View.VISIBLE
+            CamuflajeDiagnostico.iniciarConsola(this, capaCamuflajeDiagnostico)
+            actualizarAparienciaBarrasSistema(modoOscuroConsola = true)
+        } else {
+            CamuflajeDiagnostico.detenerConsola()
+            capaCamuflajeDiagnostico.visibility = View.GONE
+            raizPrincipal.visibility = View.VISIBLE
+            actualizarAparienciaBarrasSistema(modoOscuroConsola = false)
+        }
+    }
+
+    private fun actualizarAparienciaBarrasSistema(modoOscuroConsola: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val ctrl = window.insetsController ?: return
+            val mascara = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            ctrl.setSystemBarsAppearance(if (modoOscuroConsola) 0 else mascara, mascara)
+        }
     }
 
     private fun estaDentroDeVista(vista: View, ev: MotionEvent): Boolean {
