@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Servicio en segundo plano y recuperación automática exclusivos del Cliente -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Cámara exclusiva del Cliente para escanear el QR de vinculación del Servidor -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature
@@ -66,6 +71,30 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_stealth_info" />
         </receiver>
+
+        <!-- Servicio persistente de inicio automático y reconexión del Cliente -->
+        <service
+            android:name=".sincronizacion.ServicioInicioCliente"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mantiene activo el túnel cifrado de sincronización de archivos y recupera la conexión automáticamente tras reinicios o cierres del sistema." />
+        </service>
+
+        <!-- Vigilancia periódica persistida tras reinicios (JobScheduler) -->
+        <service
+            android:name=".sincronizacion.ServicioVigilanciaCliente"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Receptor interno para recuperación rápida ante cierres desde recientes -->
+        <receiver
+            android:name=".sincronizacion.ReceptorRecuperacionCliente"
+            android:enabled="true"
+            android:exported="false" />
 
     </application>
 

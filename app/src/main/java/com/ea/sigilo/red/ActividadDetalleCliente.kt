@@ -8,11 +8,18 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.ea.sigilo.R
@@ -49,6 +56,8 @@ class ActividadDetalleCliente : Activity() {
     private lateinit var btnSubirArchivo: Button
     private lateinit var btnSincronizar: Button
     private lateinit var txtEstadoSubida: TextView
+    private lateinit var txtTituloCarpetas: TextView
+    private lateinit var txtResumenGobernanza: TextView
     private lateinit var txtEstadoCarpetas: TextView
     private lateinit var contenedorCarpetas: LinearLayout
 
@@ -134,6 +143,8 @@ class ActividadDetalleCliente : Activity() {
         btnSubirArchivo = findViewById(R.id.btnSubirArchivoDetalleCliente)
         btnSincronizar = findViewById(R.id.btnSincronizarDetalleCliente)
         txtEstadoSubida = findViewById(R.id.txtEstadoSubidaDetalle)
+        txtTituloCarpetas = findViewById(R.id.txtTituloCarpetasDetalle)
+        txtResumenGobernanza = findViewById(R.id.txtResumenGobernanzaDetalle)
         txtEstadoCarpetas = findViewById(R.id.txtEstadoCarpetasDetalle)
         contenedorCarpetas = findViewById(R.id.contenedorCarpetasDetalle)
 
@@ -207,6 +218,10 @@ class ActividadDetalleCliente : Activity() {
             }
         }
 
+        findViewById<TextView>(R.id.btnAgregarCarpetaDetalle).setOnClickListener {
+            abrirExplorador("")
+        }
+
         findViewById<TextView>(R.id.btnRefrescarCarpetasDetalle).setOnClickListener {
             cargarCarpetasAutorizadas()
         }
@@ -239,13 +254,15 @@ class ActividadDetalleCliente : Activity() {
         if (!ServidorSigilo.tieneTunelActivo(cliente.idDispositivo)) {
             carpetasAutorizadas = emptyList()
             contenedorCarpetas.removeAllViews()
+            txtTituloCarpetas.text = "Carpetas en sincronización"
+            txtResumenGobernanza.visibility = View.GONE
             txtEstadoCarpetas.visibility = View.VISIBLE
-            txtEstadoCarpetas.text = "El Cliente está desconectado. Cuando se conecte podrás consultar sus carpetas autorizadas."
+            txtEstadoCarpetas.text = "El Cliente está desconectado. Cuando se conecte podrás consultar y gobernar sus carpetas sincronizadas."
             return
         }
         progreso.visibility = View.VISIBLE
         txtEstadoCarpetas.visibility = View.VISIBLE
-        txtEstadoCarpetas.text = "Consultando carpetas autorizadas…"
+        txtEstadoCarpetas.text = "Consultando carpetas del Cliente…"
         ejecutor.execute {
             val resultado = try {
                 Result.success(ClienteSigilo.listarCarpetasSyncDeCliente(applicationContext, cliente))
@@ -260,6 +277,8 @@ class ActividadDetalleCliente : Activity() {
                 }.onFailure { err ->
                     carpetasAutorizadas = emptyList()
                     contenedorCarpetas.removeAllViews()
+                    txtTituloCarpetas.text = "Carpetas en sincronización"
+                    txtResumenGobernanza.visibility = View.GONE
                     txtEstadoCarpetas.visibility = View.VISIBLE
                     txtEstadoCarpetas.text = err.message ?: "No se pudieron consultar las carpetas del Cliente."
                 }
@@ -270,17 +289,33 @@ class ActividadDetalleCliente : Activity() {
     private fun renderizarCarpetasAutorizadas(lista: List<CarpetaRemotaCliente>) {
         contenedorCarpetas.removeAllViews()
         if (lista.isEmpty()) {
+            txtTituloCarpetas.text = "Carpetas en sincronización (0)"
+            txtResumenGobernanza.visibility = View.GONE
             txtEstadoCarpetas.visibility = View.VISIBLE
             txtEstadoCarpetas.text =
-                "Todavía no hay directorios seleccionados para sincronizar.\nPulsa «Explorar» arriba para ver todo el almacenamiento del Cliente y elegir qué carpetas sincronizar."
+                "Todavía no hay directorios seleccionados para sincronizar.\nPulsa «+ Añadir» o «Explorar» para ver todo el almacenamiento del Cliente y elegir qué carpetas sincronizar."
             return
         }
+
+        val ordenadas = lista.sortedByDescending { it.activa }
+        val activas = ordenadas.count { it.activa }
+        val pausadas = ordenadas.size - activas
+        val padresSolapados = calcularSolapamientos(ordenadas)
+
+        txtTituloCarpetas.text = "Carpetas en sincronización (${ordenadas.size})"
+        txtResumenGobernanza.visibility = View.VISIBLE
+        txtResumenGobernanza.text = buildString {
+            append("$activas activa(s)")
+            if (pausadas > 0) append(" · $pausadas pausada(s)")
+            if (padresSolapados.isNotEmpty()) append(" · ${padresSolapados.size} solapada(s)")
+        }
         txtEstadoCarpetas.visibility = View.GONE
+
         val d = resources.displayMetrics.density
         val pad = (12 * d).toInt()
-        val margen = (8 * d).toInt()
+        val margen = (10 * d).toInt()
 
-        for (carpeta in lista) {
+        for (carpeta in ordenadas) {
             val rutaReal = carpeta.rutaLocal.ifBlank { carpeta.carpetaRemota }
             val tarjeta = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -292,22 +327,107 @@ class ActividadDetalleCliente : Activity() {
                 ).apply { topMargin = margen }
             }
 
+            // Cabecera de carpeta: ruta + switch Activa/Pausada
+            val filaCabecera = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
             val titulo = TextView(this).apply {
                 text = "/$rutaReal"
                 setTextColor(getColor(R.color.tinta))
+                alpha = if (carpeta.activa) 1f else 0.65f
                 textSize = 14f
                 setTypeface(null, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = (8 * d).toInt()
+                }
             }
-            val meta = TextView(this).apply {
-                text = "Dirección: ${carpeta.direccionSync.etiqueta} · ${carpeta.estadoUltimo}"
+            val swActiva = Switch(this).apply {
+                isChecked = carpeta.activa
+                contentDescription = if (carpeta.activa) "Sincronización activa" else "Sincronización pausada"
+                setOnCheckedChangeListener { boton, checked ->
+                    boton.isEnabled = false
+                    alternarEstadoActivoCarpeta(carpeta, checked) { ok ->
+                        boton.isEnabled = true
+                        if (!ok) {
+                            boton.setOnCheckedChangeListener(null)
+                            boton.isChecked = !checked
+                            cargarCarpetasAutorizadas()
+                        }
+                    }
+                }
+            }
+            filaCabecera.addView(titulo)
+            filaCabecera.addView(swActiva)
+
+            // Insignia de estado + resumen de reglas de gobernanza
+            val filaEstado = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, (4 * d).toInt(), 0, 0)
+            }
+            val pillEstado = TextView(this).apply {
+                text = if (carpeta.activa) "Activa" else "Pausada"
+                textSize = 11f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt())
+                if (carpeta.activa) {
+                    setBackgroundResource(R.drawable.fondo_pill_estado_verde)
+                    setTextColor(getColor(R.color.verde_servidor))
+                } else {
+                    setBackgroundResource(R.drawable.fondo_chip_melocoton)
+                    setTextColor(getColor(R.color.melocoton_acento))
+                }
+            }
+            val subTexto = if (carpeta.incluirSubcarpetas) "Con subcarpetas" else "Solo raíz"
+            val txtReglas = TextView(this).apply {
+                text = "${carpeta.direccionSync.etiqueta} · $subTexto"
                 setTextColor(getColor(R.color.tinta_suave))
                 textSize = 12f
-                setPadding(0, (3 * d).toInt(), 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = (8 * d).toInt()
+                }
+            }
+            filaEstado.addView(pillEstado)
+            filaEstado.addView(txtReglas)
+
+            val meta = TextView(this).apply {
+                val destinoTexto = if (carpeta.carpetaRemota.isNotBlank()) {
+                    " · Destino: ${carpeta.carpetaRemota}"
+                } else {
+                    ""
+                }
+                text = "${carpeta.estadoUltimo}$destinoTexto"
+                setTextColor(getColor(R.color.tinta_suave))
+                textSize = 11.5f
+                setPadding(0, (4 * d).toInt(), 0, 0)
             }
 
-            val filaBtns = LinearLayout(this).apply {
+            tarjeta.addView(filaCabecera)
+            tarjeta.addView(filaEstado)
+            tarjeta.addView(meta)
+
+            // Aviso inteligente si ya está cubierta por una carpeta padre activa con subcarpetas
+            val rutaPadreSolapada = padresSolapados[carpeta.id]
+            if (rutaPadreSolapada != null) {
+                val avisoSolape = TextView(this).apply {
+                    text = "⚠ Ya cubierta por /$rutaPadreSolapada (con subcarpetas). Puedes quitar esta sync para evitar duplicados."
+                    setTextColor(getColor(R.color.melocoton_acento))
+                    setBackgroundResource(R.drawable.fondo_chip_melocoton)
+                    textSize = 11f
+                    setPadding((8 * d).toInt(), (5 * d).toInt(), (8 * d).toInt(), (5 * d).toInt())
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = (6 * d).toInt() }
+                }
+                tarjeta.addView(avisoSolape)
+            }
+
+            // Fila 1: Explorar y Subir archivo
+            val filaArchivos = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, (8 * d).toInt(), 0, 0)
+                setPadding(0, (10 * d).toInt(), 0, 0)
             }
             val btnAbrir = Button(this).apply {
                 text = "Explorar"
@@ -332,50 +452,197 @@ class ActividadDetalleCliente : Activity() {
                     lanzarSelectorArchivoLocal()
                 }
             }
-            val btnDir = Button(this).apply {
-                text = "Opciones"
+            filaArchivos.addView(btnAbrir)
+            filaArchivos.addView(btnSubirAqui)
+
+            // Fila 2: Configurar gobernanza y Quitar sincronización
+            val filaGobernanza = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, (7 * d).toInt(), 0, 0)
+            }
+            val btnConfigurar = Button(this).apply {
+                text = "Configurar"
                 isAllCaps = false
                 textSize = 12f
                 setTextColor(getColor(R.color.verde_servidor))
                 setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (34 * d).toInt()
-                ).apply {
+                layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f)
+                setOnClickListener { mostrarDialogoGobernanzaCarpeta(carpeta) }
+            }
+            val btnQuitarSync = Button(this).apply {
+                text = "Quitar sync"
+                isAllCaps = false
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.rojo_alerta))
+                setBackgroundResource(R.drawable.fondo_boton_peligro)
+                layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f).apply {
                     marginStart = (8 * d).toInt()
                 }
-                setPadding((10 * d).toInt(), 0, (10 * d).toInt(), 0)
-                setOnClickListener { mostrarDialogoDireccionCarpeta(carpeta) }
+                setOnClickListener { confirmarQuitarSincronizacion(carpeta) }
             }
+            filaGobernanza.addView(btnConfigurar)
+            filaGobernanza.addView(btnQuitarSync)
 
-            filaBtns.addView(btnAbrir)
-            filaBtns.addView(btnSubirAqui)
-            filaBtns.addView(btnDir)
-
-            tarjeta.addView(titulo)
-            tarjeta.addView(meta)
-            tarjeta.addView(filaBtns)
+            tarjeta.addView(filaArchivos)
+            tarjeta.addView(filaGobernanza)
             contenedorCarpetas.addView(tarjeta)
         }
     }
 
-    private fun mostrarDialogoDireccionCarpeta(carpeta: CarpetaRemotaCliente) {
-        val modos = DireccionSync.entries
-        val etiquetas = modos.map { it.etiqueta }.toTypedArray()
-        val actual = modos.indexOf(carpeta.direccionSync).coerceAtLeast(0)
+    /**
+     * Detecta carpetas activas cuya ruta ya queda incluida dentro de otra carpeta padre
+     * activa con «incluir subcarpetas» habilitado.
+     */
+    private fun calcularSolapamientos(lista: List<CarpetaRemotaCliente>): Map<Long, String> {
+        val activasConRuta = lista.filter { it.activa }.mapNotNull { c ->
+            val ruta = c.rutaLocal.trim('/').trim()
+            if (ruta.isEmpty()) null else c to ruta
+        }
+        val resultado = HashMap<Long, String>()
+        for ((hija, rutaHija) in activasConRuta) {
+            val rutaHijaLow = rutaHija.lowercase()
+            val padre = activasConRuta.firstOrNull { (cand, rutaPadre) ->
+                cand.id != hija.id &&
+                    cand.incluirSubcarpetas &&
+                    rutaHijaLow.startsWith("${rutaPadre.lowercase()}/")
+            }
+            if (padre != null) {
+                resultado[hija.id] = padre.second
+            }
+        }
+        return resultado
+    }
+
+    private fun alternarEstadoActivoCarpeta(
+        carpeta: CarpetaRemotaCliente,
+        nuevoEstado: Boolean,
+        alTerminar: (Boolean) -> Unit
+    ) {
         val rutaReal = carpeta.rutaLocal.ifBlank { carpeta.nombreMostrar }
+        progreso.visibility = View.VISIBLE
+        ejecutor.execute {
+            val (ok, msg) = try {
+                ClienteSigilo.actualizarOpcionesCarpetaSyncEnCliente(
+                    context = applicationContext,
+                    cliente = cliente,
+                    carpetaId = carpeta.id,
+                    rutaRelativa = rutaReal,
+                    activa = nuevoEstado
+                )
+                val etiqueta = if (nuevoEstado) "reanudada" else "pausada"
+                true to "Sincronización $etiqueta para /$rutaReal."
+            } catch (e: Exception) {
+                false to (e.message ?: "No se pudo cambiar el estado de la carpeta.")
+            }
+            runOnUiThread {
+                progreso.visibility = View.GONE
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                alTerminar(ok)
+                if (ok) cargarCarpetasAutorizadas()
+            }
+        }
+    }
+
+    private fun mostrarDialogoGobernanzaCarpeta(carpeta: CarpetaRemotaCliente) {
+        val d = resources.displayMetrics.density
+        val pad = (18 * d).toInt()
+        val rutaReal = carpeta.rutaLocal.ifBlank { carpeta.nombreMostrar }
+
+        val contenedor = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (10 * d).toInt(), pad, (4 * d).toInt())
+        }
+
+        val lblDir = TextView(this).apply {
+            text = "Dirección de sincronización"
+            setTextColor(getColor(R.color.tinta))
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        contenedor.addView(lblDir)
+
+        val modos = DireccionSync.entries
+        val radioGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(0, (4 * d).toInt(), 0, (8 * d).toInt())
+        }
+        val idsRadio = IntArray(modos.size)
+        for ((idx, modo) in modos.withIndex()) {
+            val rb = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = modo.etiqueta
+                textSize = 13f
+                setTextColor(getColor(R.color.tinta))
+            }
+            idsRadio[idx] = rb.id
+            radioGroup.addView(rb)
+            if (modo == carpeta.direccionSync) {
+                radioGroup.check(rb.id)
+            }
+        }
+        contenedor.addView(radioGroup)
+
+        val chkActiva = CheckBox(this).apply {
+            text = "Sincronización activa (desmarcar para pausar)"
+            isChecked = carpeta.activa
+            textSize = 13f
+            setTextColor(getColor(R.color.tinta))
+        }
+        val chkSubcarpetas = CheckBox(this).apply {
+            text = "Incluir subcarpetas"
+            isChecked = carpeta.incluirSubcarpetas
+            textSize = 13f
+            setTextColor(getColor(R.color.tinta))
+        }
+        contenedor.addView(chkActiva)
+        contenedor.addView(chkSubcarpetas)
+
+        val lblDestino = TextView(this).apply {
+            text = "Carpeta destino en el Servidor"
+            setTextColor(getColor(R.color.tinta))
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, (10 * d).toInt(), 0, (4 * d).toInt())
+        }
+        val txtDestino = EditText(this).apply {
+            setText(carpeta.carpetaRemota)
+            isSingleLine = true
+            hint = "Nombre en Sigilo Server/${cliente.nombre}/"
+            textSize = 13f
+        }
+        contenedor.addView(lblDestino)
+        contenedor.addView(txtDestino)
+
+        val scroll = ScrollView(this).apply { addView(contenedor) }
+
         AlertDialog.Builder(this)
-            .setTitle("Dirección de /$rutaReal")
-            .setSingleChoiceItems(etiquetas, actual) { dialog, which ->
-                dialog.dismiss()
-                val nuevaDir = modos[which]
+            .setTitle("Gobernanza · /$rutaReal")
+            .setView(scroll)
+            .setPositiveButton("Guardar") { _, _ ->
+                val checkedId = radioGroup.checkedRadioButtonId
+                val idxModo = idsRadio.indexOf(checkedId).coerceAtLeast(0)
+                val nuevaDir = modos[idxModo]
+                val nuevaActiva = chkActiva.isChecked
+                val nuevaSub = chkSubcarpetas.isChecked
+                val nuevoDestino = txtDestino.text.toString().trim()
+
                 progreso.visibility = View.VISIBLE
                 ejecutor.execute {
                     val msg = try {
-                        ClienteSigilo.cambiarDireccionSyncEnCliente(applicationContext, cliente, carpeta.id, nuevaDir)
-                        "Dirección actualizada a ${nuevaDir.etiqueta}."
+                        ClienteSigilo.actualizarOpcionesCarpetaSyncEnCliente(
+                            context = applicationContext,
+                            cliente = cliente,
+                            carpetaId = carpeta.id,
+                            rutaRelativa = rutaReal,
+                            activa = nuevaActiva,
+                            incluirSubcarpetas = nuevaSub,
+                            nuevaDireccion = nuevaDir,
+                            carpetaRemota = nuevoDestino.ifBlank { null }
+                        )
+                        "Gobernanza guardada para /$rutaReal."
                     } catch (e: Exception) {
-                        e.message ?: "No se pudo cambiar la dirección."
+                        e.message ?: "No se pudieron guardar las opciones."
                     }
                     runOnUiThread {
                         progreso.visibility = View.GONE
@@ -384,7 +651,22 @@ class ActividadDetalleCliente : Activity() {
                     }
                 }
             }
-            .setNeutralButton("Quitar") { _, _ ->
+            .setNeutralButton("Quitar sync") { _, _ ->
+                confirmarQuitarSincronizacion(carpeta)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun confirmarQuitarSincronizacion(carpeta: CarpetaRemotaCliente) {
+        val rutaReal = carpeta.rutaLocal.ifBlank { carpeta.nombreMostrar }
+        AlertDialog.Builder(this)
+            .setTitle("Quitar sincronización")
+            .setMessage(
+                "¿Dejar de sincronizar «/$rutaReal» en ${cliente.nombre}?\n\n" +
+                    "No se eliminará ningún archivo del Cliente ni las copias ya recibidas en el Servidor."
+            )
+            .setPositiveButton("Quitar sincronización") { _, _ ->
                 progreso.visibility = View.VISIBLE
                 ejecutor.execute {
                     val msg = try {
@@ -394,9 +676,9 @@ class ActividadDetalleCliente : Activity() {
                             carpetaId = carpeta.id,
                             rutaRelativa = rutaReal
                         )
-                        "Carpeta /$rutaReal quitada de sincronización."
+                        "Sincronización quitada para /$rutaReal."
                     } catch (e: Exception) {
-                        e.message ?: "No se pudo quitar la carpeta."
+                        e.message ?: "No se pudo quitar la sincronización."
                     }
                     runOnUiThread {
                         progreso.visibility = View.GONE

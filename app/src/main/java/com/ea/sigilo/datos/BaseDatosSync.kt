@@ -441,6 +441,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
     }
 
     fun eliminarCarpeta(id: Long) {
+        writableDatabase.delete("archivos_sincronizados", "carpeta_id = ?", arrayOf(id.toString()))
         writableDatabase.delete("carpetas", "id = ?", arrayOf(id.toString()))
     }
 

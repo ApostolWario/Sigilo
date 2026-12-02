@@ -64,7 +64,9 @@ import com.ea.sigilo.seguridad.CamuflajeDiagnostico
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
 import com.ea.sigilo.seguridad.GestorVisibilidad
 import com.ea.sigilo.sincronizacion.ExploradorSaf
+import com.ea.sigilo.sincronizacion.GestorInicioAutomatico
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
+import com.ea.sigilo.sincronizacion.ServicioInicioCliente
 import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.text.SimpleDateFormat
@@ -260,6 +262,8 @@ class ActividadPrincipal : Activity() {
     private lateinit var tarjetaPreferenciasCliente: View
     private lateinit var swSoloWifi: Switch
     private lateinit var swIniciarSistema: Switch
+    private lateinit var txtEstadoInicioAuto: TextView
+    private lateinit var btnAjustesInicioAutoFabricante: Button
     private lateinit var swBloquearCapturas: Switch
     private lateinit var btnLimpiarHistorial: TextView
     private lateinit var txtHistorialEventos: TextView
@@ -338,6 +342,13 @@ class ActividadPrincipal : Activity() {
             }
             if (prefs.tunelClienteActivo) {
                 TunelClienteSigilo.iniciar(this)
+                if (prefs.iniciarConSistema) {
+                    GestorInicioAutomatico.asegurarClienteActivo(
+                        this,
+                        "ActividadPrincipal",
+                        forzarServicioPrimerPlano = true
+                    )
+                }
             }
         }
 
@@ -401,8 +412,17 @@ class ActividadPrincipal : Activity() {
         }
         if (esServidor && prefs.servidorActivo && !ServidorSigilo.estaActivo()) {
             ServidorSigilo.iniciar(this)
-        } else if (!esServidor && prefs.tunelClienteActivo && !TunelClienteSigilo.estaActivo()) {
-            TunelClienteSigilo.iniciar(this)
+        } else if (!esServidor && prefs.tunelClienteActivo) {
+            if (!TunelClienteSigilo.estaActivo()) {
+                TunelClienteSigilo.iniciar(this)
+            }
+            if (prefs.iniciarConSistema && !ServicioInicioCliente.estaEnEjecucion()) {
+                GestorInicioAutomatico.asegurarClienteActivo(
+                    this,
+                    "ActividadPrincipal",
+                    forzarServicioPrimerPlano = true
+                )
+            }
         }
 
         if (!veniaDeFlujoExterno) {
@@ -689,6 +709,8 @@ class ActividadPrincipal : Activity() {
         tarjetaPreferenciasCliente = findViewById(R.id.tarjetaPreferenciasCliente)
         swSoloWifi = findViewById(R.id.swSoloWifi)
         swIniciarSistema = findViewById(R.id.swIniciarSistema)
+        txtEstadoInicioAuto = findViewById(R.id.txtEstadoInicioAuto)
+        btnAjustesInicioAutoFabricante = findViewById(R.id.btnAjustesInicioAutoFabricante)
         swBloquearCapturas = findViewById(R.id.swBloquearCapturas)
         btnLimpiarHistorial = findViewById(R.id.btnLimpiarHistorial)
         txtHistorialEventos = findViewById(R.id.txtHistorialEventos)
@@ -886,9 +908,18 @@ class ActividadPrincipal : Activity() {
                 prefs.tunelClienteActivo = isChecked
                 if (isChecked) {
                     TunelClienteSigilo.iniciar(this)
+                    if (prefs.iniciarConSistema) {
+                        GestorInicioAutomatico.asegurarClienteActivo(
+                            this,
+                            "Túnel activado",
+                            forzarServicioPrimerPlano = true
+                        )
+                    }
                 } else {
+                    GestorInicioAutomatico.detenerPorUsuario(this, cancelarVigilancia = true)
                     TunelClienteSigilo.detener()
                 }
+                actualizarEstadoInicioAutomatico()
             }
             actualizarInfoDispositivoLocal()
         }
@@ -1251,6 +1282,38 @@ class ActividadPrincipal : Activity() {
         swIniciarSistema.setOnCheckedChangeListener { _, isChecked ->
             if (ignorandoSwitches) return@setOnCheckedChangeListener
             prefs.iniciarConSistema = isChecked
+            if (!esServidor) {
+                if (isChecked && prefs.tunelClienteActivo) {
+                    GestorInicioAutomatico.asegurarClienteActivo(
+                        this,
+                        "Inicio automático activado",
+                        forzarServicioPrimerPlano = true
+                    )
+                    Toast.makeText(
+                        this,
+                        "Inicio automático y recuperación en segundo plano activados.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else if (!isChecked) {
+                    GestorInicioAutomatico.detenerPorUsuario(this, cancelarVigilancia = true)
+                    Toast.makeText(
+                        this,
+                        "Inicio automático desactivado.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                actualizarEstadoInicioAutomatico()
+            }
+        }
+
+        btnAjustesInicioAutoFabricante.setOnClickListener {
+            val abrioOem = GestorInicioAutomatico.abrirAjustesInicioAuto(this)
+            val aviso = if (abrioOem) {
+                "Activa «Inicio automático» para Sigilo para asegurar el arranque tras reinicios o limpiezas."
+            } else {
+                "En «Batería» elige «Sin restricciones» y permite actividad en segundo plano."
+            }
+            Toast.makeText(this, aviso, Toast.LENGTH_LONG).show()
         }
 
         swBloquearCapturas.setOnCheckedChangeListener { _, isChecked ->
@@ -1268,6 +1331,13 @@ class ActividadPrincipal : Activity() {
             prefs.camuflajeDiagnostico = isChecked
             camuflajeReveladoTemporal = false
             aplicarCamuflajeSiCorresponde()
+            if (!esServidor && prefs.iniciarConSistema && prefs.tunelClienteActivo) {
+                GestorInicioAutomatico.asegurarClienteActivo(
+                    this,
+                    "ActividadPrincipal",
+                    forzarServicioPrimerPlano = true
+                )
+            }
         }
 
         btnLimpiarHistorial.setOnClickListener {
@@ -1403,6 +1473,24 @@ class ActividadPrincipal : Activity() {
             "Batería: optimizada (puede cortar el túnel en segundo plano)"
         }
         btnValidarBateriaRed.visibility = if (bateriaOk) View.GONE else View.VISIBLE
+        if (!esServidor) {
+            actualizarEstadoInicioAutomatico()
+        }
+    }
+
+    private fun actualizarEstadoInicioAutomatico() {
+        txtEstadoInicioAuto.text = GestorInicioAutomatico.resumenEstadoCliente(this)
+        val mostrarBoton = prefs.iniciarConSistema
+        btnAjustesInicioAutoFabricante.visibility = if (mostrarBoton) View.VISIBLE else View.GONE
+        if (mostrarBoton) {
+            val fabricante = Build.MANUFACTURER?.trim().orEmpty()
+            btnAjustesInicioAutoFabricante.text =
+                if (GestorInicioAutomatico.tieneAjustesInicioAutoFabricante(this) && fabricante.isNotEmpty()) {
+                    "Permitir inicio automático ($fabricante)"
+                } else {
+                    "Ajustes de segundo plano de la app"
+                }
+        }
     }
 
     private fun actualizarResumenHeroCliente() {

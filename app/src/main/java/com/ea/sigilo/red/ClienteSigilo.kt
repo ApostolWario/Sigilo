@@ -874,7 +874,9 @@ object ClienteSigilo {
                         modoCaliente = o.optBoolean("modoCaliente", true),
                         activa = o.optBoolean("activa", true),
                         archivosSubidos = o.optInt("archivosSubidos", 0),
-                        estadoUltimo = o.optString("estadoUltimo", "")
+                        estadoUltimo = o.optString("estadoUltimo", ""),
+                        incluirSubcarpetas = o.optBoolean("incluirSubcarpetas", true),
+                        ultimaSincronizacion = o.optLong("ultimaSincronizacion", 0L)
                     )
                 )
             }
@@ -898,6 +900,46 @@ object ClienteSigilo {
         )
         if (resp.optString("estado") != "OK") {
             throw IllegalStateException(resp.optString("mensaje", "No se pudo cambiar la dirección de sincronización."))
+        }
+    }
+
+    fun actualizarOpcionesCarpetaSyncEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        carpetaId: Long,
+        rutaRelativa: String = "",
+        activa: Boolean? = null,
+        incluirSubcarpetas: Boolean? = null,
+        modoCaliente: Boolean? = null,
+        nuevaDireccion: DireccionSync? = null,
+        carpetaRemota: String? = null
+    ) {
+        val payload = JSONObject().apply {
+            if (carpetaId > 0L) put("carpetaId", carpetaId)
+            if (rutaRelativa.isNotBlank()) put("rutaRelativa", rutaRelativa)
+            if (activa != null) put("activa", activa)
+            if (incluirSubcarpetas != null) put("incluirSubcarpetas", incluirSubcarpetas)
+            if (modoCaliente != null) put("modoCaliente", modoCaliente)
+            if (nuevaDireccion != null) put("direccionSync", nuevaDireccion.codigo)
+            if (!carpetaRemota.isNullOrBlank()) put("carpetaRemota", carpetaRemota.trim())
+        }
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "UPDATE_SYNC_FOLDER",
+            payload
+        )
+        if (resp.optString("estado") != "OK") {
+            val mensaje = resp.optString("mensaje", "No se pudieron actualizar las opciones de la carpeta.")
+            if (mensaje.contains("Acción remota no reconocida", ignoreCase = true)) {
+                if (nuevaDireccion != null) {
+                    cambiarDireccionSyncEnCliente(context, cliente, carpetaId, nuevaDireccion)
+                    return
+                }
+                throw IllegalStateException(
+                    "Actualiza Sigilo Cliente para pausar o cambiar subcarpetas desde el Servidor."
+                )
+            }
+            throw IllegalStateException(mensaje)
         }
     }
 

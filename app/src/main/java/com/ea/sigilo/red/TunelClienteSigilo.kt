@@ -430,6 +430,7 @@ object TunelClienteSigilo {
             "LIST_SYNC_FOLDERS" -> manejarListarCarpetasSync(context)
             "ADD_SYNC_FOLDER" -> manejarAgregarCarpetaSync(context, payload)
             "REMOVE_SYNC_FOLDER" -> manejarQuitarCarpetaSync(context, payload)
+            "UPDATE_SYNC_FOLDER" -> manejarActualizarCarpetaSync(context, payload)
             "CREATE_DIR" -> manejarCrearDirectorio(context, payload)
             "SET_SYNC_DIRECTION" -> manejarCambiarDireccionSync(context, payload)
             "GET_THUMBNAIL" -> manejarMiniatura(context, servidor, payload)
@@ -786,9 +787,9 @@ object TunelClienteSigilo {
     }
 
     private fun manejarListarCarpetasSync(context: Context): JSONObject {
-        val activas = BaseDatosSync.obtener(context).listarCarpetasActivas()
+        val todas = BaseDatosSync.obtener(context).listarCarpetas()
         val array = JSONArray()
-        for (c in activas) {
+        for (c in todas) {
             val rutaLocal = ExploradorSaf.extraerRutaRelativaSiExiste(c.uriArbol)
                 ?: ProtocoloWan.sanitizarSegmento(c.carpetaRemota)
             array.put(
@@ -800,6 +801,8 @@ object TunelClienteSigilo {
                     put("direccionSync", c.direccionSync.codigo)
                     put("modoCaliente", c.modoCaliente)
                     put("activa", c.activa)
+                    put("incluirSubcarpetas", c.incluirSubcarpetas)
+                    put("ultimaSincronizacion", c.ultimaSincronizacion)
                     put("archivosSubidos", c.archivosSubidos)
                     put("estadoUltimo", c.estadoUltimo)
                 }
@@ -871,14 +874,65 @@ object TunelClienteSigilo {
         val carpetaId = payload.optLong("carpetaId", -1L)
         val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
 
-        val objetivo = when {
-            carpetaId > 0L -> db.obtenerCarpetaPorId(carpetaId)
-            rutaRelativa.isNotEmpty() -> buscarCarpetaPorRutaRelativa(context, rutaRelativa)
-            else -> null
-        } ?: return errorJson("La carpeta seleccionada no está en la lista de sincronización.")
+        val objetivo = (if (carpetaId > 0L) db.obtenerCarpetaPorId(carpetaId) else null)
+            ?: (if (rutaRelativa.isNotEmpty()) buscarCarpetaPorRutaRelativa(context, rutaRelativa) else null)
+            ?: return errorJson("La carpeta seleccionada no está en la lista de sincronización.")
 
         db.eliminarCarpeta(objetivo.id)
         db.registrarEvento("SERVIDOR", "Carpeta quitada de sincronización por Servidor: ${objetivo.nombreMostrar}.")
+        MotorSincronizacion.notificarCambiosUi(context)
+        return JSONObject().put("estado", "OK")
+    }
+
+    private fun manejarActualizarCarpetaSync(context: Context, payload: JSONObject): JSONObject {
+        val db = BaseDatosSync.obtener(context)
+        val carpetaId = payload.optLong("carpetaId", -1L)
+        val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
+
+        val carpeta = (if (carpetaId > 0L) db.obtenerCarpetaPorId(carpetaId) else null)
+            ?: (if (rutaRelativa.isNotEmpty()) buscarCarpetaPorRutaRelativa(context, rutaRelativa) else null)
+            ?: return errorJson("Carpeta no encontrada en el Cliente.")
+
+        val nuevaActiva = if (payload.has("activa")) payload.optBoolean("activa", carpeta.activa) else carpeta.activa
+        val nuevaSubcarpetas = if (payload.has("incluirSubcarpetas")) {
+            payload.optBoolean("incluirSubcarpetas", carpeta.incluirSubcarpetas)
+        } else {
+            carpeta.incluirSubcarpetas
+        }
+        val nuevoModoCaliente = if (payload.has("modoCaliente")) {
+            payload.optBoolean("modoCaliente", carpeta.modoCaliente)
+        } else {
+            carpeta.modoCaliente
+        }
+        val nuevaCarpetaRemota = if (payload.has("carpetaRemota")) {
+            val raw = payload.optString("carpetaRemota", "").trim()
+            if (raw.isNotEmpty()) ProtocoloWan.sanitizarSegmento(raw) else carpeta.carpetaRemota
+        } else {
+            carpeta.carpetaRemota
+        }
+        val nuevaDireccion = if (payload.has("direccionSync")) {
+            DireccionSync.desdeCodigo(payload.optString("direccionSync", carpeta.direccionSync.codigo))
+        } else {
+            carpeta.direccionSync
+        }
+
+        db.actualizarOpcionesCarpeta(
+            id = carpeta.id,
+            activa = nuevaActiva,
+            modoCaliente = nuevoModoCaliente,
+            incluirSubcarpetas = nuevaSubcarpetas,
+            carpetaRemota = nuevaCarpetaRemota
+        )
+        if (nuevaDireccion != carpeta.direccionSync) {
+            db.actualizarDireccionSyncCarpeta(carpeta.id, nuevaDireccion)
+        }
+
+        val estadoEtiqueta = if (nuevaActiva) "Activa" else "Pausada"
+        val subEtiqueta = if (nuevaSubcarpetas) "con subcarpetas" else "solo raíz"
+        db.registrarEvento(
+            "SERVIDOR",
+            "Gobernanza actualizada para '${carpeta.nombreMostrar}': $estadoEtiqueta · ${nuevaDireccion.etiqueta} · $subEtiqueta."
+        )
         MotorSincronizacion.notificarCambiosUi(context)
         return JSONObject().put("estado", "OK")
     }

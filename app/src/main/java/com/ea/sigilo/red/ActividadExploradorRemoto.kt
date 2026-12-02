@@ -383,9 +383,12 @@ class ActividadExploradorRemoto : Activity() {
 
     private fun confirmarQuitarCarpetaSync(rutaRelativa: String, carpetaId: Long = -1L) {
         AlertDialog.Builder(this)
-            .setTitle("Quitar de sincronización")
-            .setMessage("¿Dejar de sincronizar «/$rutaRelativa» en ${cliente.nombre}? No se borrará ningún archivo.")
-            .setPositiveButton("Quitar") { _, _ ->
+            .setTitle("Quitar sincronización")
+            .setMessage(
+                "¿Dejar de sincronizar «/$rutaRelativa» en ${cliente.nombre}?\n\n" +
+                    "No se eliminará ningún archivo del Cliente ni las copias ya guardadas en el Servidor."
+            )
+            .setPositiveButton("Quitar sincronización") { _, _ ->
                 progreso.visibility = View.VISIBLE
                 ejecutorAcciones.execute {
                     val (ok, msg) = try {
@@ -395,9 +398,9 @@ class ActividadExploradorRemoto : Activity() {
                             carpetaId = carpetaId,
                             rutaRelativa = rutaRelativa
                         )
-                        true to "Carpeta /$rutaRelativa quitada de sincronización."
+                        true to "Sincronización quitada para /$rutaRelativa."
                     } catch (e: Exception) {
-                        false to (e.message ?: "No se pudo quitar la carpeta.")
+                        false to (e.message ?: "No se pudo quitar la sincronización.")
                     }
                     runOnUiThread {
                         progreso.visibility = View.GONE
@@ -653,14 +656,17 @@ class ActividadExploradorRemoto : Activity() {
             return
         }
 
-        val etiquetas = carpetas.map { c ->
-            "/${c.rutaLocal.ifBlank { c.nombreMostrar }}\nModo: ${c.direccionSync.etiqueta} · ${c.estadoUltimo}"
+        val ordenadas = carpetas.sortedByDescending { it.activa }
+        val etiquetas = ordenadas.map { c ->
+            val estado = if (c.activa) "Activa" else "Pausada"
+            val sub = if (c.incluirSubcarpetas) "Con subcarpetas" else "Solo raíz"
+            "/${c.rutaLocal.ifBlank { c.nombreMostrar }}\n$estado · ${c.direccionSync.etiqueta} · $sub · ${c.estadoUltimo}"
         }.toTypedArray()
 
         AlertDialog.Builder(this)
-            .setTitle("Carpetas sincronizadas (${carpetas.size})")
+            .setTitle("Carpetas en sincronización (${ordenadas.size})")
             .setItems(etiquetas) { _, idx ->
-                mostrarOpcionesCarpetaCliente(carpetas[idx])
+                mostrarOpcionesCarpetaCliente(ordenadas[idx])
             }
             .setNeutralButton("Sincronizar ahora") { _, _ ->
                 progreso.visibility = View.VISIBLE
@@ -678,45 +684,89 @@ class ActividadExploradorRemoto : Activity() {
 
     private fun mostrarOpcionesCarpetaCliente(carpeta: CarpetaRemotaCliente) {
         val rutaAbrir = carpeta.rutaLocal.ifBlank { carpeta.carpetaRemota }
+        val accionEstado = if (carpeta.activa) "Pausar sincronización" else "Reanudar sincronización"
+        val accionSub = if (carpeta.incluirSubcarpetas) "Solo raíz (excluir subcarpetas)" else "Incluir subcarpetas"
         val opciones = arrayOf(
             "Abrir en explorador",
-            "Cambiar a: Cliente → Servidor",
-            "Cambiar a: Servidor → Cliente",
-            "Cambiar a: Bidireccional",
-            "Quitar de sincronización"
+            accionEstado,
+            accionSub,
+            "Dirección: Cliente → Servidor",
+            "Dirección: Servidor → Cliente",
+            "Dirección: Bidireccional",
+            "Quitar sincronización"
         )
         AlertDialog.Builder(this)
             .setTitle("/$rutaAbrir")
             .setItems(opciones) { _, which ->
-                if (which == 0) {
-                    cargarDirectorio(rutaAbrir)
-                    return@setItems
-                }
-                if (which == 4) {
-                    confirmarQuitarCarpetaSync(rutaAbrir, carpeta.id)
-                    return@setItems
-                }
-                val nuevaDir = when (which) {
-                    1 -> DireccionSync.CLIENTE_A_SERVIDOR
-                    2 -> DireccionSync.SERVIDOR_A_CLIENTE
-                    else -> DireccionSync.BIDIRECCIONAL
-                }
-                progreso.visibility = View.VISIBLE
-                ejecutorAcciones.execute {
-                    val msg = try {
-                        ClienteSigilo.cambiarDireccionSyncEnCliente(applicationContext, cliente, carpeta.id, nuevaDir)
-                        "Dirección actualizada: ${nuevaDir.etiqueta}."
-                    } catch (e: Exception) {
-                        e.message ?: "No se pudo aplicar el cambio."
-                    }
-                    runOnUiThread {
-                        progreso.visibility = View.GONE
-                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                    }
+                when (which) {
+                    0 -> cargarDirectorio(rutaAbrir)
+                    1 -> actualizarGobernanzaRemota(
+                        carpeta = carpeta,
+                        rutaAbrir = rutaAbrir,
+                        activa = !carpeta.activa,
+                        exitoMsg = if (carpeta.activa) "Sincronización pausada para /$rutaAbrir." else "Sincronización reanudada para /$rutaAbrir."
+                    )
+                    2 -> actualizarGobernanzaRemota(
+                        carpeta = carpeta,
+                        rutaAbrir = rutaAbrir,
+                        incluirSubcarpetas = !carpeta.incluirSubcarpetas,
+                        exitoMsg = if (carpeta.incluirSubcarpetas) "Subcarpetas excluidas en /$rutaAbrir." else "Subcarpetas incluidas en /$rutaAbrir."
+                    )
+                    3 -> actualizarGobernanzaRemota(
+                        carpeta = carpeta,
+                        rutaAbrir = rutaAbrir,
+                        nuevaDireccion = DireccionSync.CLIENTE_A_SERVIDOR,
+                        exitoMsg = "Dirección actualizada: ${DireccionSync.CLIENTE_A_SERVIDOR.etiqueta}."
+                    )
+                    4 -> actualizarGobernanzaRemota(
+                        carpeta = carpeta,
+                        rutaAbrir = rutaAbrir,
+                        nuevaDireccion = DireccionSync.SERVIDOR_A_CLIENTE,
+                        exitoMsg = "Dirección actualizada: ${DireccionSync.SERVIDOR_A_CLIENTE.etiqueta}."
+                    )
+                    5 -> actualizarGobernanzaRemota(
+                        carpeta = carpeta,
+                        rutaAbrir = rutaAbrir,
+                        nuevaDireccion = DireccionSync.BIDIRECCIONAL,
+                        exitoMsg = "Dirección actualizada: ${DireccionSync.BIDIRECCIONAL.etiqueta}."
+                    )
+                    6 -> confirmarQuitarCarpetaSync(rutaAbrir, carpeta.id)
                 }
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun actualizarGobernanzaRemota(
+        carpeta: CarpetaRemotaCliente,
+        rutaAbrir: String,
+        activa: Boolean? = null,
+        incluirSubcarpetas: Boolean? = null,
+        nuevaDireccion: DireccionSync? = null,
+        exitoMsg: String
+    ) {
+        progreso.visibility = View.VISIBLE
+        ejecutorAcciones.execute {
+            val (ok, msg) = try {
+                ClienteSigilo.actualizarOpcionesCarpetaSyncEnCliente(
+                    context = applicationContext,
+                    cliente = cliente,
+                    carpetaId = carpeta.id,
+                    rutaRelativa = rutaAbrir,
+                    activa = activa,
+                    incluirSubcarpetas = incluirSubcarpetas,
+                    nuevaDireccion = nuevaDireccion
+                )
+                true to exitoMsg
+            } catch (e: Exception) {
+                false to (e.message ?: "No se pudo aplicar el cambio.")
+            }
+            runOnUiThread {
+                progreso.visibility = View.GONE
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                if (ok) cargarDirectorio(rutaActual)
+            }
+        }
     }
 
     private fun formatearTamano(bytes: Long): String {

@@ -163,7 +163,9 @@ data class CarpetaRemotaCliente(
     val modoCaliente: Boolean,
     val activa: Boolean,
     val archivosSubidos: Int,
-    val estadoUltimo: String
+    val estadoUltimo: String,
+    val incluirSubcarpetas: Boolean = true,
+    val ultimaSincronizacion: Long = 0L
 )
 
 /**

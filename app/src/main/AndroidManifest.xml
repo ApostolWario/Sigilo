@@ -25,6 +25,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
+        android:name=".AplicacionSigilo"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/nombre_app"
@@ -39,12 +40,16 @@
             android:exported="true"
             android:launchMode="singleTask" />
 
-        <!-- Restauración tras reinicio del teléfono -->
+        <!-- Restauración tras encender/reiniciar el teléfono o actualizar la app -->
         <receiver
             android:name=".sincronizacion.ReceptorArranque"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.REBOOT" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
