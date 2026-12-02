@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nombre_app">Sigilo</string>
-    <string name="subtitulo_app">Sincronización directa cifrada por Internet</string>
+    <string name="subtitulo_app">Sincronización cifrada por Tailscale y Wi-Fi local</string>
     <string name="widget_nombre">Notas rápidas</string>
     <string name="widget_descripcion">Widget discreto con desbloqueo por PIN para abrir Sigilo Cliente.</string>
     <string name="widget_stealth_nombre">Stealth</string>
@@ -21,6 +21,6 @@
     <string name="tab_clientes">Clientes</string>
     <string name="tab_ajustes">Ajustes</string>
 
-    <string name="ayuda_rol_cliente">Sigilo Cliente (Internet, Red local, Tailscale o Relay):\n1. Concede «Acceso a todos los archivos» y «Batería sin restricciones» para que el Servidor pueda explorar tus directorios completos y mantener estable el túnel.\n2. Elige «Tailscale» para conectar tu cuenta Tailscale directamente dentro de esta app (sin permiso VPN ni puertos abiertos) y enlazar con el Servidor que usa la app oficial de Tailscale; o usa «Red local», «Internet» o «Relay».\n3. Escanea el QR del Servidor o selecciona el dispositivo de tu tailnet. Las carpetas que seleccione el Servidor (o las que añadas en Carpetas) se sincronizarán automáticamente.</string>
-    <string name="ayuda_rol_servidor">Sigilo Servidor (Internet, Red local, Tailscale y Relay):\n1. En modo «Tailscale», activa la app oficial de Tailscale en este teléfono: Sigilo detectará automáticamente tu IP 100.x.y.z y generará el QR para Sigilo Cliente sin abrir puertos.\n2. En modo «Red local», los Clientes en la misma Wi-Fi descubren este Servidor automáticamente.\n3. En modo «Internet», redirige el puerto TCP (por defecto 45920) en tu router; en modo «Relay», conecta con tu servidor SigiloRelay.\n4. Genera un código + QR para vincular cada Cliente y toca cualquiera de la lista para explorar todos sus directorios, elegir qué carpetas sincronizar, ver fotos/vídeos o subir archivos.</string>
+    <string name="ayuda_rol_cliente">Sigilo Cliente (Tailscale o Wi-Fi local):\n1. Concede «Acceso a todos los archivos» y «Batería sin restricciones» para que el Servidor pueda explorar tus directorios completos y mantener estable el túnel.\n2. En modo «Tailscale» (predeterminado), autentica tu cuenta Tailscale con login web, Auth Key o API Token protegido (enmascarado) y selecciona tu Servidor o escanea su QR.\n3. En modo «Wi-Fi local», ambos dispositivos en la misma red se descubren automáticamente sin salir a Internet.</string>
+    <string name="ayuda_rol_servidor">Sigilo Servidor (Tailscale y Wi-Fi local):\n1. En modo «Tailscale» (predeterminado), activa la app oficial de Tailscale en este teléfono: Sigilo detectará automáticamente tu IP 100.x.y.z y generará el QR para Sigilo Cliente sin abrir puertos.\n2. En modo «Wi-Fi local», los Clientes en la misma red descubren este Servidor automáticamente.\n3. Genera un código + QR para vincular cada Cliente y toca cualquiera de la lista para explorar sus directorios, gobernar carpetas sincronizadas, subir archivos o eliminar la conexión.</string>
 </resources>

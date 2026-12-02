@@ -153,9 +153,8 @@ class PreferenciasSeguras(context: Context) {
         set(value) = prefs.edit().putString(CLAVE_IP_TAILSCALE_SERVIDOR, value.trim()).apply()
 
     /**
-     * API Access Token opcional de Tailscale (tskey-api-...) exclusivo de Sigilo Servidor,
-     * cifrado con Android Keystore para aplicar Expiry disabled automáticamente y eliminar
-     * clientes de la tailnet desde el panel de host.
+     * API Access Token opcional de Tailscale (tskey-api-...) de respaldo en Sigilo Servidor,
+     * cifrado con Android Keystore.
      */
     var tailscaleApiKey: String
         get() = descifrarSecreto(prefs.getString(CLAVE_TAILSCALE_API_KEY, null))?.trim() ?: ""
@@ -168,9 +167,42 @@ class PreferenciasSeguras(context: Context) {
             }
         }
 
-    var tailscaleAutoDisableExpiry: Boolean
-        get() = prefs.getBoolean(CLAVE_TAILSCALE_AUTO_DISABLE_EXPIRY, true)
-        set(value) = prefs.edit().putBoolean(CLAVE_TAILSCALE_AUTO_DISABLE_EXPIRY, value).apply()
+    /**
+     * Credenciales OAuth Client de Tailscale (sin caducidad de 90 días, exclusivas de Sigilo Servidor),
+     * cifradas con Android Keystore para generar Auth Keys efímeras al vincular Clientes
+     * y eliminar hosts de la tailnet de forma indefinida.
+     */
+    var tailscaleOAuthClientId: String
+        get() = descifrarSecreto(prefs.getString(CLAVE_TAILSCALE_OAUTH_ID, null))?.trim() ?: ""
+        set(value) {
+            val limpio = value.trim()
+            if (limpio.isEmpty()) {
+                prefs.edit().remove(CLAVE_TAILSCALE_OAUTH_ID).apply()
+            } else {
+                prefs.edit().putString(CLAVE_TAILSCALE_OAUTH_ID, cifrarSecreto(limpio)).apply()
+            }
+        }
+
+    var tailscaleOAuthClientSecret: String
+        get() = descifrarSecreto(prefs.getString(CLAVE_TAILSCALE_OAUTH_SECRET, null))?.trim() ?: ""
+        set(value) {
+            val limpio = value.trim()
+            if (limpio.isEmpty()) {
+                prefs.edit().remove(CLAVE_TAILSCALE_OAUTH_SECRET).apply()
+            } else {
+                prefs.edit().putString(CLAVE_TAILSCALE_OAUTH_SECRET, cifrarSecreto(limpio)).apply()
+            }
+        }
+
+    var tailscaleOAuthTag: String
+        get() = normalizarTagTailscale(prefs.getString(CLAVE_TAILSCALE_OAUTH_TAG, null).orEmpty())
+        set(value) {
+            val limpio = normalizarTagTailscale(value)
+            prefs.edit().putString(CLAVE_TAILSCALE_OAUTH_TAG, limpio).apply()
+        }
+
+    fun tieneOAuthTailscaleConfigurado(): Boolean =
+        tailscaleOAuthClientId.isNotBlank() && tailscaleOAuthClientSecret.isNotBlank()
 
     /**
      * El rol viene fijado por el APK instalado (Sigilo Cliente o Sigilo Servidor).
@@ -390,7 +422,9 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_TAILSCALE_AUTHKEY = "tailscale_authkey"
         private const val CLAVE_IP_TAILSCALE_SERVIDOR = "tailscale_ip_servidor"
         private const val CLAVE_TAILSCALE_API_KEY = "tailscale_api_key"
-        private const val CLAVE_TAILSCALE_AUTO_DISABLE_EXPIRY = "tailscale_auto_disable_expiry"
+        private const val CLAVE_TAILSCALE_OAUTH_ID = "tailscale_oauth_client_id"
+        private const val CLAVE_TAILSCALE_OAUTH_SECRET = "tailscale_oauth_client_secret"
+        private const val CLAVE_TAILSCALE_OAUTH_TAG = "tailscale_oauth_tag"
         private const val CLAVE_URI_RECEPCION = "wan_uri_recepcion"
         private const val CLAVE_NOMBRE_RECEPCION = "wan_nombre_recepcion"
 
@@ -429,6 +463,11 @@ class PreferenciasSeguras(context: Context) {
             if (limpio.isNotEmpty()) return limpio
             val modelo = (Build.MODEL ?: "").lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(48)
             return modelo.ifEmpty { "android-device" }
+        }
+
+        fun normalizarTagTailscale(raw: String): String {
+            val limpio = raw.trim().lowercase().removePrefix("tag:").replace(Regex("[^a-z0-9-]"), "").trim('-')
+            return if (limpio.isEmpty()) "tag:sigilo" else "tag:$limpio"
         }
     }
 }

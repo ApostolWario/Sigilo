@@ -55,7 +55,6 @@ import com.ea.sigilo.red.EstadoTailscale
 import com.ea.sigilo.red.GestorVinculacion
 import com.ea.sigilo.red.InfoActualizacion
 import com.ea.sigilo.red.ProtocoloWan
-import com.ea.sigilo.red.PuenteRelaySigilo
 import com.ea.sigilo.red.PuenteTailscaleSigilo
 import com.ea.sigilo.red.QrVinculacion
 import com.ea.sigilo.red.ResultadoApiTailscale
@@ -165,38 +164,27 @@ class ActividadPrincipal : Activity() {
     private lateinit var edtNombreDispositivo: EditText
     private lateinit var btnGuardarNombreDispositivo: Button
     private lateinit var swServicioRedActivo: Switch
-    private lateinit var btnModoInternet: Button
-    private lateinit var btnModoLocal: Button
     private lateinit var btnModoTailscale: Button
-    private lateinit var btnModoRelay: Button
+    private lateinit var btnModoLocal: Button
     private lateinit var txtEstadoBateriaRed: TextView
     private lateinit var btnValidarBateriaRed: Button
 
     // Controles Servidor
     private lateinit var seccionControlesServidor: View
-    private lateinit var bloqueHostPublicoServidor: View
-    private lateinit var edtHostPublicoServidor: EditText
-    private lateinit var btnDetectarIpPublica: Button
     private lateinit var bloqueTailscaleServidor: View
     private lateinit var txtEstadoTailscaleServidor: TextView
     private lateinit var edtIpTailscaleServidor: EditText
     private lateinit var btnDetectarIpTailscaleServidor: Button
-    private lateinit var edtTailscaleApiKeyServidor: EditText
-    private lateinit var swTailscaleAutoSinExpiracionServidor: Switch
-    private lateinit var btnGuardarApiTailscaleServidor: Button
-    private lateinit var txtEstadoApiTailscaleServidor: TextView
+    private lateinit var edtTailscaleOAuthClientIdServidor: EditText
+    private lateinit var edtTailscaleOAuthClientSecretServidor: EditText
+    private lateinit var edtTailscaleOAuthTagServidor: EditText
+    private lateinit var btnGuardarOAuthTailscaleServidor: Button
+    private lateinit var btnBorrarOAuthTailscaleServidor: Button
+    private lateinit var txtEstadoOAuthTailscaleServidor: TextView
     private lateinit var bloquePuertoServidor: View
     private lateinit var edtPuertoServidor: EditText
     private lateinit var btnAplicarRedServidor: Button
     private lateinit var txtHintPortForward: TextView
-    private lateinit var bloqueRelayServidor: View
-    private lateinit var txtEstadoRelayServidor: TextView
-    private lateinit var edtRelayHostServidor: EditText
-    private lateinit var edtRelayPuertoServidor: EditText
-    private lateinit var edtRelayTokenServidor: EditText
-    private lateinit var swRelayTlsServidor: Switch
-    private lateinit var btnAplicarRelayServidor: Button
-    private lateinit var btnProbarRelayServidor: Button
     private lateinit var txtCarpetaRecepcion: TextView
     private lateinit var txtInfoCacheStream: TextView
     private lateinit var btnVaciarCacheStream: Button
@@ -208,7 +196,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtAvisoQrVinculacion: TextView
     private lateinit var btnGenerarCodigo: Button
 
-    // Controles Cliente conexión directa (Internet / Red local / Relay)
+    // Controles Cliente (Tailscale y Wi-Fi local)
     private lateinit var tarjetaConectarServidorCliente: View
     private lateinit var txtTituloConectarCliente: TextView
     private lateinit var txtEstadoTunelCliente: TextView
@@ -225,13 +213,6 @@ class ActividadPrincipal : Activity() {
     private lateinit var btnAbrirLoginTailscaleCliente: Button
     private lateinit var txtEstadoPeersTailscale: TextView
     private lateinit var contenedorPeersTailscale: LinearLayout
-    private lateinit var bloqueRelayCliente: View
-    private lateinit var edtRelayHostCliente: EditText
-    private lateinit var edtRelayPuertoCliente: EditText
-    private lateinit var edtRelayTokenCliente: EditText
-    private lateinit var edtServerIdRelayCliente: EditText
-    private lateinit var swRelayTlsCliente: Switch
-    private lateinit var btnGuardarRelayCliente: Button
     private lateinit var edtIpPublicaServidor: EditText
     private lateinit var edtPuertoRemotoServidor: EditText
     private lateinit var edtCodigoVinculacionCliente: EditText
@@ -278,6 +259,8 @@ class ActividadPrincipal : Activity() {
 
     private var ignorandoSwitches: Boolean = false
     private var ultimoCodigoQrGenerado: String = ""
+    private var authKeyEfimeraQrActual: String = ""
+    private var codigoParaAuthKeyQr: String = ""
     @Volatile
     private var consultandoTailscale: Boolean = false
     private var ultimaFirmaPeersTailscale: String = ""
@@ -340,9 +323,6 @@ class ActividadPrincipal : Activity() {
         if (esServidor) {
             if (prefs.servidorActivo) {
                 ServidorSigilo.iniciar(this)
-            }
-            if (prefs.hostPublicoServidor.isBlank() && prefs.ipPublicaDetectada.isBlank()) {
-                detectarIpPublicaAsync(mostrarToast = false)
             }
         } else {
             if (prefs.tailscaleHabilitado) {
@@ -522,12 +502,8 @@ class ActividadPrincipal : Activity() {
                 val host = data.getStringExtra(ActividadEscanerQr.EXTRA_HOST).orEmpty()
                 val puerto = data.getIntExtra(ActividadEscanerQr.EXTRA_PUERTO, PreferenciasSeguras.PUERTO_DEFECTO_WAN)
                 val codigo = data.getStringExtra(ActividadEscanerQr.EXTRA_CODIGO).orEmpty()
-                val relayHost = data.getStringExtra(ActividadEscanerQr.EXTRA_RELAY_HOST).orEmpty()
-                val relayPuerto = data.getIntExtra(ActividadEscanerQr.EXTRA_RELAY_PUERTO, 0)
-                val serverId = data.getStringExtra(ActividadEscanerQr.EXTRA_SERVER_ID).orEmpty()
-                val relayToken = data.getStringExtra(ActividadEscanerQr.EXTRA_RELAY_TOKEN).orEmpty()
-                val relayTls = data.getBooleanExtra(ActividadEscanerQr.EXTRA_RELAY_TLS, true)
                 val ipTailscale = data.getStringExtra(ActividadEscanerQr.EXTRA_TAILSCALE_IP).orEmpty()
+                val authKeyQr = data.getStringExtra(ActividadEscanerQr.EXTRA_TAILSCALE_AUTH_KEY).orEmpty()
 
                 if (ipTailscale.isNotBlank() && puerto in 1..65535 && codigo.length == 6) {
                     prefs.modoConexion = ModoConexion.TAILSCALE
@@ -535,21 +511,13 @@ class ActividadPrincipal : Activity() {
                     edtPuertoRemotoServidor.setText(puerto.toString())
                     edtCodigoVinculacionCliente.setText(codigo)
                     aplicarModoConexionUi()
-                    ejecutarVinculacionTailscale(ipTailscale, puerto, codigo)
-                } else if (relayHost.isNotBlank() && relayPuerto in 1..65535 && serverId.isNotBlank() && codigo.length == 6) {
-                    prefs.modoConexion = ModoConexion.RELAY
-                    edtRelayHostCliente.setText(relayHost)
-                    edtRelayPuertoCliente.setText(relayPuerto.toString())
-                    edtRelayTokenCliente.setText(relayToken)
-                    edtServerIdRelayCliente.setText(serverId)
-                    swRelayTlsCliente.isChecked = relayTls
-                    edtCodigoVinculacionCliente.setText(codigo)
-                    aplicarModoConexionUi()
-                    ejecutarVinculacionRelay(relayHost, relayPuerto, relayToken, relayTls, serverId, codigo)
+                    ejecutarVinculacionTailscale(ipTailscale, puerto, codigo, authKeyQr)
                 } else if (host.isNotBlank() && codigo.length == 6) {
+                    prefs.modoConexion = ModoConexion.LOCAL
                     edtIpPublicaServidor.setText(host)
                     edtPuertoRemotoServidor.setText(puerto.toString())
                     edtCodigoVinculacionCliente.setText(codigo)
+                    aplicarModoConexionUi()
                     ejecutarVinculacionDirecta(host, puerto, codigo)
                 }
             }
@@ -623,37 +591,26 @@ class ActividadPrincipal : Activity() {
         edtNombreDispositivo = findViewById(R.id.edtNombreDispositivo)
         btnGuardarNombreDispositivo = findViewById(R.id.btnGuardarNombreDispositivo)
         swServicioRedActivo = findViewById(R.id.swServicioRedActivo)
-        btnModoInternet = findViewById(R.id.btnModoInternet)
-        btnModoLocal = findViewById(R.id.btnModoLocal)
         btnModoTailscale = findViewById(R.id.btnModoTailscale)
-        btnModoRelay = findViewById(R.id.btnModoRelay)
+        btnModoLocal = findViewById(R.id.btnModoLocal)
         txtEstadoBateriaRed = findViewById(R.id.txtEstadoBateriaRed)
         btnValidarBateriaRed = findViewById(R.id.btnValidarBateriaRed)
 
         seccionControlesServidor = findViewById(R.id.seccionControlesServidor)
-        bloqueHostPublicoServidor = findViewById(R.id.bloqueHostPublicoServidor)
-        edtHostPublicoServidor = findViewById(R.id.edtHostPublicoServidor)
-        btnDetectarIpPublica = findViewById(R.id.btnDetectarIpPublica)
         bloqueTailscaleServidor = findViewById(R.id.bloqueTailscaleServidor)
         txtEstadoTailscaleServidor = findViewById(R.id.txtEstadoTailscaleServidor)
         edtIpTailscaleServidor = findViewById(R.id.edtIpTailscaleServidor)
         btnDetectarIpTailscaleServidor = findViewById(R.id.btnDetectarIpTailscaleServidor)
-        edtTailscaleApiKeyServidor = findViewById(R.id.edtTailscaleApiKeyServidor)
-        swTailscaleAutoSinExpiracionServidor = findViewById(R.id.swTailscaleAutoSinExpiracionServidor)
-        btnGuardarApiTailscaleServidor = findViewById(R.id.btnGuardarApiTailscaleServidor)
-        txtEstadoApiTailscaleServidor = findViewById(R.id.txtEstadoApiTailscaleServidor)
+        edtTailscaleOAuthClientIdServidor = findViewById(R.id.edtTailscaleOAuthClientIdServidor)
+        edtTailscaleOAuthClientSecretServidor = findViewById(R.id.edtTailscaleOAuthClientSecretServidor)
+        edtTailscaleOAuthTagServidor = findViewById(R.id.edtTailscaleOAuthTagServidor)
+        btnGuardarOAuthTailscaleServidor = findViewById(R.id.btnGuardarOAuthTailscaleServidor)
+        btnBorrarOAuthTailscaleServidor = findViewById(R.id.btnBorrarOAuthTailscaleServidor)
+        txtEstadoOAuthTailscaleServidor = findViewById(R.id.txtEstadoOAuthTailscaleServidor)
         bloquePuertoServidor = findViewById(R.id.bloquePuertoServidor)
         edtPuertoServidor = findViewById(R.id.edtPuertoServidor)
         btnAplicarRedServidor = findViewById(R.id.btnAplicarRedServidor)
         txtHintPortForward = findViewById(R.id.txtHintPortForward)
-        bloqueRelayServidor = findViewById(R.id.bloqueRelayServidor)
-        txtEstadoRelayServidor = findViewById(R.id.txtEstadoRelayServidor)
-        edtRelayHostServidor = findViewById(R.id.edtRelayHostServidor)
-        edtRelayPuertoServidor = findViewById(R.id.edtRelayPuertoServidor)
-        edtRelayTokenServidor = findViewById(R.id.edtRelayTokenServidor)
-        swRelayTlsServidor = findViewById(R.id.swRelayTlsServidor)
-        btnAplicarRelayServidor = findViewById(R.id.btnAplicarRelayServidor)
-        btnProbarRelayServidor = findViewById(R.id.btnProbarRelayServidor)
         txtCarpetaRecepcion = findViewById(R.id.txtCarpetaRecepcion)
         txtInfoCacheStream = findViewById(R.id.txtInfoCacheStream)
         btnVaciarCacheStream = findViewById(R.id.btnVaciarCacheStream)
@@ -681,18 +638,15 @@ class ActividadPrincipal : Activity() {
         btnAbrirLoginTailscaleCliente = findViewById(R.id.btnAbrirLoginTailscaleCliente)
         txtEstadoPeersTailscale = findViewById(R.id.txtEstadoPeersTailscale)
         contenedorPeersTailscale = findViewById(R.id.contenedorPeersTailscale)
-        bloqueRelayCliente = findViewById(R.id.bloqueRelayCliente)
-        edtRelayHostCliente = findViewById(R.id.edtRelayHostCliente)
-        edtRelayPuertoCliente = findViewById(R.id.edtRelayPuertoCliente)
-        edtRelayTokenCliente = findViewById(R.id.edtRelayTokenCliente)
-        edtServerIdRelayCliente = findViewById(R.id.edtServerIdRelayCliente)
-        swRelayTlsCliente = findViewById(R.id.swRelayTlsCliente)
-        btnGuardarRelayCliente = findViewById(R.id.btnGuardarRelayCliente)
         edtIpPublicaServidor = findViewById(R.id.edtIpPublicaServidor)
         edtPuertoRemotoServidor = findViewById(R.id.edtPuertoRemotoServidor)
         edtCodigoVinculacionCliente = findViewById(R.id.edtCodigoVinculacionCliente)
         btnConectarServidorDirecto = findViewById(R.id.btnConectarServidorDirecto)
         btnEscanearQr = findViewById(R.id.btnEscanearQr)
+
+        blindarCampoTokenSecreto(edtTailscaleAuthKeyCliente)
+        blindarCampoTokenSecreto(edtTailscaleOAuthClientIdServidor)
+        blindarCampoTokenSecreto(edtTailscaleOAuthClientSecretServidor)
 
         txtTituloConfianza = findViewById(R.id.txtTituloConfianza)
         txtContadorConfianza = findViewById(R.id.txtContadorConfianza)
@@ -944,20 +898,12 @@ class ActividadPrincipal : Activity() {
             GestorPermisosAlmacenamiento.solicitarBateriaSinRestricciones(this)
         }
 
-        btnModoInternet.setOnClickListener {
-            cambiarModoConexion(ModoConexion.INTERNET)
-        }
-
-        btnModoLocal.setOnClickListener {
-            cambiarModoConexion(ModoConexion.LOCAL)
-        }
-
         btnModoTailscale.setOnClickListener {
             cambiarModoConexion(ModoConexion.TAILSCALE)
         }
 
-        btnModoRelay.setOnClickListener {
-            cambiarModoConexion(ModoConexion.RELAY)
+        btnModoLocal.setOnClickListener {
+            cambiarModoConexion(ModoConexion.LOCAL)
         }
 
         btnDetectarIpTailscaleServidor.setOnClickListener {
@@ -978,57 +924,96 @@ class ActividadPrincipal : Activity() {
             }
         }
 
-        btnGuardarApiTailscaleServidor.setOnClickListener {
-            val token = edtTailscaleApiKeyServidor.text.toString().trim()
-            prefs.tailscaleApiKey = token
-            if (token.isEmpty()) {
-                txtEstadoApiTailscaleServidor.text = "API Token eliminado. Sin automatización de Tailscale Admin."
-                txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.tinta_suave))
-                Toast.makeText(this, "API Token de Tailscale borrado.", Toast.LENGTH_SHORT).show()
+        btnGuardarOAuthTailscaleServidor.setOnClickListener {
+            val idEscrito = edtTailscaleOAuthClientIdServidor.text.toString().trim()
+            val secretEscrito = edtTailscaleOAuthClientSecretServidor.text.toString().trim()
+            val tagEscrito = edtTailscaleOAuthTagServidor.text.toString().trim()
+
+            prefs.tailscaleOAuthTag = tagEscrito
+            edtTailscaleOAuthTagServidor.setText(prefs.tailscaleOAuthTag)
+
+            if (idEscrito.isNotEmpty()) {
+                prefs.tailscaleOAuthClientId = idEscrito
+                edtTailscaleOAuthClientIdServidor.text?.clear()
+            }
+            if (secretEscrito.isNotEmpty()) {
+                prefs.tailscaleOAuthClientSecret = secretEscrito
+                edtTailscaleOAuthClientSecretServidor.text?.clear()
+            }
+            actualizarPistasTokensProtegidos()
+
+            val clientId = prefs.tailscaleOAuthClientId
+            val clientSecret = prefs.tailscaleOAuthClientSecret
+            if (clientId.isEmpty() || clientSecret.isEmpty()) {
+                txtEstadoOAuthTailscaleServidor.text =
+                    "Introduce tanto el OAuth Client ID como el Client Secret (tskey-client-…) de Tailscale."
+                txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.rojo_alerta))
+                Toast.makeText(this, "Falta Client ID o Client Secret de OAuth Tailscale.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            btnGuardarApiTailscaleServidor.isEnabled = false
-            btnGuardarApiTailscaleServidor.text = "Comprobando…"
-            txtEstadoApiTailscaleServidor.text = "Verificando token contra api.tailscale.com…"
+
+            ApiTailscaleServidor.limpiarCacheOAuth()
+            btnGuardarOAuthTailscaleServidor.isEnabled = false
+            btnGuardarOAuthTailscaleServidor.text = "Comprobando…"
+            txtEstadoOAuthTailscaleServidor.text = "Autenticando OAuth contra api.tailscale.com…"
+            txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.tinta_suave))
             ejecutor.execute {
                 val res = try {
-                    val total = ApiTailscaleServidor.verificarToken(token)
+                    val total = ApiTailscaleServidor.verificarOAuth(clientId, clientSecret)
                     Result.success(total)
                 } catch (e: Exception) {
                     Result.failure(e)
                 }
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    btnGuardarApiTailscaleServidor.isEnabled = true
-                    btnGuardarApiTailscaleServidor.text = "Guardar y comprobar API Token"
+                    btnGuardarOAuthTailscaleServidor.isEnabled = true
+                    btnGuardarOAuthTailscaleServidor.text = "Guardar y comprobar OAuth"
+                    btnBorrarOAuthTailscaleServidor.visibility =
+                        if (ApiTailscaleServidor.tieneCredencialesAdmin(prefs)) View.VISIBLE else View.GONE
                     res.onSuccess { total ->
-                        val msg = "API Token válido · $total dispositivo(s) en tu tailnet. Expiry disabled y borrado remoto activos."
-                        txtEstadoApiTailscaleServidor.text = msg
-                        txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
-                        Toast.makeText(this, "Token Tailscale guardado y verificado ($total nodos).", Toast.LENGTH_LONG).show()
+                        val msg = "OAuth activo (sin caducidad) · $total dispositivo(s) en tu tailnet · Tag: ${prefs.tailscaleOAuthTag}."
+                        txtEstadoOAuthTailscaleServidor.text = msg
+                        txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
+                        Toast.makeText(this, "OAuth Tailscale verificado ($total nodos).", Toast.LENGTH_LONG).show()
                     }.onFailure { err ->
-                        val msg = err.message ?: "No se pudo validar el API Token."
-                        txtEstadoApiTailscaleServidor.text = msg
-                        txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.rojo_alerta))
+                        val msg = err.message ?: "No se pudo validar el OAuth Client."
+                        txtEstadoOAuthTailscaleServidor.text = msg
+                        txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.rojo_alerta))
                         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     }
                 }
             }
         }
 
-        swTailscaleAutoSinExpiracionServidor.setOnCheckedChangeListener { _, isChecked ->
-            if (ignorandoSwitches) return@setOnCheckedChangeListener
-            prefs.tailscaleAutoDisableExpiry = isChecked
+        btnBorrarOAuthTailscaleServidor.setOnClickListener {
+            prefs.tailscaleOAuthClientId = ""
+            prefs.tailscaleOAuthClientSecret = ""
+            prefs.tailscaleApiKey = ""
+            ApiTailscaleServidor.limpiarCacheOAuth()
+            edtTailscaleOAuthClientIdServidor.text?.clear()
+            edtTailscaleOAuthClientSecretServidor.text?.clear()
+            authKeyEfimeraQrActual = ""
+            codigoParaAuthKeyQr = ""
+            ultimoCodigoQrGenerado = ""
+            btnBorrarOAuthTailscaleServidor.visibility = View.GONE
+            txtEstadoOAuthTailscaleServidor.text =
+                "Crea un OAuth Client en Tailscale Admin → Settings → OAuth clients con permisos devices:core (Write) + auth_keys (Write) y el tag tag:sigilo (no caduca nunca)."
+            txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.tinta_suave))
+            actualizarPistasTokensProtegidos()
+            actualizarEstadoCodigoVinculacion()
+            Toast.makeText(this, "Credenciales OAuth de Tailscale eliminadas.", Toast.LENGTH_SHORT).show()
         }
 
         btnConectarTailscaleCliente.setOnClickListener {
             val hostname = edtTailscaleHostnameCliente.text.toString().trim()
                 .ifEmpty { prefs.hostnameTailscalePorDefecto() }
-            val authKey = edtTailscaleAuthKeyCliente.text.toString().trim()
+            val tokenIngresado = edtTailscaleAuthKeyCliente.text.toString().trim()
             prefs.tailscaleHostname = hostname
             edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
-            if (authKey.isNotEmpty()) {
-                prefs.tailscaleAuthKey = authKey
+            if (tokenIngresado.isNotEmpty()) {
+                prefs.tailscaleAuthKey = tokenIngresado
+                edtTailscaleAuthKeyCliente.text?.clear()
+                actualizarPistasTokensProtegidos()
             }
             btnConectarTailscaleCliente.isEnabled = false
             btnConectarTailscaleCliente.text = "Conectando…"
@@ -1037,7 +1022,7 @@ class ActividadPrincipal : Activity() {
                     Result.success(
                         PuenteTailscaleSigilo.iniciar(
                             context = applicationContext,
-                            authKeyOpcional = authKey,
+                            authKeyOpcional = tokenIngresado,
                             forzarReinicio = true
                         )
                     )
@@ -1053,7 +1038,7 @@ class ActividadPrincipal : Activity() {
                         val msg = when {
                             st.estaConectado -> "Conectado a Tailscale (${st.ipTailscale})."
                             st.authUrl.isNotBlank() -> "Pulsa el botón verde para iniciar sesión en tu cuenta Tailscale."
-                            else -> "Iniciando Tailscale… espera unos segundos para el enlace de acceso."
+                            else -> "Autenticando con Tailscale…"
                         }
                         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     }.onFailure { err ->
@@ -1090,7 +1075,8 @@ class ActividadPrincipal : Activity() {
                         val st = PuenteTailscaleSigilo.cerrarSesion(applicationContext)
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
-                            edtTailscaleAuthKeyCliente.setText("")
+                            edtTailscaleAuthKeyCliente.text?.clear()
+                            actualizarPistasTokensProtegidos()
                             ultimaFirmaPeersTailscale = ""
                             pintarEstadoTailscaleCliente(st)
                             Toast.makeText(this, "Sesión Tailscale cerrada.", Toast.LENGTH_SHORT).show()
@@ -1101,96 +1087,11 @@ class ActividadPrincipal : Activity() {
                 .show()
         }
 
-        btnAplicarRelayServidor.setOnClickListener {
-            val host = edtRelayHostServidor.text.toString().trim()
-            val puerto = edtRelayPuertoServidor.text.toString().trim().toIntOrNull()
-            val token = edtRelayTokenServidor.text.toString().trim()
-            val usarTls = swRelayTlsServidor.isChecked
-            if (host.isEmpty() || !QrVinculacion.esDireccionValida(host)) {
-                Toast.makeText(this, "Introduce un host o IP válida para el servidor Relay.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (puerto == null || puerto !in 1..65535) {
-                Toast.makeText(this, "Introduce un puerto válido para el Relay (1-65535).", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            prefs.relayHost = host
-            prefs.relayPuerto = puerto
-            prefs.relayToken = token
-            prefs.relayUsarTls = usarTls
-            ultimoCodigoQrGenerado = ""
-            if (prefs.servidorActivo) {
-                if (!ServidorSigilo.estaActivo()) {
-                    ServidorSigilo.iniciar(this)
-                }
-                ServidorSigilo.actualizarPuenteRelay(this, forzarReinicio = true)
-                Toast.makeText(this, "Conectando al Relay $host:$puerto…", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Configuración de Relay guardada.", Toast.LENGTH_SHORT).show()
-            }
-            actualizarInfoDispositivoLocal()
-            actualizarEstadoCodigoVinculacion()
-        }
-
-        btnProbarRelayServidor.setOnClickListener {
-            val host = edtRelayHostServidor.text.toString().trim()
-            val puerto = edtRelayPuertoServidor.text.toString().trim().toIntOrNull()
-                ?: PreferenciasSeguras.PUERTO_DEFECTO_RELAY
-            val token = edtRelayTokenServidor.text.toString().trim()
-            val usarTls = swRelayTlsServidor.isChecked
-            btnProbarRelayServidor.isEnabled = false
-            btnProbarRelayServidor.text = "…"
-            ejecutor.execute {
-                val (ok, msg) = PuenteRelaySigilo.probarRelay(host, puerto, usarTls, token)
-                runOnUiThread {
-                    btnProbarRelayServidor.isEnabled = true
-                    btnProbarRelayServidor.text = "Probar"
-                    Toast.makeText(this, if (ok) "✓ $msg" else "Error: $msg", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-
-        btnGuardarRelayCliente.setOnClickListener {
-            val host = edtRelayHostCliente.text.toString().trim()
-            val puerto = edtRelayPuertoCliente.text.toString().trim().toIntOrNull()
-            val token = edtRelayTokenCliente.text.toString().trim()
-            val usarTls = swRelayTlsCliente.isChecked
-            if (host.isEmpty() || !QrVinculacion.esDireccionValida(host)) {
-                Toast.makeText(this, "Introduce un host o IP válida para el servidor Relay.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (puerto == null || puerto !in 1..65535) {
-                Toast.makeText(this, "Introduce un puerto válido para el Relay (1-65535).", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            prefs.relayHost = host
-            prefs.relayPuerto = puerto
-            prefs.relayToken = token
-            prefs.relayUsarTls = usarTls
-            for (srv in db.listarServidoresActivos()) {
-                db.actualizarRelayDispositivo(srv.idDispositivo, host, puerto, token, usarTls)
-            }
-            if (prefs.tunelClienteActivo && db.listarServidoresActivos().isNotEmpty()) {
-                ejecutor.execute { TunelClienteSigilo.reconectarAhora(applicationContext) }
-            }
-            Toast.makeText(this, "Relay guardado ($host:$puerto). Reconectando…", Toast.LENGTH_SHORT).show()
-            refrescarTodaLaInterfaz()
-        }
-
         btnBuscarServidoresLocales.setOnClickListener {
             buscarServidoresLocalesAsync(mostrarToast = true)
         }
 
-        btnDetectarIpPublica.setOnClickListener {
-            detectarIpPublicaAsync(mostrarToast = true)
-        }
-
         btnAplicarRedServidor.setOnClickListener {
-            val host = edtHostPublicoServidor.text.toString().trim()
-            if (host.isNotEmpty() && !QrVinculacion.esDireccionValida(host)) {
-                Toast.makeText(this, "La IP pública o dominio no es válido.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
             val ipTs = edtIpTailscaleServidor.text.toString().trim()
             if (ipTs.isNotEmpty() && !QrVinculacion.esDireccionValida(ipTs)) {
                 Toast.makeText(this, "La IP Tailscale no es válida.", Toast.LENGTH_SHORT).show()
@@ -1201,7 +1102,6 @@ class ActividadPrincipal : Activity() {
                 Toast.makeText(this, "Introduce un puerto TCP entre 1024 y 65535.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            prefs.hostPublicoServidor = host
             if (ipTs.isNotEmpty()) prefs.ipTailscaleServidor = ipTs
             prefs.puertoServidorWan = puerto
             ultimoCodigoQrGenerado = ""
@@ -1247,28 +1147,12 @@ class ActividadPrincipal : Activity() {
 
         btnConectarServidorDirecto.setOnClickListener {
             val codigo = edtCodigoVinculacionCliente.text.toString().filter { it.isDigit() }
+            val host = edtIpPublicaServidor.text.toString().trim()
+            val puerto = edtPuertoRemotoServidor.text.toString().trim().toIntOrNull()
+                ?: PreferenciasSeguras.PUERTO_DEFECTO_WAN
             when (prefs.modoConexion) {
-                ModoConexion.RELAY -> {
-                    val rHost = edtRelayHostCliente.text.toString().trim()
-                    val rPuerto = edtRelayPuertoCliente.text.toString().trim().toIntOrNull()
-                        ?: PreferenciasSeguras.PUERTO_DEFECTO_RELAY
-                    val rToken = edtRelayTokenCliente.text.toString().trim()
-                    val rServerId = edtServerIdRelayCliente.text.toString().trim()
-                    val rTls = swRelayTlsCliente.isChecked
-                    ejecutarVinculacionRelay(rHost, rPuerto, rToken, rTls, rServerId, codigo)
-                }
-                ModoConexion.TAILSCALE -> {
-                    val hostTs = edtIpPublicaServidor.text.toString().trim()
-                    val puerto = edtPuertoRemotoServidor.text.toString().trim().toIntOrNull()
-                        ?: PreferenciasSeguras.PUERTO_DEFECTO_WAN
-                    ejecutarVinculacionTailscale(hostTs, puerto, codigo)
-                }
-                else -> {
-                    val host = edtIpPublicaServidor.text.toString().trim()
-                    val puerto = edtPuertoRemotoServidor.text.toString().trim().toIntOrNull()
-                        ?: PreferenciasSeguras.PUERTO_DEFECTO_WAN
-                    ejecutarVinculacionDirecta(host, puerto, codigo)
-                }
+                ModoConexion.TAILSCALE -> ejecutarVinculacionTailscale(host, puerto, codigo)
+                ModoConexion.LOCAL -> ejecutarVinculacionDirecta(host, puerto, codigo)
             }
         }
 
@@ -1411,32 +1295,35 @@ class ActividadPrincipal : Activity() {
         ignorandoSwitches = true
         try {
             edtNombreDispositivo.setText(prefs.nombreDispositivoLocal)
-            edtHostPublicoServidor.setText(prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada })
             edtPuertoServidor.setText(prefs.puertoServidorWan.toString())
             edtPuertoRemotoServidor.setText(PreferenciasSeguras.PUERTO_DEFECTO_WAN.toString())
-
-            edtRelayHostServidor.setText(prefs.relayHost)
-            edtRelayPuertoServidor.setText(prefs.relayPuerto.toString())
-            edtRelayTokenServidor.setText(prefs.relayToken)
-            swRelayTlsServidor.isChecked = prefs.relayUsarTls
-
-            edtRelayHostCliente.setText(prefs.relayHost)
-            edtRelayPuertoCliente.setText(prefs.relayPuerto.toString())
-            edtRelayTokenCliente.setText(prefs.relayToken)
-            swRelayTlsCliente.isChecked = prefs.relayUsarTls
 
             edtIpTailscaleServidor.setText(
                 prefs.ipTailscaleServidor.ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
             )
-            edtTailscaleApiKeyServidor.setText(prefs.tailscaleApiKey)
-            swTailscaleAutoSinExpiracionServidor.isChecked = prefs.tailscaleAutoDisableExpiry
-            if (prefs.tailscaleApiKey.isNotBlank()) {
-                txtEstadoApiTailscaleServidor.text =
-                    "API Token guardado (cifrado). Expiry disabled automático y borrado de hosts en Tailscale disponibles."
-                txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
+            edtTailscaleOAuthClientIdServidor.text?.clear()
+            edtTailscaleOAuthClientSecretServidor.text?.clear()
+            edtTailscaleOAuthTagServidor.setText(prefs.tailscaleOAuthTag)
+            when {
+                prefs.tieneOAuthTailscaleConfigurado() -> {
+                    txtEstadoOAuthTailscaleServidor.text =
+                        "OAuth Client guardado (cifrado · sin caducidad) · Tag: ${prefs.tailscaleOAuthTag}. QR automático y borrado de hosts activos."
+                    txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
+                    btnBorrarOAuthTailscaleServidor.visibility = View.VISIBLE
+                }
+                prefs.tailscaleApiKey.isNotBlank() -> {
+                    txtEstadoOAuthTailscaleServidor.text =
+                        "API Token anterior guardado (caduca a los 90 días). Sustitúyelo por un OAuth Client para evitar caducidad y habilitar el QR automático."
+                    txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.tinta_suave))
+                    btnBorrarOAuthTailscaleServidor.visibility = View.VISIBLE
+                }
+                else -> {
+                    btnBorrarOAuthTailscaleServidor.visibility = View.GONE
+                }
             }
             edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
-            edtTailscaleAuthKeyCliente.setText(prefs.tailscaleAuthKey)
+            edtTailscaleAuthKeyCliente.text?.clear()
+            actualizarPistasTokensProtegidos()
 
             swServicioRedActivo.isChecked = if (esServidor) prefs.servidorActivo else prefs.tunelClienteActivo
             swSoloWifi.isChecked = prefs.soloWifi
@@ -1599,21 +1486,8 @@ class ActividadPrincipal : Activity() {
         val modo = prefs.modoConexion
         if (esServidor) {
             val ipLocal = ProtocoloWan.obtenerIpLocalDispositivo()
-            val ipPub = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }.ifBlank { "sin detectar" }
             val puerto = if (ServidorSigilo.estaActivo()) ServidorSigilo.puertoActivo else prefs.puertoServidorWan
             val estadoTcp = if (ServidorSigilo.estaActivo()) "Escuchando TCP :$puerto" else "Detenido"
-            val relayConectado = PuenteRelaySigilo.estaConectadoServidor()
-            val estadoRelay = when {
-                prefs.relayHost.isBlank() -> "Relay sin configurar"
-                relayConectado -> "Relay conectado ✓ (${PuenteRelaySigilo.relayActivoDescripcion})"
-                PuenteRelaySigilo.ultimoErrorServidor.isNotBlank() ->
-                    "Relay desconectado (${PuenteRelaySigilo.ultimoErrorServidor})"
-                else -> "Conectando al Relay…"
-            }
-            txtEstadoRelayServidor.text = "ID Servidor: ${prefs.idDispositivoLocal}\n$estadoRelay"
-            txtEstadoRelayServidor.setTextColor(
-                getColor(if (relayConectado) R.color.verde_ok else R.color.tinta_suave)
-            )
             val ipTsDetectada = ProtocoloWan.obtenerIpTailscaleDispositivo()
             val ipTsActiva = prefs.ipTailscaleServidor.ifBlank { ipTsDetectada }
             if (ipTsDetectada.isNotBlank() && edtIpTailscaleServidor.text.toString().isBlank()) {
@@ -1630,15 +1504,12 @@ class ActividadPrincipal : Activity() {
                 getColor(if (ipTsDetectada.isNotBlank()) R.color.verde_ok else R.color.tinta_suave)
             )
             txtInfoDispositivoLocal.text = when (modo) {
-                ModoConexion.LOCAL -> "Local: $ipLocal:$puerto · Descubrimiento LAN activo · $estadoTcp"
                 ModoConexion.TAILSCALE -> "Tailscale: ${ipTsActiva.ifBlank { "sin detectar" }}:$puerto · $estadoTcp"
-                ModoConexion.RELAY -> "ID: ${prefs.idDispositivoLocal} · $estadoRelay"
-                ModoConexion.INTERNET -> "Pública: $ipPub · Local: $ipLocal · $estadoTcp"
+                ModoConexion.LOCAL -> "Wi-Fi local: $ipLocal:$puerto · Descubrimiento LAN activo · $estadoTcp"
             }
             txtHintPortForward.text = when (modo) {
-                ModoConexion.LOCAL -> "Modo Red local: los Clientes en tu misma Wi-Fi descubrirán este Servidor automáticamente ($ipLocal:$puerto). No necesitas abrir puertos en el router."
                 ModoConexion.TAILSCALE -> "Modo Tailscale: mantén activa la app oficial de Tailscale en este teléfono. No necesitas abrir puertos en el router."
-                else -> "Configura en tu router: reenvío TCP puerto $puerto → $ipLocal:$puerto."
+                ModoConexion.LOCAL -> "Modo Wi-Fi local: los Clientes en tu misma red descubrirán este Servidor automáticamente ($ipLocal:$puerto)."
             }
         } else {
             val conectados = TunelClienteSigilo.cantidadServidoresConectados()
@@ -1656,25 +1527,15 @@ class ActividadPrincipal : Activity() {
                 "ID: ${prefs.idDispositivoLocal.take(8)} · $estado"
             }
             txtEstadoTunelCliente.text = when (modo) {
+                ModoConexion.TAILSCALE -> if (conectados > 0) {
+                    "Túnel cifrado extremo a extremo activo por Tailscale."
+                } else {
+                    "Conecta tu cuenta Tailscale arriba, toca el Servidor de tu red (o escanea su QR) e introduce el código de 6 dígitos."
+                }
                 ModoConexion.LOCAL -> if (conectados > 0) {
-                    "Túnel cifrado activo en red local Wi-Fi (baja latencia, sin salir a Internet)."
+                    "Túnel cifrado activo en Wi-Fi local (baja latencia, sin salir a Internet)."
                 } else {
                     "Descubre automáticamente el Servidor en tu Wi-Fi o escribe su IP local, puerto y código de 6 dígitos."
-                }
-                ModoConexion.TAILSCALE -> if (conectados > 0) {
-                    "Túnel cifrado extremo a extremo activo por Tailscale integrado (sin permiso VPN ni puertos abiertos)."
-                } else {
-                    "Conecta tu cuenta Tailscale arriba, toca el Servidor de tu tailnet (o escanea su QR) e introduce el código de 6 dígitos."
-                }
-                ModoConexion.RELAY -> if (conectados > 0) {
-                    "Túnel cifrado extremo a extremo activo vía Relay (sin puertos abiertos, apto para CGNAT)."
-                } else {
-                    "Escanea el QR del Servidor o introduce la dirección del Relay, el ID del Servidor y el código de 6 dígitos."
-                }
-                ModoConexion.INTERNET -> if (conectados > 0) {
-                    "Túnel cifrado activo por Internet (no requiere puertos abiertos en este teléfono)."
-                } else {
-                    "Introduce la IP pública (o dominio), el puerto definido por el Servidor y el código de 6 dígitos."
                 }
             }
             if (modo == ModoConexion.TAILSCALE) {
@@ -1695,7 +1556,6 @@ class ActividadPrincipal : Activity() {
         aplicarModoConexionUi()
         actualizarInfoDispositivoLocal()
         if (esServidor) {
-            ServidorSigilo.actualizarPuenteRelay(this)
             actualizarEstadoCodigoVinculacion()
         } else {
             if (nuevoModo == ModoConexion.LOCAL) {
@@ -1709,10 +1569,8 @@ class ActividadPrincipal : Activity() {
             refrescarListaConfianza()
         }
         val msgModo = when (nuevoModo) {
-            ModoConexion.LOCAL -> "Modo de conexión: Red local (Wi-Fi)"
-            ModoConexion.TAILSCALE -> "Modo de conexión: Tailscale integrado"
-            ModoConexion.RELAY -> "Modo de conexión: Relay (sin abrir puertos)"
-            ModoConexion.INTERNET -> "Modo de conexión: Internet"
+            ModoConexion.TAILSCALE -> "Modo de conexión: Tailscale"
+            ModoConexion.LOCAL -> "Modo de conexión: Wi-Fi local"
         }
         Toast.makeText(this, msgModo, Toast.LENGTH_SHORT).show()
     }
@@ -1728,57 +1586,41 @@ class ActividadPrincipal : Activity() {
             btn.setBackgroundResource(if (activo) bgActivo else bgInactivo)
             btn.setTextColor(if (activo) colorActivo else colorInactivo)
         }
-        estilizarModo(btnModoInternet, modo == ModoConexion.INTERNET)
-        estilizarModo(btnModoLocal, modo == ModoConexion.LOCAL)
         estilizarModo(btnModoTailscale, modo == ModoConexion.TAILSCALE)
-        estilizarModo(btnModoRelay, modo == ModoConexion.RELAY)
+        estilizarModo(btnModoLocal, modo == ModoConexion.LOCAL)
 
         if (esServidor) {
             txtSubtituloCabecera.text = when (modo) {
-                ModoConexion.LOCAL -> "Servidor TCP · Red local (Wi-Fi)"
-                ModoConexion.TAILSCALE -> "Servidor TCP · Tailscale (app oficial)"
-                ModoConexion.RELAY -> "Servidor cifrado · Puente Relay"
-                ModoConexion.INTERNET -> "Servidor directo TCP · Internet y red local"
+                ModoConexion.TAILSCALE -> "Servidor TCP · Tailscale"
+                ModoConexion.LOCAL -> "Servidor TCP · Wi-Fi local"
             }
             txtTituloDispositivoRed.text = when (modo) {
-                ModoConexion.LOCAL -> "Servidor en red local (Wi-Fi)"
                 ModoConexion.TAILSCALE -> "Servidor en red Tailscale"
-                ModoConexion.RELAY -> "Servidor conectado por Relay"
-                ModoConexion.INTERNET -> "Servidor directo en Internet"
+                ModoConexion.LOCAL -> "Servidor en Wi-Fi local"
             }
-            bloqueHostPublicoServidor.visibility = if (modo == ModoConexion.INTERNET) View.VISIBLE else View.GONE
             bloqueTailscaleServidor.visibility = if (modo == ModoConexion.TAILSCALE) View.VISIBLE else View.GONE
-            bloquePuertoServidor.visibility = if (modo == ModoConexion.RELAY) View.GONE else View.VISIBLE
-            bloqueRelayServidor.visibility = if (modo == ModoConexion.RELAY) View.VISIBLE else View.GONE
+            bloquePuertoServidor.visibility = View.VISIBLE
         } else {
             txtSubtituloCabecera.text = when (modo) {
-                ModoConexion.LOCAL -> "Cliente directo · Red local (Wi-Fi)"
-                ModoConexion.TAILSCALE -> "Cliente cifrado · Tailscale integrado"
-                ModoConexion.RELAY -> "Cliente cifrado · Puente Relay"
-                ModoConexion.INTERNET -> "Cliente directo · Internet cifrado"
+                ModoConexion.TAILSCALE -> "Cliente cifrado · Tailscale"
+                ModoConexion.LOCAL -> "Cliente directo · Wi-Fi local"
             }
             txtTituloDispositivoRed.text = when (modo) {
-                ModoConexion.LOCAL -> "Cliente en red local (Wi-Fi)"
                 ModoConexion.TAILSCALE -> "Cliente en red Tailscale"
-                ModoConexion.RELAY -> "Cliente conectado por Relay"
-                ModoConexion.INTERNET -> "Cliente directo en Internet"
+                ModoConexion.LOCAL -> "Cliente en Wi-Fi local"
             }
             txtTituloConectarCliente.text = when (modo) {
-                ModoConexion.LOCAL -> "Conectar con Servidor en red local"
                 ModoConexion.TAILSCALE -> "Conectar con Servidor por Tailscale"
-                ModoConexion.RELAY -> "Conectar con Servidor por Relay"
-                ModoConexion.INTERNET -> "Conectar con Servidor por Internet"
+                ModoConexion.LOCAL -> "Conectar con Servidor en Wi-Fi local"
             }
             edtIpPublicaServidor.hint = when (modo) {
-                ModoConexion.LOCAL -> "IP local del Servidor (o selecciónalo arriba)"
                 ModoConexion.TAILSCALE -> "IP Tailscale del Servidor (100.x.y.z)"
-                else -> "IP pública o dominio del Servidor"
+                ModoConexion.LOCAL -> "IP local del Servidor (o selecciónalo arriba)"
             }
             bloqueDescubrimientoLocalCliente.visibility = if (modo == ModoConexion.LOCAL) View.VISIBLE else View.GONE
             bloqueTailscaleCliente.visibility = if (modo == ModoConexion.TAILSCALE) View.VISIBLE else View.GONE
-            bloqueRelayCliente.visibility = if (modo == ModoConexion.RELAY) View.VISIBLE else View.GONE
-            edtIpPublicaServidor.visibility = if (modo == ModoConexion.RELAY) View.GONE else View.VISIBLE
-            edtPuertoRemotoServidor.visibility = if (modo == ModoConexion.RELAY) View.GONE else View.VISIBLE
+            edtIpPublicaServidor.visibility = View.VISIBLE
+            edtPuertoRemotoServidor.visibility = View.VISIBLE
         }
     }
 
@@ -1917,35 +1759,6 @@ class ActividadPrincipal : Activity() {
             "Caché de streaming: ${CacheStreamServidor.formatearTamano(res.bytesTotales)} (${res.cantidadArchivos} arch.)"
     }
 
-    private fun detectarIpPublicaAsync(mostrarToast: Boolean) {
-        if (mostrarToast) {
-            btnDetectarIpPublica.isEnabled = false
-            btnDetectarIpPublica.text = "…"
-        }
-        ejecutor.execute {
-            val ip = ProtocoloWan.detectarIpPublica()
-            runOnUiThread {
-                btnDetectarIpPublica.isEnabled = true
-                btnDetectarIpPublica.text = "Detectar IP"
-                if (ip != null) {
-                    prefs.ipPublicaDetectada = ip
-                    if (prefs.hostPublicoServidor.isBlank() || mostrarToast) {
-                        prefs.hostPublicoServidor = ip
-                        edtHostPublicoServidor.setText(ip)
-                    }
-                    ultimoCodigoQrGenerado = ""
-                    actualizarInfoDispositivoLocal()
-                    actualizarEstadoCodigoVinculacion()
-                    if (mostrarToast) {
-                        Toast.makeText(this, "IP pública detectada: $ip", Toast.LENGTH_SHORT).show()
-                    }
-                } else if (mostrarToast) {
-                    Toast.makeText(this, "No se pudo detectar la IP pública automáticamente.", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
     private fun generarNuevoCodigoVinculacion() {
         if (!ServidorSigilo.estaActivo()) {
             val puerto = ServidorSigilo.iniciar(this)
@@ -1958,11 +1771,45 @@ class ActividadPrincipal : Activity() {
                 return
             }
         }
-        GestorVinculacion.generarCodigoTemporal()
+        val codigo = GestorVinculacion.generarCodigoTemporal()
+        authKeyEfimeraQrActual = ""
+        codigoParaAuthKeyQr = ""
         ultimoCodigoQrGenerado = ""
         actualizarEstadoCodigoVinculacion()
-        if (prefs.hostPublicoServidor.isBlank() && prefs.ipPublicaDetectada.isBlank()) {
-            detectarIpPublicaAsync(mostrarToast = false)
+
+        if (prefs.modoConexion == ModoConexion.TAILSCALE && prefs.tieneOAuthTailscaleConfigurado()) {
+            txtAvisoQrVinculacion.text = "Generando Auth Key efímera (OAuth) para el QR…"
+            ejecutor.execute {
+                val res = try {
+                    Result.success(
+                        ApiTailscaleServidor.generarAuthKeyDesdeOAuth(
+                            prefs = prefs,
+                            descripcion = "Sigilo QR ($codigo)"
+                        )
+                    )
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val codigoActual = GestorVinculacion.obtenerCodigoVigente()?.first
+                    if (codigoActual != codigo) return@runOnUiThread
+                    res.onSuccess { authKey ->
+                        authKeyEfimeraQrActual = authKey
+                        codigoParaAuthKeyQr = codigo
+                        ultimoCodigoQrGenerado = ""
+                        actualizarEstadoCodigoVinculacion()
+                    }.onFailure { err ->
+                        ultimoCodigoQrGenerado = ""
+                        actualizarEstadoCodigoVinculacion()
+                        Toast.makeText(
+                            this,
+                            "QR listo sin Auth Key automática: ${err.message ?: "error OAuth"}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
         }
     }
 
@@ -1971,6 +1818,8 @@ class ActividadPrincipal : Activity() {
         val vigente = GestorVinculacion.obtenerCodigoVigente()
         if (vigente == null) {
             cajaCodigoVinculacion.visibility = View.GONE
+            authKeyEfimeraQrActual = ""
+            codigoParaAuthKeyQr = ""
             ultimoCodigoQrGenerado = ""
             return
         }
@@ -1986,13 +1835,13 @@ class ActividadPrincipal : Activity() {
         if (modo == ModoConexion.TAILSCALE) {
             val ipTs = prefs.ipTailscaleServidor.ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
             if (ipTs.isNotBlank() && QrVinculacion.esDireccionValida(ipTs)) {
-                val hostDirecto = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
+                val akEfimera = if (codigoParaAuthKeyQr == codigo) authKeyEfimeraQrActual else ""
                 val uriQr = QrVinculacion.construirUriTailscale(
                     ipTailscale = ipTs,
                     puerto = puerto,
                     codigo = codigo,
                     nombre = prefs.nombreDispositivoLocal,
-                    hostDirecto = hostDirecto
+                    authKeyEfimera = akEfimera
                 )
                 if (uriQr != ultimoCodigoQrGenerado) {
                     ultimoCodigoQrGenerado = uriQr
@@ -2000,8 +1849,11 @@ class ActividadPrincipal : Activity() {
                     if (bmp != null) {
                         imgQrVinculacion.setImageBitmap(bmp)
                         contenedorQrVinculacion.visibility = View.VISIBLE
-                        txtAvisoQrVinculacion.text =
+                        txtAvisoQrVinculacion.text = if (akEfimera.isNotBlank()) {
+                            "QR Tailscale + Auth Key efímera (OAuth) listo: $ipTs:$puerto"
+                        } else {
                             "QR Tailscale listo: $ipTs:$puerto · Escanéalo desde Sigilo Cliente"
+                        }
                     }
                 }
             } else {
@@ -2012,46 +1864,7 @@ class ActividadPrincipal : Activity() {
             return
         }
 
-        if (modo == ModoConexion.RELAY) {
-            val rHost = prefs.relayHost.trim()
-            val rPuerto = prefs.relayPuerto
-            if (rHost.isNotBlank() && QrVinculacion.esDireccionValida(rHost) && rPuerto in 1..65535) {
-                val hostDirecto = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
-                val uriQr = QrVinculacion.construirUriRelay(
-                    relayHost = rHost,
-                    relayPuerto = rPuerto,
-                    serverId = prefs.idDispositivoLocal,
-                    codigo = codigo,
-                    nombre = prefs.nombreDispositivoLocal,
-                    relayToken = prefs.relayToken,
-                    relayUsarTls = prefs.relayUsarTls,
-                    hostDirecto = hostDirecto,
-                    puertoDirecto = puerto
-                )
-                if (uriQr != ultimoCodigoQrGenerado) {
-                    ultimoCodigoQrGenerado = uriQr
-                    val bmp = QrVinculacion.generarBitmapQr(uriQr)
-                    if (bmp != null) {
-                        imgQrVinculacion.setImageBitmap(bmp)
-                        contenedorQrVinculacion.visibility = View.VISIBLE
-                        txtAvisoQrVinculacion.text =
-                            "QR Relay listo: $rHost:$rPuerto · Escanéalo desde Sigilo Cliente"
-                    }
-                }
-            } else {
-                contenedorQrVinculacion.visibility = View.GONE
-                txtAvisoQrVinculacion.text =
-                    "Configura y conecta el servidor Relay arriba para generar el QR de vinculación."
-            }
-            return
-        }
-
-        val esLocal = modo == ModoConexion.LOCAL
-        val hostAnunciado = if (esLocal) {
-            if (ProtocoloWan.esIpPublicaValida(ipLocal)) ipLocal else ""
-        } else {
-            prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
-        }
+        val hostAnunciado = if (ProtocoloWan.esIpPublicaValida(ipLocal)) ipLocal else ""
         if (hostAnunciado.isNotBlank() && QrVinculacion.esDireccionValida(hostAnunciado)) {
             val uriQr = QrVinculacion.construirUri(hostAnunciado, puerto, codigo, prefs.nombreDispositivoLocal)
             if (uriQr != ultimoCodigoQrGenerado) {
@@ -2060,20 +1873,12 @@ class ActividadPrincipal : Activity() {
                 if (bmp != null) {
                     imgQrVinculacion.setImageBitmap(bmp)
                     contenedorQrVinculacion.visibility = View.VISIBLE
-                    txtAvisoQrVinculacion.text = if (esLocal) {
-                        "QR local listo: $hostAnunciado:$puerto · Misma red Wi-Fi"
-                    } else {
-                        "QR Internet listo: $hostAnunciado:$puerto · Escanéalo desde Sigilo Cliente"
-                    }
+                    txtAvisoQrVinculacion.text = "QR local listo: $hostAnunciado:$puerto · Misma red Wi-Fi"
                 }
             }
         } else {
             contenedorQrVinculacion.visibility = View.GONE
-            txtAvisoQrVinculacion.text = if (esLocal) {
-                "Conecta este teléfono a una red Wi-Fi para generar el QR de red local."
-            } else {
-                "Pulsa «Detectar IP» o escribe tu IP pública / dominio para generar también el QR."
-            }
+            txtAvisoQrVinculacion.text = "Conecta este teléfono a una red Wi-Fi para generar el QR de Wi-Fi local."
         }
     }
 
@@ -2099,10 +1904,7 @@ class ActividadPrincipal : Activity() {
     private fun pintarEstadoTailscaleCliente(st: EstadoTailscale) {
         if (esServidor) return
         val textoEstado = when {
-            st.estaConectado -> buildString {
-                append("Conectado ✓ · IP: ${st.ipTailscale}")
-                if (st.tailnet.isNotBlank()) append("\nRed: ${st.tailnet}")
-            }
+            st.estaConectado -> "Conectado ✓ · IP: ${st.ipTailscale}"
             st.necesitaLogin && st.authUrl.isNotBlank() ->
                 "Pendiente de inicio de sesión · Pulsa el botón verde para abrir Tailscale en el navegador."
             st.necesitaLogin ->
@@ -2250,7 +2052,12 @@ class ActividadPrincipal : Activity() {
         aplicarCamuflajeSiCorresponde()
     }
 
-    private fun ejecutarVinculacionTailscale(hostTailscale: String, puerto: Int, codigo: String) {
+    private fun ejecutarVinculacionTailscale(
+        hostTailscale: String,
+        puerto: Int,
+        codigo: String,
+        authKeyEfimeraQr: String = ""
+    ) {
         if (hostTailscale.isBlank() || !QrVinculacion.esDireccionValida(hostTailscale)) {
             Toast.makeText(this, "Introduce la IP Tailscale (100.x.y.z) del Servidor o selecciónalo arriba.", Toast.LENGTH_SHORT).show()
             return
@@ -2265,9 +2072,39 @@ class ActividadPrincipal : Activity() {
         }
 
         btnConectarServidorDirecto.isEnabled = false
-        btnConectarServidorDirecto.text = "Vinculando por Tailscale…"
+        btnConectarServidorDirecto.text = if (authKeyEfimeraQr.isNotBlank() && !PuenteTailscaleSigilo.estaConectado()) {
+            "Autenticando Tailscale…"
+        } else {
+            "Vinculando por Tailscale…"
+        }
         ejecutor.execute {
             val resultado = try {
+                if (authKeyEfimeraQr.isNotBlank() && !PuenteTailscaleSigilo.estaConectado()) {
+                    // La Auth Key del QR es de un solo uso (10 min): NO se guarda en preferencias.
+                    PuenteTailscaleSigilo.iniciar(
+                        context = applicationContext,
+                        authKeyOpcional = authKeyEfimeraQr,
+                        forzarReinicio = true
+                    )
+                    val limiteMs = System.currentTimeMillis() + 22_000L
+                    var st = PuenteTailscaleSigilo.estadoActual
+                    while (!st.estaConectado && System.currentTimeMillis() < limiteMs) {
+                        Thread.sleep(800L)
+                        st = PuenteTailscaleSigilo.consultarEstado(applicationContext, iniciarSiHabilitado = false)
+                    }
+                    if (!st.estaConectado) {
+                        throw IllegalStateException(
+                            st.ultimoError.ifBlank {
+                                "No se pudo completar la autenticación automática de Tailscale con el QR."
+                            }
+                        )
+                    }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            btnConectarServidorDirecto.text = "Vinculando por Tailscale…"
+                        }
+                    }
+                }
                 val srv = ClienteSigilo.vincularConServidorViaTailscale(
                     context = applicationContext,
                     hostTailscale = hostTailscale,
@@ -2293,70 +2130,6 @@ class ActividadPrincipal : Activity() {
                     Toast.makeText(
                         this,
                         err.message ?: "No se pudo vincular por Tailscale.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    }
-
-    private fun ejecutarVinculacionRelay(
-        relayHost: String,
-        relayPuerto: Int,
-        relayToken: String,
-        relayUsarTls: Boolean,
-        serverId: String,
-        codigo: String
-    ) {
-        if (relayHost.isBlank() || !QrVinculacion.esDireccionValida(relayHost)) {
-            Toast.makeText(this, "Introduce el host o IP del servidor Relay.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (relayPuerto !in 1..65535) {
-            Toast.makeText(this, "Puerto del servidor Relay inválido.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (serverId.isBlank()) {
-            Toast.makeText(this, "Introduce el ID del Servidor (o escanea su QR).", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (codigo.length != 6) {
-            Toast.makeText(this, "Introduce el código temporal de 6 dígitos.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        btnConectarServidorDirecto.isEnabled = false
-        btnConectarServidorDirecto.text = "Vinculando por Relay…"
-        ejecutor.execute {
-            val resultado = try {
-                val srv = ClienteSigilo.vincularConServidorViaRelay(
-                    context = applicationContext,
-                    relayHost = relayHost,
-                    relayPuerto = relayPuerto,
-                    relayToken = relayToken,
-                    relayUsarTls = relayUsarTls,
-                    serverId = serverId,
-                    codigo6Digitos = codigo
-                )
-                Result.success(srv)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-            runOnUiThread {
-                btnConectarServidorDirecto.isEnabled = true
-                btnConectarServidorDirecto.text = "Vincular con Servidor"
-                resultado.onSuccess { srv ->
-                    edtCodigoVinculacionCliente.setText("")
-                    Toast.makeText(
-                        this,
-                        "Vinculado por Relay con ${srv.nombre} ($relayHost:$relayPuerto).",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    refrescarTodaLaInterfaz()
-                }.onFailure { err ->
-                    Toast.makeText(
-                        this,
-                        err.message ?: "No se pudo vincular con el Servidor a través del Relay.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -2578,16 +2351,10 @@ class ActividadPrincipal : Activity() {
             } else {
                 val modoActual = prefs.modoConexion
                 txtRol.text = when (modoActual) {
-                    ModoConexion.LOCAL -> "Servidor · Vinculación permanente (Red local)"
                     ModoConexion.TAILSCALE -> "Servidor · Vinculación permanente (Tailscale)"
-                    ModoConexion.RELAY -> "Servidor · Vinculación permanente (Relay)"
-                    ModoConexion.INTERNET -> "Servidor · Vinculación permanente (Internet)"
+                    ModoConexion.LOCAL -> "Servidor · Vinculación permanente (Wi-Fi local)"
                 }
-                val ipMostrar = if (modoActual == ModoConexion.LOCAL) {
-                    peer.ipLocal.ifBlank { peer.ultimaIp }
-                } else {
-                    peer.ultimaIp.ifBlank { peer.ipLocal }
-                }
+                val ipMostrar = peer.ipLocal.ifBlank { peer.ultimaIp }
                 txtDetalle.text = when (modoActual) {
                     ModoConexion.TAILSCALE -> {
                         val ipTs = peer.ipTailscale.ifBlank {
@@ -2599,26 +2366,7 @@ class ActividadPrincipal : Activity() {
                             "Tailscale sin IP asignada · Toca tu Servidor arriba"
                         }
                     }
-                    ModoConexion.RELAY -> {
-                        val rHost = peer.relayHost.ifBlank { prefs.relayHost }
-                        val rPuerto = if (peer.relayPuerto in 1..65535) peer.relayPuerto else prefs.relayPuerto
-                        val rTls = if (peer.relayHost.isNotBlank()) peer.relayUsarTls else prefs.relayUsarTls
-                        if (rHost.isNotBlank()) {
-                            "Relay: $rHost:$rPuerto${if (rTls) " (TLS)" else ""} · ID: ${peer.idDispositivo.take(8)}"
-                        } else {
-                            "Relay sin configurar · ID: ${peer.idDispositivo.take(8)}"
-                        }
-                    }
-                    ModoConexion.LOCAL -> if (peer.ipLocal.isNotBlank() && peer.ultimaIp.isNotBlank() && peer.ipLocal != peer.ultimaIp) {
-                        "Local: ${peer.ipLocal}:${peer.puerto} · Internet: ${peer.ultimaIp}"
-                    } else {
-                        "$ipMostrar:${peer.puerto}"
-                    }
-                    ModoConexion.INTERNET -> if (peer.ipLocal.isNotBlank() && peer.ipLocal != peer.ultimaIp) {
-                        "Internet: ${peer.ultimaIp}:${peer.puerto} · Local: ${peer.ipLocal}"
-                    } else {
-                        "$ipMostrar:${peer.puerto}"
-                    }
+                    ModoConexion.LOCAL -> "Wi-Fi local: $ipMostrar:${peer.puerto}"
                 }
                 filaAcciones.visibility = View.GONE
                 swActivo.visibility = View.GONE
@@ -2669,7 +2417,7 @@ class ActividadPrincipal : Activity() {
             peer.ultimaIp.isNotBlank() && ProtocoloWan.esIpTailscale(peer.ultimaIp) -> peer.ultimaIp.trim()
             else -> ""
         }
-        val tokenTs = prefs.tailscaleApiKey
+        val tieneAdminTs = ApiTailscaleServidor.tieneCredencialesAdmin(prefs)
 
         val cont = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2694,7 +2442,7 @@ class ActividadPrincipal : Activity() {
             }
             cont.addView(chkCerrarTsCliente)
 
-            if (tokenTs.isNotBlank()) {
+            if (tieneAdminTs) {
                 chkEliminarDeTailnet = CheckBox(this).apply {
                     text = "Eliminar también el dispositivo de Tailscale ($ipTs)"
                     isChecked = true
@@ -2715,9 +2463,9 @@ class ActividadPrincipal : Activity() {
                 ejecutor.execute {
                     ServidorSigilo.revocarCliente(peer.idDispositivo, cerrarTailscale = cerrarTs)
                     var detalleTs = ""
-                    if (borrarTailnet && ipTs.isNotBlank() && tokenTs.isNotBlank()) {
+                    if (borrarTailnet && ipTs.isNotBlank() && tieneAdminTs) {
                         val resApi = try {
-                            ApiTailscaleServidor.eliminarDispositivoDeTailnet(tokenTs, ipTs, peer.nombre)
+                            ApiTailscaleServidor.eliminarDispositivoDeTailnet(prefs, ipTs, peer.nombre)
                         } catch (e: Exception) {
                             ResultadoApiTailscale(false, e.message ?: "Error eliminando dispositivo de Tailscale.")
                         }
@@ -2742,6 +2490,42 @@ class ActividadPrincipal : Activity() {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun blindarCampoTokenSecreto(campo: EditText) {
+        campo.isLongClickable = false
+        campo.imeOptions = campo.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            campo.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        val bloquearMenu = object : android.view.ActionMode.Callback {
+            override fun onCreateActionMode(mode: android.view.ActionMode?, menu: android.view.Menu?): Boolean = false
+            override fun onPrepareActionMode(mode: android.view.ActionMode?, menu: android.view.Menu?): Boolean = false
+            override fun onActionItemClicked(mode: android.view.ActionMode?, item: android.view.MenuItem?): Boolean = false
+            override fun onDestroyActionMode(mode: android.view.ActionMode?) = Unit
+        }
+        campo.customSelectionActionModeCallback = bloquearMenu
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            campo.customInsertionActionModeCallback = bloquearMenu
+        }
+    }
+
+    private fun actualizarPistasTokensProtegidos() {
+        edtTailscaleAuthKeyCliente.hint = if (prefs.tailscaleAuthKey.isNotBlank()) {
+            "Token guardado (protegido) · escribe otro para reemplazar"
+        } else {
+            "Token opcional (tskey-api-… o tskey-auth-…); vacío = login web"
+        }
+        edtTailscaleOAuthClientIdServidor.hint = if (prefs.tailscaleOAuthClientId.isNotBlank()) {
+            "OAuth Client ID guardado (protegido) · escribe otro para reemplazar"
+        } else {
+            "OAuth Client ID (k…)"
+        }
+        edtTailscaleOAuthClientSecretServidor.hint = if (prefs.tailscaleOAuthClientSecret.isNotBlank()) {
+            "OAuth Client Secret guardado (protegido) · escribe otro para reemplazar"
+        } else {
+            "OAuth Client Secret (tskey-client-…)"
+        }
     }
 
     private fun formatearUltimaConexion(ts: Long): String {

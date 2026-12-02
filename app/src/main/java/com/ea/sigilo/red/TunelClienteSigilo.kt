@@ -165,10 +165,7 @@ object TunelClienteSigilo {
                 when (modo) {
                     ModoConexion.TAILSCALE -> servidor.puerto > 0 &&
                         (servidor.ipTailscale.isNotBlank() || ProtocoloWan.esIpTailscale(servidor.ultimaIp))
-                    ModoConexion.RELAY -> servidor.relayHost.isNotBlank() || prefs.relayHost.isNotBlank()
                     ModoConexion.LOCAL -> servidor.puerto > 0
-                    ModoConexion.INTERNET -> servidor.puerto > 0 &&
-                        (servidor.ultimaIp.isNotBlank() || servidor.ipLocal.isNotBlank())
                 }
             }
             if (servidor == null || !servidor.activo || !tieneDestino) {

@@ -21,7 +21,8 @@ data class DatosQrVinculacion(
     val serverId: String = "",
     val relayToken: String = "",
     val relayUsarTls: Boolean = true,
-    val ipTailscale: String = ""
+    val ipTailscale: String = "",
+    val authKeyTailscale: String = ""
 ) {
     val esViaRelay: Boolean
         get() = relayHost.isNotBlank() && relayPuerto in 1..65535 && serverId.isNotBlank()
@@ -102,7 +103,8 @@ object QrVinculacion {
         puerto: Int,
         codigo: String,
         nombre: String,
-        hostDirecto: String = ""
+        hostDirecto: String = "",
+        authKeyEfimera: String = ""
     ): String {
         val builder = Uri.Builder()
             .scheme(ESQUEMA)
@@ -113,6 +115,10 @@ object QrVinculacion {
         val hostLimpio = hostDirecto.trim()
         if (esDireccionValida(hostLimpio)) {
             builder.appendQueryParameter("host", hostLimpio)
+        }
+        val akLimpia = authKeyEfimera.trim()
+        if (akLimpia.isNotEmpty()) {
+            builder.appendQueryParameter("ak", akLimpia)
         }
         val nombreLimpio = nombre.trim().take(48)
         if (nombreLimpio.isNotEmpty()) {
@@ -142,6 +148,7 @@ object QrVinculacion {
         val tieneDirecto = esDireccionValida(hostRaw) && puertoRaw in 1..65535
 
         val tsRaw = uri.getQueryParameter("ts")?.trim().orEmpty()
+        val akRaw = uri.getQueryParameter("ak")?.trim().orEmpty()
         val tieneTailscale = esDireccionValida(tsRaw) && puertoRaw in 1..65535
 
         val relayHostRaw = uri.getQueryParameter("relay")?.trim().orEmpty()
@@ -169,7 +176,8 @@ object QrVinculacion {
             serverId = if (tieneRelay) serverIdRaw else "",
             relayToken = if (tieneRelay) relayTokenRaw else "",
             relayUsarTls = relayTls,
-            ipTailscale = if (tieneTailscale) tsRaw else ""
+            ipTailscale = if (tieneTailscale) tsRaw else "",
+            authKeyTailscale = if (tieneTailscale) akRaw else ""
         )
     }
 

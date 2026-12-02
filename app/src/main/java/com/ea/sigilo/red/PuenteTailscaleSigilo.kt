@@ -76,8 +76,10 @@ object PuenteTailscaleSigilo {
 
     /**
      * Inicia o reconecta el nodo Tailscale embebido en el Cliente.
-     * Si [authKeyOpcional] está vacío, tsnet usará la sesión guardada o generará una URL
-     * interactiva de login (`estadoActual.authUrl`) para aprobar el dispositivo en el navegador.
+     * Acepta:
+     * - Un API Access Token (`tskey-api-...`): genera al vuelo una Auth Key de un solo uso vía API v2.
+     * - Una Auth Key (`tskey-auth-...`): se entrega directamente a tsnet.
+     * - Vacío: tsnet usa la sesión ya guardada o genera una URL interactiva de login (`estadoActual.authUrl`).
      */
     fun iniciar(
         context: Context,
@@ -88,13 +90,32 @@ object PuenteTailscaleSigilo {
         val appCtx = context.applicationContext
         val prefs = PreferenciasSeguras(appCtx)
         val puerto = asegurarProcesoActivo(appCtx)
-        val authKey = authKeyOpcional.trim().ifEmpty { prefs.tailscaleAuthKey }
+        val tokenBruto = authKeyOpcional.trim().ifEmpty { prefs.tailscaleAuthKey }
+
+        val tieneEstadoGuardado = File(File(appCtx.filesDir, "tsnet"), "tailscaled.state").exists()
+        val authKeyEfectiva = when {
+            tokenBruto.startsWith("tskey-api-", ignoreCase = true) -> {
+                if (forzarReinicio || !tieneEstadoGuardado) {
+                    try {
+                        ApiTailscaleServidor.generarAuthKeyDesdeApiToken(tokenBruto, prefs.tailscaleHostname)
+                    } catch (e: Exception) {
+                        val err = e.message ?: "No se pudo autenticar con el API Token de Tailscale."
+                        estadoActual = estadoActual.copy(ultimoError = err)
+                        MotorSincronizacion.notificarCambiosUi(appCtx)
+                        throw IOException(err, e)
+                    }
+                } else {
+                    ""
+                }
+            }
+            else -> tokenBruto
+        }
 
         val req = JSONObject()
             .put("op", "START")
             .put("secret", secretoLocal)
             .put("hostname", prefs.tailscaleHostname)
-            .put("authKey", authKey)
+            .put("authKey", authKeyEfectiva)
             .put("dns", obtenerDnsSistema(appCtx))
             .put("force", forzarReinicio)
 

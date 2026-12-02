@@ -63,7 +63,6 @@ class ActividadDetalleCliente : Activity() {
     private lateinit var txtEstadoCarpetas: TextView
     private lateinit var contenedorCarpetas: LinearLayout
     private lateinit var txtInfoTailscaleHost: TextView
-    private lateinit var btnDesactivarExpiracionTs: Button
     private lateinit var btnEliminarHost: Button
 
     private val ejecutor = Executors.newCachedThreadPool()
@@ -153,7 +152,6 @@ class ActividadDetalleCliente : Activity() {
         txtEstadoCarpetas = findViewById(R.id.txtEstadoCarpetasDetalle)
         contenedorCarpetas = findViewById(R.id.contenedorCarpetasDetalle)
         txtInfoTailscaleHost = findViewById(R.id.txtInfoTailscaleHostDetalle)
-        btnDesactivarExpiracionTs = findViewById(R.id.btnDesactivarExpiracionTsDetalle)
         btnEliminarHost = findViewById(R.id.btnEliminarHostDetalle)
 
         val raiz = findViewById<View>(R.id.raizDetalleCliente)
@@ -234,10 +232,6 @@ class ActividadDetalleCliente : Activity() {
             cargarCarpetasAutorizadas()
         }
 
-        btnDesactivarExpiracionTs.setOnClickListener {
-            aplicarExpiryDisabledManual()
-        }
-
         btnEliminarHost.setOnClickListener {
             confirmarEliminarConexionHost()
         }
@@ -272,13 +266,12 @@ class ActividadDetalleCliente : Activity() {
         }
 
         val prefs = PreferenciasSeguras(this)
-        val tieneTokenTs = prefs.tailscaleApiKey.isNotBlank()
-        btnDesactivarExpiracionTs.visibility = if (ipTs.isNotBlank() && tieneTokenTs) View.VISIBLE else View.GONE
+        val tieneAdminTs = ApiTailscaleServidor.tieneCredencialesAdmin(prefs)
         txtInfoTailscaleHost.text = when {
-            ipTs.isNotBlank() && tieneTokenTs ->
-                "Nodo Tailscale $ipTs vinculado. Puedes desactivar su expiración o eliminar esta conexión y su dispositivo en Tailscale."
+            ipTs.isNotBlank() && tieneAdminTs ->
+                "Nodo Tailscale $ipTs vinculado. Al eliminar este host se revocará el túnel y podrás borrar también el dispositivo de Tailscale."
             ipTs.isNotBlank() ->
-                "Nodo Tailscale $ipTs vinculado. Al eliminar este host se revocará el túnel y se cerrará su sesión Tailscale (configura un API Token en el Servidor para borrarlo también de Tailscale Admin)."
+                "Nodo Tailscale $ipTs vinculado. Al eliminar este host se revocará el túnel y se cerrará su sesión Tailscale (configura un OAuth Client en el Servidor para borrarlo también de Tailscale Admin)."
             else ->
                 "Elimina la confianza y cierra el túnel con este Cliente. No se borran los archivos ya sincronizados."
         }
@@ -294,37 +287,12 @@ class ActividadDetalleCliente : Activity() {
         return ""
     }
 
-    private fun aplicarExpiryDisabledManual() {
-        val ipTs = obtenerIpTailscaleCliente()
-        val token = PreferenciasSeguras(this).tailscaleApiKey
-        if (ipTs.isEmpty() || token.isEmpty()) {
-            Toast.makeText(this, "Configura el API Token de Tailscale en la pantalla principal del Servidor.", Toast.LENGTH_LONG).show()
-            return
-        }
-        btnDesactivarExpiracionTs.isEnabled = false
-        progreso.visibility = View.VISIBLE
-        ejecutor.execute {
-            val res = try {
-                ApiTailscaleServidor.desactivarExpiracionClave(token, ipTs, cliente.nombre)
-            } catch (e: Exception) {
-                ResultadoApiTailscale(false, e.message ?: "No se pudo contactar con la API de Tailscale.")
-            }
-            if (res.exito) {
-                db.registrarEvento("TAILSCALE", "${res.mensaje} (${cliente.nombre} · $ipTs)")
-            }
-            runOnUiThread {
-                btnDesactivarExpiracionTs.isEnabled = true
-                progreso.visibility = View.GONE
-                Toast.makeText(this, res.mensaje, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
     private fun confirmarEliminarConexionHost() {
         val d = resources.displayMetrics.density
         val pad = (18 * d).toInt()
         val ipTs = obtenerIpTailscaleCliente()
-        val tokenTs = PreferenciasSeguras(this).tailscaleApiKey
+        val prefs = PreferenciasSeguras(this)
+        val tieneAdminTs = ApiTailscaleServidor.tieneCredencialesAdmin(prefs)
 
         val cont = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -349,7 +317,7 @@ class ActividadDetalleCliente : Activity() {
             }
             cont.addView(chkCerrarTsCliente)
 
-            if (tokenTs.isNotBlank()) {
+            if (tieneAdminTs) {
                 chkEliminarDeTailnet = CheckBox(this).apply {
                     text = "Eliminar también el dispositivo de Tailscale ($ipTs)"
                     isChecked = true
@@ -377,9 +345,9 @@ class ActividadDetalleCliente : Activity() {
                     )
 
                     var detalleTs = ""
-                    if (borrarTailnet && ipTs.isNotBlank() && tokenTs.isNotBlank()) {
+                    if (borrarTailnet && ipTs.isNotBlank() && tieneAdminTs) {
                         val resApi = try {
-                            ApiTailscaleServidor.eliminarDispositivoDeTailnet(tokenTs, ipTs, cliente.nombre)
+                            ApiTailscaleServidor.eliminarDispositivoDeTailnet(prefs, ipTs, cliente.nombre)
                         } catch (e: Exception) {
                             ResultadoApiTailscale(false, e.message ?: "Error eliminando nodo de Tailscale.")
                         }

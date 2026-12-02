@@ -442,6 +442,7 @@ class ActividadEscanerQr : Activity() {
                 putExtra(EXTRA_RELAY_TOKEN, datos.relayToken)
                 putExtra(EXTRA_RELAY_TLS, datos.relayUsarTls)
                 putExtra(EXTRA_TAILSCALE_IP, datos.ipTailscale)
+                putExtra(EXTRA_TAILSCALE_AUTH_KEY, datos.authKeyTailscale)
             }
             setResult(RESULT_OK, resultado)
             finish()
@@ -549,5 +550,6 @@ class ActividadEscanerQr : Activity() {
         const val EXTRA_RELAY_TOKEN = "extra_qr_relay_token"
         const val EXTRA_RELAY_TLS = "extra_qr_relay_tls"
         const val EXTRA_TAILSCALE_IP = "extra_qr_tailscale_ip"
+        const val EXTRA_TAILSCALE_AUTH_KEY = "extra_qr_tailscale_auth_key"
     }
 }

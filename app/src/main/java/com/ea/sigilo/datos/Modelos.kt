@@ -68,20 +68,16 @@ data class CarpetaSincronizacion(
 
 /**
  * Modo de transporte de red elegido por el usuario:
- * - INTERNET: conexión directa por IP pública / dominio DDNS (Wi-Fi remoto o 4G/5G).
- * - LOCAL: conexión directa por red local Wi-Fi con descubrimiento automático del Servidor.
- * - RELAY: conexión mediante servidor Relay puente (sin abrir puertos en el router, compatible con CGNAT).
- * - TAILSCALE: conexión cifrada mediante la red Tailscale (tsnet embebido en Cliente, app oficial en Servidor).
+ * - TAILSCALE (predeterminado): conexión cifrada mediante la red Tailscale (tsnet embebido en Cliente, app oficial en Servidor).
+ * - LOCAL: conexión directa por red Wi-Fi local con descubrimiento automático del Servidor.
  */
 enum class ModoConexion(val codigo: String, val etiqueta: String) {
-    INTERNET("INTERNET", "Internet"),
-    LOCAL("LOCAL", "Red local"),
-    RELAY("RELAY", "Relay"),
-    TAILSCALE("TAILSCALE", "Tailscale");
+    TAILSCALE("TAILSCALE", "Tailscale"),
+    LOCAL("LOCAL", "Wi-Fi local");
 
     companion object {
         fun desdeCodigo(codigo: String?): ModoConexion {
-            return entries.firstOrNull { it.codigo == codigo } ?: INTERNET
+            return entries.firstOrNull { it.codigo == codigo } ?: TAILSCALE
         }
     }
 }
