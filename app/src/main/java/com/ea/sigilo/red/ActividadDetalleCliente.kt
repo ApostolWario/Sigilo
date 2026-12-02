@@ -88,6 +88,7 @@ class ActividadDetalleCliente : Activity() {
     override fun onResume() {
         super.onResume()
         recargarClienteYEstado()
+        cargarCarpetasAutorizadas()
         handler.removeCallbacks(refrescoEstado)
         handler.post(refrescoEstado)
     }
@@ -271,7 +272,7 @@ class ActividadDetalleCliente : Activity() {
         if (lista.isEmpty()) {
             txtEstadoCarpetas.visibility = View.VISIBLE
             txtEstadoCarpetas.text =
-                "Este Cliente todavía no ha autorizado ninguna carpeta. El usuario debe añadir una carpeta local en Sigilo Cliente."
+                "Todavía no hay directorios seleccionados para sincronizar.\nPulsa «Explorar» arriba para ver todo el almacenamiento del Cliente y elegir qué carpetas sincronizar."
             return
         }
         txtEstadoCarpetas.visibility = View.GONE
@@ -280,6 +281,7 @@ class ActividadDetalleCliente : Activity() {
         val margen = (8 * d).toInt()
 
         for (carpeta in lista) {
+            val rutaReal = carpeta.rutaLocal.ifBlank { carpeta.carpetaRemota }
             val tarjeta = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundResource(R.drawable.fondo_input)
@@ -291,7 +293,7 @@ class ActividadDetalleCliente : Activity() {
             }
 
             val titulo = TextView(this).apply {
-                text = carpeta.nombreMostrar
+                text = "/$rutaReal"
                 setTextColor(getColor(R.color.tinta))
                 textSize = 14f
                 setTypeface(null, android.graphics.Typeface.BOLD)
@@ -314,7 +316,7 @@ class ActividadDetalleCliente : Activity() {
                 setTextColor(getColor(R.color.verde_servidor))
                 setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
                 layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f)
-                setOnClickListener { abrirExplorador(carpeta.carpetaRemota) }
+                setOnClickListener { abrirExplorador(rutaReal) }
             }
             val btnSubirAqui = Button(this).apply {
                 text = "Subir archivo"
@@ -326,12 +328,12 @@ class ActividadDetalleCliente : Activity() {
                     marginStart = (8 * d).toInt()
                 }
                 setOnClickListener {
-                    carpetaDestinoSubida = carpeta.carpetaRemota
+                    carpetaDestinoSubida = rutaReal
                     lanzarSelectorArchivoLocal()
                 }
             }
             val btnDir = Button(this).apply {
-                text = "Modo"
+                text = "Opciones"
                 isAllCaps = false
                 textSize = 12f
                 setTextColor(getColor(R.color.verde_servidor))
@@ -361,8 +363,9 @@ class ActividadDetalleCliente : Activity() {
         val modos = DireccionSync.entries
         val etiquetas = modos.map { it.etiqueta }.toTypedArray()
         val actual = modos.indexOf(carpeta.direccionSync).coerceAtLeast(0)
+        val rutaReal = carpeta.rutaLocal.ifBlank { carpeta.nombreMostrar }
         AlertDialog.Builder(this)
-            .setTitle("Dirección de ${carpeta.nombreMostrar}")
+            .setTitle("Dirección de /$rutaReal")
             .setSingleChoiceItems(etiquetas, actual) { dialog, which ->
                 dialog.dismiss()
                 val nuevaDir = modos[which]
@@ -373,6 +376,27 @@ class ActividadDetalleCliente : Activity() {
                         "Dirección actualizada a ${nuevaDir.etiqueta}."
                     } catch (e: Exception) {
                         e.message ?: "No se pudo cambiar la dirección."
+                    }
+                    runOnUiThread {
+                        progreso.visibility = View.GONE
+                        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                        cargarCarpetasAutorizadas()
+                    }
+                }
+            }
+            .setNeutralButton("Quitar") { _, _ ->
+                progreso.visibility = View.VISIBLE
+                ejecutor.execute {
+                    val msg = try {
+                        ClienteSigilo.eliminarCarpetaSyncEnCliente(
+                            context = applicationContext,
+                            cliente = cliente,
+                            carpetaId = carpeta.id,
+                            rutaRelativa = rutaReal
+                        )
+                        "Carpeta /$rutaReal quitada de sincronización."
+                    } catch (e: Exception) {
+                        e.message ?: "No se pudo quitar la carpeta."
                     }
                     runOnUiThread {
                         progreso.visibility = View.GONE
@@ -417,23 +441,33 @@ class ActividadDetalleCliente : Activity() {
     private fun elegirCarpetaDestinoYSubir(lista: List<CarpetaRemotaCliente>) {
         if (lista.isEmpty()) {
             AlertDialog.Builder(this)
-                .setTitle("Sin carpetas autorizadas")
-                .setMessage("Este Cliente aún no tiene ninguna carpeta autorizada activa. Añade al menos una carpeta en Sigilo Cliente para poder recibir archivos.")
-                .setPositiveButton("Entendido", null)
+                .setTitle("Elegir destino en ${cliente.nombre}")
+                .setMessage("No hay carpetas seleccionadas todavía. Puedes subir el archivo directamente a /Download o abrir el explorador para elegir cualquier directorio.")
+                .setPositiveButton("Subir a /Download") { _, _ ->
+                    carpetaDestinoSubida = "Download"
+                    lanzarSelectorArchivoLocal()
+                }
+                .setNeutralButton("Abrir explorador") { _, _ ->
+                    abrirExplorador("")
+                }
+                .setNegativeButton("Cancelar", null)
                 .show()
             return
         }
         if (lista.size == 1) {
-            carpetaDestinoSubida = lista[0].carpetaRemota
+            carpetaDestinoSubida = lista[0].rutaLocal.ifBlank { lista[0].carpetaRemota }
             lanzarSelectorArchivoLocal()
             return
         }
-        val etiquetas = lista.map { it.nombreMostrar }.toTypedArray()
+        val etiquetas = lista.map { "/${it.rutaLocal.ifBlank { it.nombreMostrar }}" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("¿En qué carpeta autorizada subir?")
+            .setTitle("¿En qué carpeta subir?")
             .setItems(etiquetas) { _, which ->
-                carpetaDestinoSubida = lista[which].carpetaRemota
+                carpetaDestinoSubida = lista[which].rutaLocal.ifBlank { lista[which].carpetaRemota }
                 lanzarSelectorArchivoLocal()
+            }
+            .setNeutralButton("Otra (explorador)") { _, _ ->
+                abrirExplorador("")
             }
             .setNegativeButton("Cancelar", null)
             .show()

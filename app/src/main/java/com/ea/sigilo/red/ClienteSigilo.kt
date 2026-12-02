@@ -687,7 +687,8 @@ object ClienteSigilo {
         abrirEntrada: () -> InputStream?,
         estaCancelado: () -> Boolean = { false },
         alAvanzarBytes: ((Long) -> Unit)? = null,
-        subidaDirecta: Boolean = false
+        subidaDirecta: Boolean = false,
+        rutaDirectorioDestino: String = ""
     ) {
         if (estaCancelado()) throw TransferenciaCanceladaException()
         val claveBytes = CriptoWan.decodificarBase64(cliente.claveCompartidaBase64)
@@ -702,6 +703,9 @@ object ClienteSigilo {
                 put("tamano", tamano)
                 put("ultimaModificacion", ultimaModificacion)
                 put("subidaDirecta", subidaDirecta)
+                if (rutaDirectorioDestino.isNotBlank()) {
+                    put("rutaDirectorioDestino", rutaDirectorioDestino)
+                }
             }
             val canal = ServidorSigilo.abrirCanalDatosConCliente(
                 idCliente = cliente.idDispositivo,
@@ -782,22 +786,27 @@ object ClienteSigilo {
         val subLimpia = ExploradorSaf.normalizarRutaRelativa(subrutaRelativa)
         val rutaRelativa = if (subLimpia.isEmpty()) nombreLimpio else "$subLimpia/$nombreLimpio"
 
+        val rutaDestinoCompleta = ExploradorSaf.normalizarRutaRelativa(
+            if (subLimpia.isEmpty()) carpetaRemota else "$carpetaRemota/$subLimpia"
+        )
         enviarArchivoACliente(
             context = context,
             cliente = cliente,
             carpetaRemota = carpetaRemota,
-            rutaRelativa = rutaRelativa,
+            rutaRelativa = nombreLimpio,
             mimeType = mime,
             tamano = tamano.coerceAtLeast(0L),
             ultimaModificacion = System.currentTimeMillis(),
             abrirEntrada = { context.contentResolver.openInputStream(uriLocal) },
             alAvanzarBytes = { enviados -> alAvanzarBytes?.invoke(enviados, tamano) },
-            subidaDirecta = true
+            subidaDirecta = true,
+            rutaDirectorioDestino = rutaDestinoCompleta
         )
 
         val db = BaseDatosSync.obtener(context)
         db.marcarUltimaConexionDispositivo(cliente.idDispositivo)
-        db.registrarEvento("ENVIADO", "Subido a ${cliente.nombre}: $carpetaRemota/$rutaRelativa")
+        val etiquetaDest = rutaDestinoCompleta.ifBlank { "/" }
+        db.registrarEvento("ENVIADO", "Subido a ${cliente.nombre}: $etiquetaDest/$nombreLimpio")
         MotorSincronizacion.notificarCambiosUi(context)
         return nombreLimpio to tamano.coerceAtLeast(0L)
     }
@@ -890,6 +899,67 @@ object ClienteSigilo {
         if (resp.optString("estado") != "OK") {
             throw IllegalStateException(resp.optString("mensaje", "No se pudo cambiar la dirección de sincronización."))
         }
+    }
+
+    fun agregarCarpetaSyncEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaRelativa: String,
+        direccion: DireccionSync = DireccionSync.CLIENTE_A_SERVIDOR,
+        carpetaRemota: String = ""
+    ): Long {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "ADD_SYNC_FOLDER",
+            JSONObject().apply {
+                put("rutaRelativa", rutaRelativa)
+                put("direccionSync", direccion.codigo)
+                if (carpetaRemota.isNotBlank()) put("carpetaRemota", carpetaRemota)
+            }
+        )
+        if (resp.optString("estado") != "OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo añadir la carpeta en el Cliente."))
+        }
+        return resp.optLong("carpetaId", 0L)
+    }
+
+    fun eliminarCarpetaSyncEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        carpetaId: Long = -1L,
+        rutaRelativa: String = ""
+    ) {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "REMOVE_SYNC_FOLDER",
+            JSONObject().apply {
+                if (carpetaId > 0L) put("carpetaId", carpetaId)
+                if (rutaRelativa.isNotBlank()) put("rutaRelativa", rutaRelativa)
+            }
+        )
+        if (resp.optString("estado") != "OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo quitar la carpeta en el Cliente."))
+        }
+    }
+
+    fun crearDirectorioEnCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        rutaPadre: String,
+        nombre: String
+    ): String {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "CREATE_DIR",
+            JSONObject().apply {
+                put("rutaPadre", rutaPadre)
+                put("nombre", nombre.trim())
+            }
+        )
+        if (resp.optString("estado") != "OK") {
+            throw IllegalStateException(resp.optString("mensaje", "No se pudo crear la carpeta en el Cliente."))
+        }
+        return resp.optString("rutaRelativa", "")
     }
 
     fun solicitarSincronizacionACliente(

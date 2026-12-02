@@ -428,8 +428,9 @@ object TunelClienteSigilo {
             }
             "LIST_DIR" -> manejarListarDirectorio(context, payload)
             "LIST_SYNC_FOLDERS" -> manejarListarCarpetasSync(context)
-            "ADD_SYNC_FOLDER", "REMOVE_SYNC_FOLDER" ->
-                errorJson("Solo el usuario en Sigilo Cliente puede añadir o quitar carpetas autorizadas.")
+            "ADD_SYNC_FOLDER" -> manejarAgregarCarpetaSync(context, payload)
+            "REMOVE_SYNC_FOLDER" -> manejarQuitarCarpetaSync(context, payload)
+            "CREATE_DIR" -> manejarCrearDirectorio(context, payload)
             "SET_SYNC_DIRECTION" -> manejarCambiarDireccionSync(context, payload)
             "GET_THUMBNAIL" -> manejarMiniatura(context, servidor, payload)
             "GET_FILE_INFO" -> manejarInfoArchivo(context, payload)
@@ -445,66 +446,59 @@ object TunelClienteSigilo {
         }
     }
 
-    // --- Resolución estricta de carpetas autorizadas localmente en el Cliente ---
+    // --- Resolución segura sobre todo el almacenamiento compartido del Cliente ---
 
-    private data class CarpetaAutorizada(
-        val carpeta: CarpetaSincronizacion,
-        val segmentoRaiz: String,
-        val directorioLocal: File
-    )
-
-    private data class RutaAutorizadaResuelta(
-        val autorizada: CarpetaAutorizada,
-        val archivo: File,
-        val subRuta: String,
-        val esRaizDeCarpeta: Boolean
-    )
-
-    private fun listarCarpetasAutorizadas(context: Context): List<CarpetaAutorizada> {
+    private fun obtenerRutasSincronizadas(context: Context): Set<String> {
         val activas = BaseDatosSync.obtener(context).listarCarpetasActivas()
-        val usados = HashSet<String>()
-        val resultado = mutableListOf<CarpetaAutorizada>()
+        val rutas = HashSet<String>()
         for (c in activas) {
-            val dir = ExploradorSaf.resolverDirectorioLocalSiExiste(c.uriArbol) ?: continue
-            val baseSeg = ProtocoloWan.sanitizarSegmento(c.carpetaRemota)
-            val seg = if (usados.add(baseSeg.lowercase())) {
-                baseSeg
-            } else {
-                val alternativo = "${baseSeg}_${c.id}"
-                usados.add(alternativo.lowercase())
-                alternativo
+            val rel = ExploradorSaf.extraerRutaRelativaSiExiste(c.uriArbol)
+            if (!rel.isNullOrBlank()) {
+                rutas.add(rel.lowercase())
             }
-            resultado.add(CarpetaAutorizada(c, seg, dir.canonicalFile))
         }
-        return resultado
+        return rutas
     }
 
-    private fun resolverRutaAutorizada(context: Context, rutaRelativaRaw: String): RutaAutorizadaResuelta? {
+    private fun buscarCarpetaPorRutaRelativa(context: Context, rutaRelativa: String): CarpetaSincronizacion? {
+        val norm = ExploradorSaf.normalizarRutaRelativa(rutaRelativa)
+        if (norm.isEmpty()) return null
+        val todas = BaseDatosSync.obtener(context).listarCarpetas()
+        return todas.firstOrNull { c ->
+            val rel = ExploradorSaf.extraerRutaRelativaSiExiste(c.uriArbol)
+            rel != null && rel.equals(norm, ignoreCase = true)
+        }
+    }
+
+    /**
+     * Resuelve una ruta relativa dentro del almacenamiento compartido del Cliente (/storage/emulated/0).
+     * Mantiene compatibilidad con alias antiguos de carpetaRemota si la ruta directa no existe.
+     */
+    private fun resolverArchivoRemotoSeguro(context: Context, rutaRelativaRaw: String): File? {
         val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(rutaRelativaRaw)
-        if (rutaRelativa.isEmpty()) return null
-
-        val segRaiz = rutaRelativa.substringBefore('/')
-        val subRuta = if (rutaRelativa.contains('/')) rutaRelativa.substringAfter('/') else ""
-        val autorizada = listarCarpetasAutorizadas(context)
-            .firstOrNull { it.segmentoRaiz.equals(segRaiz, ignoreCase = true) }
-            ?: return null
-
-        val raizCanon = autorizada.directorioLocal.canonicalFile
-        val objetivo = if (subRuta.isEmpty()) {
-            raizCanon
-        } else {
-            File(raizCanon, subRuta).canonicalFile
+        val directo = ExploradorSaf.resolverArchivoEnAlmacenamientoONull(rutaRelativa)
+        if (directo != null && (rutaRelativa.isEmpty() || directo.exists())) {
+            return directo
         }
-        val rutaBase = raizCanon.path
-        if (objetivo.path != rutaBase && !objetivo.path.startsWith("$rutaBase/")) {
-            return null
+
+        // Compatibilidad hacia atrás si la ruta empieza por el alias carpetaRemota de una carpeta configurada
+        if (rutaRelativa.isNotEmpty()) {
+            val segRaiz = rutaRelativa.substringBefore('/')
+            val subRuta = if (rutaRelativa.contains('/')) rutaRelativa.substringAfter('/') else ""
+            val carpeta = BaseDatosSync.obtener(context).listarCarpetasActivas().firstOrNull {
+                ProtocoloWan.sanitizarSegmento(it.carpetaRemota).equals(segRaiz, ignoreCase = true) ||
+                    it.carpetaRemota.equals(segRaiz, ignoreCase = true)
+            }
+            val dirCarpeta = carpeta?.let { ExploradorSaf.resolverDirectorioLocalSiExiste(it.uriArbol) }
+            if (dirCarpeta != null) {
+                val raizCanon = dirCarpeta.canonicalFile
+                val objetivo = if (subRuta.isEmpty()) raizCanon else File(raizCanon, subRuta).canonicalFile
+                if (objetivo.path == raizCanon.path || objetivo.path.startsWith("${raizCanon.path}/")) {
+                    return objetivo
+                }
+            }
         }
-        return RutaAutorizadaResuelta(
-            autorizada = autorizada,
-            archivo = objetivo,
-            subRuta = subRuta,
-            esRaizDeCarpeta = subRuta.isEmpty()
-        )
+        return directo
     }
 
     // --- Canal de datos saliente bajo demanda (GET_FILE_RANGE y PUSH_FILE_TO_CLIENT) ---
@@ -571,13 +565,12 @@ object TunelClienteSigilo {
         val offset = payload.optLong("offset", 0L).coerceAtLeast(0L)
         val longitudSolicitada = payload.optLong("longitud", -1L)
 
-        val resuelta = resolverRutaAutorizada(context, rutaRelativa)
-        if (resuelta == null) {
-            ProtocoloWan.escribirJson(salida, errorJson("Acceso denegado: ruta fuera de las carpetas autorizadas."))
+        if (!GestorPermisosAlmacenamiento.tienePermisoCompleto(context)) {
+            ProtocoloWan.escribirJson(salida, errorJson("El Cliente no tiene concedido «Acceso a todos los archivos»."))
             return
         }
-        val archivo = resuelta.archivo
-        if (!archivo.exists() || !archivo.isFile) {
+        val archivo = resolverArchivoRemotoSeguro(context, rutaRelativa)
+        if (archivo == null || !archivo.exists() || !archivo.isFile) {
             ProtocoloWan.escribirJson(salida, errorJson("Archivo no encontrado."))
             return
         }
@@ -633,28 +626,54 @@ object TunelClienteSigilo {
     ) {
         val carpetaRemota = payload.optString("carpetaRemota").trim()
         val rutaRelativa = payload.optString("rutaRelativa").trim()
+        val rutaDirectorioDestino = payload.optString("rutaDirectorioDestino").trim()
         val ultimaMod = payload.optLong("ultimaModificacion", 0L)
         val subidaDirecta = payload.optBoolean("subidaDirecta", false)
 
-        val db = BaseDatosSync.obtener(context)
-        val autorizada = listarCarpetasAutorizadas(context).firstOrNull {
-            it.segmentoRaiz.equals(carpetaRemota, ignoreCase = true) ||
-                it.carpeta.carpetaRemota.equals(carpetaRemota, ignoreCase = true)
-        }
-        if (autorizada == null) {
+        if (!GestorPermisosAlmacenamiento.tienePermisoCompleto(context)) {
             ProtocoloWan.escribirJson(
                 salida,
-                errorJson("La carpeta '$carpetaRemota' no está autorizada o activa en el Cliente.")
+                errorJson("El Cliente no tiene concedido el permiso «Acceso a todos los archivos».")
             )
             return
         }
-        val carpeta = autorizada.carpeta
-        if (!subidaDirecta && carpeta.direccionSync == DireccionSync.CLIENTE_A_SERVIDOR) {
-            ProtocoloWan.escribirJson(salida, errorJson("Esta carpeta está configurada solo como Cliente → Servidor."))
-            return
+
+        val db = BaseDatosSync.obtener(context)
+        val carpetaSync: CarpetaSincronizacion?
+        val dirLocal: File
+
+        if (subidaDirecta) {
+            val rutaDirRaw = rutaDirectorioDestino.ifBlank { carpetaRemota }
+            val dirResuelto = resolverArchivoRemotoSeguro(context, rutaDirRaw)
+            if (dirResuelto == null) {
+                ProtocoloWan.escribirJson(salida, errorJson("Directorio destino inválido en el Cliente."))
+                return
+            }
+            dirLocal = dirResuelto.canonicalFile
+            carpetaSync = buscarCarpetaPorRutaRelativa(context, ExploradorSaf.normalizarRutaRelativa(rutaDirRaw))
+        } else {
+            val encontrada = db.listarCarpetasActivas().firstOrNull { c ->
+                val rel = ExploradorSaf.extraerRutaRelativaSiExiste(c.uriArbol)
+                c.carpetaRemota.equals(carpetaRemota, ignoreCase = true) ||
+                    ProtocoloWan.sanitizarSegmento(c.carpetaRemota).equals(carpetaRemota, ignoreCase = true) ||
+                    (rel != null && rel.equals(ExploradorSaf.normalizarRutaRelativa(carpetaRemota), ignoreCase = true))
+            }
+            val dirResuelto = encontrada?.let { ExploradorSaf.resolverDirectorioLocalSiExiste(it.uriArbol) }
+            if (encontrada == null || dirResuelto == null) {
+                ProtocoloWan.escribirJson(
+                    salida,
+                    errorJson("La carpeta '$carpetaRemota' no está configurada o accesible en el Cliente.")
+                )
+                return
+            }
+            if (encontrada.direccionSync == DireccionSync.CLIENTE_A_SERVIDOR) {
+                ProtocoloWan.escribirJson(salida, errorJson("Esta carpeta está configurada solo como Cliente → Servidor."))
+                return
+            }
+            carpetaSync = encontrada
+            dirLocal = dirResuelto.canonicalFile
         }
 
-        val dirLocal = autorizada.directorioLocal.canonicalFile
         val segmentos = rutaRelativa.split('/')
             .filter { it.isNotBlank() && it != "." && it != ".." }
             .map { ProtocoloWan.sanitizarSegmento(it) }
@@ -667,7 +686,7 @@ object TunelClienteSigilo {
         }
         val dirDestinoCanon = dirDestino.canonicalFile
         if (dirDestinoCanon.path != dirLocal.path && !dirDestinoCanon.path.startsWith("${dirLocal.path}/")) {
-            ProtocoloWan.escribirJson(salida, errorJson("Ruta de destino fuera de la carpeta autorizada."))
+            ProtocoloWan.escribirJson(salida, errorJson("Ruta de destino fuera del directorio permitido."))
             return
         }
 
@@ -689,22 +708,25 @@ object TunelClienteSigilo {
         }
 
         val rutaLimpia = segmentos.joinToString("/")
-        db.guardarRegistroArchivo(
-            RegistroArchivo(
-                carpetaId = carpeta.id,
-                idDispositivoDestino = servidor.idDispositivo,
-                uriDocumento = Uri.fromFile(archivoFinal).toString(),
-                rutaRelativa = rutaLimpia,
-                nombre = nombreArchivo,
-                tamano = archivoFinal.length(),
-                ultimaModificacion = archivoFinal.lastModified(),
-                fechaSubida = System.currentTimeMillis(),
-                estado = "OK"
+        if (carpetaSync != null) {
+            db.guardarRegistroArchivo(
+                RegistroArchivo(
+                    carpetaId = carpetaSync.id,
+                    idDispositivoDestino = servidor.idDispositivo,
+                    uriDocumento = Uri.fromFile(archivoFinal).toString(),
+                    rutaRelativa = rutaLimpia,
+                    nombre = nombreArchivo,
+                    tamano = archivoFinal.length(),
+                    ultimaModificacion = archivoFinal.lastModified(),
+                    fechaSubida = System.currentTimeMillis(),
+                    estado = "OK"
+                )
             )
-        )
+        }
         db.marcarUltimaConexionDispositivo(servidor.idDispositivo)
         val tipoEv = if (subidaDirecta) "RECIBIDO" else "DESC"
-        db.registrarEvento(tipoEv, "Desde servidor ${servidor.nombre} → ${carpeta.nombreMostrar}/$rutaLimpia")
+        val etiquetaDest = carpetaSync?.nombreMostrar ?: rutaDirectorioDestino.ifBlank { carpetaRemota }.ifBlank { "/" }
+        db.registrarEvento(tipoEv, "Desde servidor ${servidor.nombre} → $etiquetaDest/$rutaLimpia")
         MotorSincronizacion.notificarCambiosUi(context)
 
         ProtocoloWan.escribirJson(
@@ -721,50 +743,27 @@ object TunelClienteSigilo {
     private fun manejarListarDirectorio(context: Context, payload: JSONObject): JSONObject {
         if (!GestorPermisosAlmacenamiento.tienePermisoCompleto(context)) {
             return errorJson(
-                "El Cliente aún no tiene concedido el permiso «Acceso a todos los archivos». Actívalo en Sigilo Cliente."
+                "El Cliente aún no tiene concedido «Acceso a todos los archivos». Actívalo en Sigilo Cliente para explorar todos los directorios."
             )
         }
         val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
-
-        // En la raíz ("") se exponen ÚNICAMENTE las carpetas autorizadas activas por el usuario del Cliente.
-        if (rutaRelativa.isEmpty()) {
-            val autorizadas = listarCarpetasAutorizadas(context)
-            val array = JSONArray()
-            for (aut in autorizadas) {
-                array.put(
-                    JSONObject().apply {
-                        put("nombre", aut.carpeta.nombreMostrar)
-                        put("rutaRelativa", aut.segmentoRaiz)
-                        put("esDirectorio", true)
-                        put("tamano", 0L)
-                        put("ultimaModificacion", aut.directorioLocal.lastModified())
-                        put("mimeType", "inode/directory")
-                        put("estaSincronizada", true)
-                    }
-                )
-            }
-            return JSONObject().apply {
-                put("estado", "DIR_OK")
-                put("rutaActual", "")
-                put("estaSincronizadaActual", false)
-                put("entradas", array)
-            }
-        }
-
-        val resuelta = resolverRutaAutorizada(context, rutaRelativa)
-            ?: return errorJson("Acceso denegado: la ruta no pertenece a una carpeta autorizada en el Cliente.")
-        val dir = resuelta.archivo
+        val dir = resolverArchivoRemotoSeguro(context, rutaRelativa)
+            ?: return errorJson("Ruta fuera del almacenamiento compartido del Cliente.")
         if (!dir.exists() || !dir.isDirectory) {
-            return errorJson("El directorio '$rutaRelativa' no existe.")
+            return errorJson("El directorio '/$rutaRelativa' no existe en el Cliente.")
         }
 
-        val hijos = (dir.listFiles() ?: emptyArray())
-            .filter { !ExploradorSaf.esArchivoTemporalSigilo(it.name) }
-            .sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
+        val hijos = ExploradorSaf.listarHijosDirectos(dir)
+            ?: return if (ExploradorSaf.esRutaProtegidaAndroid(rutaRelativa)) {
+                errorJson("Android protege /$rutaRelativa y bloquea su lectura directa.")
+            } else {
+                errorJson("No se pudo leer /$rutaRelativa. Verifica el permiso «Acceso a todos los archivos» en Sigilo Cliente.")
+            }
 
+        val rutasSync = obtenerRutasSincronizadas(context)
         val array = JSONArray()
         for (hijo in hijos) {
-            val relHijo = "$rutaRelativa/${hijo.name}"
+            val relHijo = if (rutaRelativa.isEmpty()) hijo.name else "$rutaRelativa/${hijo.name}"
             val esDir = hijo.isDirectory
             array.put(
                 JSONObject().apply {
@@ -774,29 +773,30 @@ object TunelClienteSigilo {
                     put("tamano", if (esDir) 0L else hijo.length())
                     put("ultimaModificacion", hijo.lastModified())
                     put("mimeType", if (esDir) "inode/directory" else ExploradorSaf.deducirMimeType(hijo.name))
-                    put("estaSincronizada", false)
+                    put("estaSincronizada", esDir && rutasSync.contains(relHijo.lowercase()))
                 }
             )
         }
         return JSONObject().apply {
             put("estado", "DIR_OK")
             put("rutaActual", rutaRelativa)
-            put("estaSincronizadaActual", resuelta.esRaizDeCarpeta)
+            put("estaSincronizadaActual", rutaRelativa.isNotEmpty() && rutasSync.contains(rutaRelativa.lowercase()))
             put("entradas", array)
         }
     }
 
     private fun manejarListarCarpetasSync(context: Context): JSONObject {
-        val autorizadas = listarCarpetasAutorizadas(context)
+        val activas = BaseDatosSync.obtener(context).listarCarpetasActivas()
         val array = JSONArray()
-        for (aut in autorizadas) {
-            val c = aut.carpeta
+        for (c in activas) {
+            val rutaLocal = ExploradorSaf.extraerRutaRelativaSiExiste(c.uriArbol)
+                ?: ProtocoloWan.sanitizarSegmento(c.carpetaRemota)
             array.put(
                 JSONObject().apply {
                     put("id", c.id)
-                    put("rutaLocal", aut.segmentoRaiz)
+                    put("rutaLocal", rutaLocal)
                     put("nombreMostrar", c.nombreMostrar)
-                    put("carpetaRemota", aut.segmentoRaiz)
+                    put("carpetaRemota", c.carpetaRemota)
                     put("direccionSync", c.direccionSync.codigo)
                     put("modoCaliente", c.modoCaliente)
                     put("activa", c.activa)
@@ -808,6 +808,111 @@ object TunelClienteSigilo {
         return JSONObject().apply {
             put("estado", "FOLDERS_OK")
             put("carpetas", array)
+        }
+    }
+
+    private fun manejarAgregarCarpetaSync(context: Context, payload: JSONObject): JSONObject {
+        if (!GestorPermisosAlmacenamiento.tienePermisoCompleto(context)) {
+            return errorJson("El Cliente no tiene concedido «Acceso a todos los archivos».")
+        }
+        val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
+        if (rutaRelativa.isEmpty()) {
+            return errorJson("Selecciona un directorio específico (no la raíz completa).")
+        }
+        val dir = ExploradorSaf.resolverArchivoEnAlmacenamientoONull(rutaRelativa)
+            ?: return errorJson("Ruta fuera del almacenamiento permitido.")
+        if (!dir.exists() || !dir.isDirectory) {
+            return errorJson("El directorio '/$rutaRelativa' no existe en el Cliente.")
+        }
+
+        val direccion = DireccionSync.desdeCodigo(
+            payload.optString("direccionSync", DireccionSync.CLIENTE_A_SERVIDOR.codigo)
+        )
+        val carpetaRemota = payload.optString("carpetaRemota", "").trim()
+            .ifBlank { ExploradorSaf.sugerirNombreRemoto(rutaRelativa) }
+        val db = BaseDatosSync.obtener(context)
+
+        val existente = buscarCarpetaPorRutaRelativa(context, rutaRelativa)
+        val idFinal = if (existente != null) {
+            db.actualizarOpcionesCarpeta(
+                id = existente.id,
+                activa = true,
+                modoCaliente = true,
+                incluirSubcarpetas = true,
+                carpetaRemota = carpetaRemota
+            )
+            db.actualizarDireccionSyncCarpeta(existente.id, direccion)
+            existente.id
+        } else {
+            db.insertarOActualizarCarpeta(
+                CarpetaSincronizacion(
+                    uriArbol = ExploradorSaf.crearIdentificadorRutaLocal(rutaRelativa),
+                    nombreMostrar = rutaRelativa,
+                    carpetaRemota = carpetaRemota,
+                    incluirSubcarpetas = true,
+                    modoCaliente = true,
+                    activa = true,
+                    direccionSync = direccion
+                )
+            )
+        }
+        db.registrarEvento("SERVIDOR", "Directorio seleccionado por Servidor: /$rutaRelativa (${direccion.etiqueta}).")
+        MotorSincronizacion.notificarCambiosUi(context)
+        return JSONObject().apply {
+            put("estado", "OK")
+            put("carpetaId", idFinal)
+            put("rutaLocal", rutaRelativa)
+            put("carpetaRemota", carpetaRemota)
+        }
+    }
+
+    private fun manejarQuitarCarpetaSync(context: Context, payload: JSONObject): JSONObject {
+        val db = BaseDatosSync.obtener(context)
+        val carpetaId = payload.optLong("carpetaId", -1L)
+        val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
+
+        val objetivo = when {
+            carpetaId > 0L -> db.obtenerCarpetaPorId(carpetaId)
+            rutaRelativa.isNotEmpty() -> buscarCarpetaPorRutaRelativa(context, rutaRelativa)
+            else -> null
+        } ?: return errorJson("La carpeta seleccionada no está en la lista de sincronización.")
+
+        db.eliminarCarpeta(objetivo.id)
+        db.registrarEvento("SERVIDOR", "Carpeta quitada de sincronización por Servidor: ${objetivo.nombreMostrar}.")
+        MotorSincronizacion.notificarCambiosUi(context)
+        return JSONObject().put("estado", "OK")
+    }
+
+    private fun manejarCrearDirectorio(context: Context, payload: JSONObject): JSONObject {
+        if (!GestorPermisosAlmacenamiento.tienePermisoCompleto(context)) {
+            return errorJson("El Cliente no tiene permiso de acceso completo al almacenamiento.")
+        }
+        val rutaPadre = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaPadre", ""))
+        val nombreRaw = payload.optString("nombre", "").trim()
+        if (nombreRaw.isEmpty() ||
+            nombreRaw == "." ||
+            nombreRaw == ".." ||
+            nombreRaw.contains('/') ||
+            nombreRaw.contains('\\')
+        ) {
+            return errorJson("Nombre de carpeta inválido.")
+        }
+        val nombreLimpio = ProtocoloWan.sanitizarSegmento(nombreRaw)
+        val nuevaRuta = if (rutaPadre.isEmpty()) nombreLimpio else "$rutaPadre/$nombreLimpio"
+        val destino = ExploradorSaf.resolverArchivoEnAlmacenamientoONull(nuevaRuta)
+            ?: return errorJson("Ruta fuera del almacenamiento permitido.")
+        if (destino.exists()) {
+            return errorJson("Ya existe un archivo o carpeta llamado «$nombreLimpio».")
+        }
+        if (!destino.mkdirs()) {
+            return errorJson("No se pudo crear la carpeta «$nombreLimpio» en el Cliente.")
+        }
+        BaseDatosSync.obtener(context).registrarEvento("SERVIDOR", "Carpeta creada remotamente: /$nuevaRuta")
+        MotorSincronizacion.notificarCambiosUi(context)
+        return JSONObject().apply {
+            put("estado", "OK")
+            put("rutaRelativa", nuevaRuta)
+            put("nombre", nombreLimpio)
         }
     }
 
@@ -828,13 +933,11 @@ object TunelClienteSigilo {
             return errorJson("El Cliente no tiene permiso de acceso completo al almacenamiento.")
         }
         val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
-        val resuelta = resolverRutaAutorizada(context, rutaRelativa)
-            ?: return errorJson("Acceso denegado: ruta fuera de las carpetas autorizadas.")
-        if (resuelta.esRaizDeCarpeta) {
-            return errorJson("No se puede eliminar la carpeta raíz autorizada desde el Servidor.")
+        if (rutaRelativa.isEmpty()) {
+            return errorJson("No se puede eliminar la raíz del almacenamiento.")
         }
-
-        val objetivo = resuelta.archivo
+        val objetivo = resolverArchivoRemotoSeguro(context, rutaRelativa)
+            ?: return errorJson("Ruta fuera del almacenamiento permitido.")
         if (!objetivo.exists()) return errorJson("El archivo o carpeta no existe en el Cliente.")
 
         val eraDir = objetivo.isDirectory
@@ -852,11 +955,11 @@ object TunelClienteSigilo {
             return errorJson("El Cliente no tiene permiso de acceso completo al almacenamiento.")
         }
         val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
-        val resuelta = resolverRutaAutorizada(context, rutaRelativa)
-            ?: return errorJson("Acceso denegado: ruta fuera de las carpetas autorizadas.")
-        if (resuelta.esRaizDeCarpeta) {
-            return errorJson("No se puede renombrar la carpeta raíz autorizada desde el Servidor.")
+        if (rutaRelativa.isEmpty()) {
+            return errorJson("No se puede renombrar la raíz del almacenamiento.")
         }
+        val origen = resolverArchivoRemotoSeguro(context, rutaRelativa)
+            ?: return errorJson("Ruta fuera del almacenamiento permitido.")
 
         val nuevoNombreRaw = payload.optString("nuevoNombre", "").trim()
         if (nuevoNombreRaw.isEmpty() ||
@@ -870,12 +973,15 @@ object TunelClienteSigilo {
         }
 
         val nuevoNombre = ProtocoloWan.sanitizarSegmento(nuevoNombreRaw)
-        val origen = resuelta.archivo
         if (!origen.exists()) return errorJson("El archivo o carpeta no existe en el Cliente.")
         val padre = origen.parentFile ?: return errorJson("Directorio padre inválido.")
 
         val esDir = origen.isDirectory
-        val nuevaRuta = "${rutaRelativa.substringBeforeLast('/')}/$nuevoNombre"
+        val nuevaRuta = if (rutaRelativa.contains('/')) {
+            "${rutaRelativa.substringBeforeLast('/')}/$nuevoNombre"
+        } else {
+            nuevoNombre
+        }
 
         if (origen.name == nuevoNombre) {
             return JSONObject().apply {
@@ -887,9 +993,9 @@ object TunelClienteSigilo {
         }
 
         val destino = File(padre, nuevoNombre).canonicalFile
-        val baseAutorizada = resuelta.autorizada.directorioLocal.canonicalFile.path
-        if (destino.path != baseAutorizada && !destino.path.startsWith("$baseAutorizada/")) {
-            return errorJson("Destino fuera de la carpeta autorizada.")
+        val baseAlmacenamiento = ExploradorSaf.obtenerRaizAlmacenamiento().path
+        if (destino.path != baseAlmacenamiento && !destino.path.startsWith("$baseAlmacenamiento/")) {
+            return errorJson("Destino fuera del almacenamiento permitido.")
         }
         if (destino.exists() && !origen.absolutePath.equals(destino.absolutePath, ignoreCase = true)) {
             return errorJson("Ya existe un elemento llamado «$nuevoNombre» en esa carpeta.")
@@ -918,9 +1024,8 @@ object TunelClienteSigilo {
             return errorJson("Sin permiso de almacenamiento en el Cliente.")
         }
         val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
-        val resuelta = resolverRutaAutorizada(context, rutaRelativa)
-            ?: return errorJson("Acceso denegado: ruta fuera de las carpetas autorizadas.")
-        val archivo = resuelta.archivo
+        val archivo = resolverArchivoRemotoSeguro(context, rutaRelativa)
+            ?: return errorJson("Ruta fuera del almacenamiento permitido.")
         if (!archivo.exists() || !archivo.isFile) return errorJson("Archivo no encontrado.")
 
         val mime = ExploradorSaf.deducirMimeType(archivo.name)
@@ -936,10 +1041,12 @@ object TunelClienteSigilo {
     }
 
     private fun manejarInfoArchivo(context: Context, payload: JSONObject): JSONObject {
+        if (!GestorPermisosAlmacenamiento.tienePermisoCompleto(context)) {
+            return errorJson("El Cliente no tiene concedido «Acceso a todos los archivos».")
+        }
         val rutaRelativa = ExploradorSaf.normalizarRutaRelativa(payload.optString("rutaRelativa", ""))
-        val resuelta = resolverRutaAutorizada(context, rutaRelativa)
-            ?: return errorJson("Acceso denegado: ruta fuera de las carpetas autorizadas.")
-        val archivo = resuelta.archivo
+        val archivo = resolverArchivoRemotoSeguro(context, rutaRelativa)
+            ?: return errorJson("Ruta fuera del almacenamiento permitido.")
         if (!archivo.exists() || !archivo.isFile) return errorJson("Archivo no encontrado.")
         return JSONObject().apply {
             put("estado", "INFO_OK")

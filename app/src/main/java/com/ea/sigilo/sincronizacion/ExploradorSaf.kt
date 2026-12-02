@@ -142,8 +142,18 @@ object ExploradorSaf {
             .joinToString("/")
     }
 
+    fun obtenerRaizAlmacenamiento(): File = Environment.getExternalStorageDirectory().canonicalFile
+
+    fun esRutaProtegidaAndroid(rutaRelativa: String): Boolean {
+        val norm = normalizarRutaRelativa(rutaRelativa).lowercase()
+        return norm == "android/data" ||
+            norm.startsWith("android/data/") ||
+            norm == "android/obb" ||
+            norm.startsWith("android/obb/")
+    }
+
     fun resolverArchivoEnAlmacenamiento(rutaRelativa: String): File {
-        val raiz = Environment.getExternalStorageDirectory().canonicalFile
+        val raiz = obtenerRaizAlmacenamiento()
         val limpia = normalizarRutaRelativa(rutaRelativa)
         val destino = if (limpia.isEmpty()) raiz else File(raiz, limpia).canonicalFile
         val rutaRaiz = raiz.path
@@ -151,6 +161,28 @@ object ExploradorSaf {
             "Ruta fuera del almacenamiento permitido."
         }
         return destino
+    }
+
+    fun resolverArchivoEnAlmacenamientoONull(rutaRelativa: String): File? {
+        return try {
+            resolverArchivoEnAlmacenamiento(rutaRelativa)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Lista las entradas directas de [directorio] ordenadas (directorios primero).
+     * Devuelve `null` si el sistema deniega la lectura (falta permiso o carpeta protegida).
+     */
+    fun listarHijosDirectos(directorio: File): List<File>? {
+        val crudos = directorio.listFiles() ?: return null
+        return crudos
+            .filter {
+                val n = it.name
+                n.isNotBlank() && n != "." && n != ".." && !esArchivoTemporalSigilo(n)
+            }
+            .sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
     }
 
     fun esArchivoTemporalSigilo(nombre: String): Boolean {
@@ -225,10 +257,23 @@ object ExploradorSaf {
         }
         return try {
             val treeId = DocumentsContract.getTreeDocumentId(Uri.parse(uriOPath))
-            if (treeId.startsWith("primary:")) {
-                normalizarRutaRelativa(treeId.removePrefix("primary:"))
-            } else {
-                null
+            when {
+                treeId.startsWith("primary:") ->
+                    normalizarRutaRelativa(treeId.removePrefix("primary:"))
+                treeId.startsWith("home:") -> {
+                    val sub = normalizarRutaRelativa(treeId.removePrefix("home:"))
+                    if (sub.isEmpty()) "Documents" else "Documents/$sub"
+                }
+                treeId.startsWith("raw:") -> {
+                    val rutaAbs = treeId.removePrefix("raw:")
+                    val base = obtenerRaizAlmacenamiento().path
+                    when {
+                        rutaAbs == base -> ""
+                        rutaAbs.startsWith("$base/") -> normalizarRutaRelativa(rutaAbs.removePrefix("$base/"))
+                        else -> null
+                    }
+                }
+                else -> null
             }
         } catch (_: Exception) {
             null
@@ -255,11 +300,27 @@ object ExploradorSaf {
     fun resolverDirectorioLocalSiExiste(treeUri: Uri): File? {
         return try {
             val treeId = DocumentsContract.getTreeDocumentId(treeUri)
-            if (!treeId.startsWith("primary:")) return null
-            val rel = treeId.removePrefix("primary:").trim('/')
-            val base = Environment.getExternalStorageDirectory()
-            val dir = if (rel.isEmpty()) base else File(base, rel)
-            if (dir.exists() && dir.isDirectory && dir.canRead()) dir else null
+            val dir = when {
+                treeId.startsWith("primary:") -> {
+                    val rel = treeId.removePrefix("primary:").trim('/')
+                    val base = obtenerRaizAlmacenamiento()
+                    if (rel.isEmpty()) base else File(base, rel)
+                }
+                treeId.startsWith("home:") -> {
+                    val rel = treeId.removePrefix("home:").trim('/')
+                    val docs = File(obtenerRaizAlmacenamiento(), "Documents")
+                    if (rel.isEmpty()) docs else File(docs, rel)
+                }
+                treeId.startsWith("raw:") -> File(treeId.removePrefix("raw:"))
+                treeId.contains(':') -> {
+                    val volumen = treeId.substringBefore(':').trim()
+                    val rel = treeId.substringAfter(':').trim('/')
+                    val baseVol = File("/storage", volumen)
+                    if (rel.isEmpty()) baseVol else File(baseVol, rel)
+                }
+                else -> return null
+            }
+            if (dir.exists() && dir.isDirectory) dir.canonicalFile else null
         } catch (_: Exception) {
             null
         }

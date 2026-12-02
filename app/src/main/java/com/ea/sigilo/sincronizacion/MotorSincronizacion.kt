@@ -18,6 +18,7 @@ import com.ea.sigilo.red.ClienteSigilo
 import com.ea.sigilo.red.ProtocoloWan
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TransferenciaCanceladaException
+import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
 import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.util.concurrent.Executors
@@ -906,6 +907,11 @@ object MotorSincronizacion {
                 )
 
                 val archivosLocales = try {
+                    if (ExploradorSaf.esRutaLocalDirecta(carpeta.uriArbol) &&
+                        !GestorPermisosAlmacenamiento.tienePermisoCompleto(appCtx)
+                    ) {
+                        throw IllegalStateException("Activa «Acceso a todos los archivos» en Sigilo Cliente para leer /${carpeta.nombreMostrar}.")
+                    }
                     ExploradorSaf.listarArchivos(
                         context = appCtx,
                         uriOPath = carpeta.uriArbol,
