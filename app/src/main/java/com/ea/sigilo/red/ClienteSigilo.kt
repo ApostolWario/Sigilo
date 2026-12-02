@@ -174,6 +174,22 @@ object ClienteSigilo {
             } else {
                 ServidorSigilo.enviarSolicitudPorTunel(peer.idDispositivo, "PING", JSONObject(), 10_000L)
             }
+            if (resp.optString("estado") == "REVOKED") {
+                GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, false)
+                if (peer.rolRemoto == RolRemoto.SERVIDOR) {
+                    val db = BaseDatosSync.obtener(context)
+                    db.revocarDispositivo(peer.id)
+                    db.registrarEvento(
+                        "RED",
+                        "Vinculación revocada manualmente desde el Servidor «${peer.nombre}»."
+                    )
+                    TunelClienteSigilo.sincronizarServidores(context)
+                    MotorSincronizacion.notificarCambiosUi(context)
+                }
+                throw IllegalStateException(
+                    resp.optString("mensaje", "Vinculación revocada manualmente desde el Servidor.")
+                )
+            }
             if (resp.optString("estado") != "PONG") {
                 GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, false)
                 throw IllegalStateException(resp.optString("mensaje", "El dispositivo rechazó la conexión."))

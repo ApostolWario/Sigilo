@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Icono redondeado de cabecera Sigilo Cliente (coincide con el APK) -->
+    <path android:pathData="M24,4H84A20,20 0 0,1 104,24V84A20,20 0 0,1 84,104H24A20,20 0 0,1 4,84V24A20,20 0 0,1 24,4Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="104"
+                android:startX="54"
+                android:startY="4"
+                android:type="linear">
+                <item
+                    android:color="#FF633AF5"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF3618A6"
+                    android:offset="0.52" />
+                <item
+                    android:color="#FF160947"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M24,4H84A20,20 0 0,1 104,24V84A20,20 0 0,1 84,104H24A20,20 0 0,1 4,84V24A20,20 0 0,1 24,4Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="16"
+                android:gradientRadius="52"
+                android:type="radial">
+                <item
+                    android:color="#459A7BFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#00633AF5"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <group
+        android:scaleX="1.28"
+        android:scaleY="1.28"
+        android:translateX="54"
+        android:translateY="54">
+        <group android:rotation="45">
+            <path
+                android:pathData="M-14.8,10 A10,10 0 0,1 -14.8,-10 L-4.8,-10"
+                android:strokeColor="#FFDCCFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:pathData="M14.8,-10 A10,10 0 0,1 14.8,10 L-5.2,10"
+                android:strokeColor="#FFDCCFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+        </group>
+        <group android:rotation="-45">
+            <path
+                android:pathData="M-14.8,10 A10,10 0 0,1 -14.8,-10 L5.2,-10"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:pathData="M-5.2,10 L10.8,10"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:pathData="M-2.0,0 L20.2,0"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M28.4,0 L16.4,-9.6 L16.4,9.6 Z" />
+        </group>
+    </group>
+</vector>

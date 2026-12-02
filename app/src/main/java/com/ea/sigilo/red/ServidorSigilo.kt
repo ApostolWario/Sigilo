@@ -287,7 +287,28 @@ object ServidorSigilo {
 
     fun desconectarCliente(idCliente: String) {
         val sesion = sesionesTunel.remove(idCliente)
-        sesion?.cerrar("Dispositivo revocado o pausado en el Servidor.")
+        sesion?.cerrar("Dispositivo pausado en el Servidor.")
+        GestorVinculacion.registrarEstadoConexion(idCliente, false)
+    }
+
+    /**
+     * Revoca manualmente un Cliente desde el Servidor: si mantiene el túnel abierto,
+     * le notifica REVOKED para que elimine localmente la vinculación y cierra la sesión.
+     */
+    fun revocarCliente(idCliente: String) {
+        val sesion = sesionesTunel.remove(idCliente)
+        if (sesion != null) {
+            try {
+                sesion.enviarTrama(
+                    JSONObject().apply {
+                        put("tipo", "REVOKED")
+                        put("mensaje", "Vinculación revocada manualmente desde el Servidor.")
+                    }
+                )
+            } catch (_: Exception) {
+            }
+            sesion.cerrar("Vinculación revocada manualmente desde el Servidor.")
+        }
         GestorVinculacion.registrarEstadoConexion(idCliente, false)
     }
 
@@ -374,6 +395,31 @@ object ServidorSigilo {
         entrada: DataInputStream,
         salida: DataOutputStream
     ) {
+        val idRemoto = cabecera.optString("idDispositivo").trim()
+        val ts = cabecera.optLong("timestamp", 0L)
+        if (idRemoto.isNotEmpty() &&
+            cabecera.optString("nonce").isNotEmpty() &&
+            cabecera.optString("firma").isNotEmpty() &&
+            CriptoWan.esTimestampValido(ts) &&
+            BaseDatosSync.obtener(context).obtenerDispositivoPorIdRemoto(idRemoto) == null
+        ) {
+            try {
+                ProtocoloWan.escribirJson(
+                    salida,
+                    JSONObject().apply {
+                        put("estado", "REVOKED")
+                        put("mensaje", "Vinculación revocada manualmente desde el Servidor.")
+                    }
+                )
+            } catch (_: Exception) {
+            }
+            try {
+                socket.close()
+            } catch (_: Exception) {
+            }
+            return
+        }
+
         val peer = autenticarPeer(context, cabecera, "CLIENT_TUNNEL", "", ipRemota)
         if (peer == null || !peer.activo || peer.rolRemoto != RolRemoto.CLIENTE) {
             try {
@@ -585,6 +631,24 @@ object ServidorSigilo {
         ipRemota: String,
         salida: DataOutputStream
     ) {
+        val idRemoto = cabecera.optString("idDispositivo").trim()
+        val ts = cabecera.optLong("timestamp", 0L)
+        if (idRemoto.isNotEmpty() &&
+            cabecera.optString("nonce").isNotEmpty() &&
+            cabecera.optString("firma").isNotEmpty() &&
+            CriptoWan.esTimestampValido(ts) &&
+            BaseDatosSync.obtener(context).obtenerDispositivoPorIdRemoto(idRemoto) == null
+        ) {
+            ProtocoloWan.escribirJson(
+                salida,
+                JSONObject().apply {
+                    put("estado", "REVOKED")
+                    put("mensaje", "Vinculación revocada manualmente desde el Servidor.")
+                }
+            )
+            return
+        }
+
         val peer = autenticarPeer(context, cabecera, "PING", "", ipRemota) ?: run {
             responderError(salida, "Dispositivo no autorizado o firma inválida.")
             return

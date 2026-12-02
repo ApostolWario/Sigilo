@@ -119,6 +119,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var barraInferiorNav: View
     private lateinit var tabCarpetas: TextView
     private lateinit var tabClientesServidor: TextView
+    private lateinit var espacioFabBarraInferior: View
     private lateinit var tabRed: TextView
     private lateinit var tabSeguridad: TextView
     private lateinit var btnFabAccionRapida: TextView
@@ -480,6 +481,7 @@ class ActividadPrincipal : Activity() {
         barraInferiorNav = findViewById(R.id.barraInferiorNav)
         tabCarpetas = findViewById(R.id.tabCarpetas)
         tabClientesServidor = findViewById(R.id.tabClientesServidor)
+        espacioFabBarraInferior = findViewById(R.id.espacioFabBarraInferior)
         tabRed = findViewById(R.id.tabRed)
         tabSeguridad = findViewById(R.id.tabSeguridad)
         btnFabAccionRapida = findViewById(R.id.btnFabAccionRapida)
@@ -574,18 +576,23 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun aplicarEstilosSegunRol() {
+        val margenFabServidorPx = (14 * resources.displayMetrics.density).toInt()
+        (barraInferiorNav.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
+            lp.topMargin = if (esServidor) margenFabServidorPx else 0
+            barraInferiorNav.layoutParams = lp
+        }
+
         if (esServidor) {
             val verde = getColor(R.color.verde_servidor)
             val menta = getColor(R.color.menta)
             raizPrincipal.setBackgroundResource(R.drawable.fondo_pantalla_clara_servidor)
-            chipLogoCabecera.setBackgroundResource(R.drawable.fondo_chip_verde)
-            imgLogoCabecera.setImageResource(R.drawable.ic_rol_servidor)
-            imgLogoCabecera.imageTintList = ColorStateList.valueOf(verde)
             txtTituloCabecera.text = "Sigilo Servidor"
             txtSubtituloCabecera.text = "Servidor directo TCP · Internet cifrado"
 
             barraInferiorNav.setBackgroundResource(R.drawable.fondo_barra_inferior_servidor)
             btnFabAccionRapida.setBackgroundResource(R.drawable.fondo_fab_verde)
+            btnFabAccionRapida.visibility = View.VISIBLE
+            espacioFabBarraInferior.visibility = View.VISIBLE
             tabCarpetas.visibility = View.GONE
             tabRed.visibility = View.GONE
             tabClientesServidor.visibility = View.VISIBLE
@@ -613,10 +620,7 @@ class ActividadPrincipal : Activity() {
             txtContadorConfianza.setTextColor(verde)
             txtAyudaVinculacion.text = getString(R.string.ayuda_rol_servidor)
 
-            chipRolDispositivo.setBackgroundResource(R.drawable.fondo_chip_verde)
-            imgRolDispositivo.setImageResource(R.drawable.ic_rol_servidor)
-            imgRolDispositivo.imageTintList = ColorStateList.valueOf(verde)
-            txtRolActualDispositivo.text = "Sigilo Servidor ($packageName)"
+            txtRolActualDispositivo.text = "Sigilo Servidor"
             txtRolActualDispositivo.setTextColor(verde)
             btnComprobarActualizaciones.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
             btnComprobarActualizaciones.setTextColor(verde)
@@ -629,6 +633,8 @@ class ActividadPrincipal : Activity() {
         } else {
             txtTituloCabecera.text = "Sigilo"
             txtSubtituloCabecera.text = "Cliente directo cifrado · Internet"
+            btnFabAccionRapida.visibility = View.GONE
+            espacioFabBarraInferior.visibility = View.GONE
             txtTituloDispositivoRed.text = "Cliente directo en Internet"
             swServicioRedActivo.text = "Mantener túnel cifrado hacia el Servidor"
             tarjetaHeroServidor.visibility = View.GONE
@@ -636,7 +642,7 @@ class ActividadPrincipal : Activity() {
             tarjetaConectarServidorCliente.visibility = View.VISIBLE
             txtTituloConfianza.text = "Servidores vinculados"
             txtAyudaVinculacion.text = getString(R.string.ayuda_rol_cliente)
-            txtRolActualDispositivo.text = "Sigilo Cliente ($packageName)"
+            txtRolActualDispositivo.text = "Sigilo Cliente"
             tarjetaWidgetServidor.visibility = View.GONE
             tarjetaPinSeguridad.visibility = View.VISIBLE
             tarjetaOcultacionWidget.visibility = View.VISIBLE
@@ -1394,21 +1400,24 @@ class ActividadPrincipal : Activity() {
                     }
                     startActivity(i)
                 }
+
+                swActivo.visibility = View.VISIBLE
+                btnRevocar.visibility = View.VISIBLE
             } else {
-                txtRol.text = "Servidor · Internet directo"
+                txtRol.text = "Servidor · Vinculación permanente"
                 txtDetalle.text = "${peer.ultimaIp}:${peer.puerto}"
                 filaAcciones.visibility = View.GONE
+                swActivo.visibility = View.GONE
+                btnRevocar.visibility = View.GONE
             }
 
-            swActivo.isChecked = peer.activo
-            swActivo.setOnCheckedChangeListener { _, checked ->
-                db.cambiarEstadoDispositivo(peer.id, checked)
-                if (esServidor) {
+            if (esServidor) {
+                swActivo.isChecked = peer.activo
+                swActivo.setOnCheckedChangeListener { _, checked ->
+                    db.cambiarEstadoDispositivo(peer.id, checked)
                     if (!checked) ServidorSigilo.desconectarCliente(peer.idDispositivo)
-                } else {
-                    TunelClienteSigilo.sincronizarServidores(this)
+                    refrescarListaConfianza()
                 }
-                refrescarListaConfianza()
             }
 
             btnProbar.setOnClickListener {
@@ -1422,27 +1431,27 @@ class ActividadPrincipal : Activity() {
                     runOnUiThread {
                         btnProbar.isEnabled = true
                         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                        refrescarListaConfianza()
+                        refrescarTodaLaInterfaz()
                     }
                 }
             }
 
-            btnRevocar.setOnClickListener {
-                AlertDialog.Builder(this)
-                    .setTitle("Revocar dispositivo")
-                    .setMessage("¿Eliminar la confianza con «${peer.nombre}»?")
-                    .setPositiveButton("Revocar") { _, _ ->
-                        db.revocarDispositivo(peer.id)
-                        if (esServidor) {
-                            ServidorSigilo.desconectarCliente(peer.idDispositivo)
+            if (esServidor) {
+                btnRevocar.setOnClickListener {
+                    AlertDialog.Builder(this)
+                        .setTitle("Revocar dispositivo")
+                        .setMessage("¿Eliminar la confianza con «${peer.nombre}»?")
+                        .setPositiveButton("Revocar") { _, _ ->
+                            db.revocarDispositivo(peer.id)
+                            ejecutor.execute {
+                                ServidorSigilo.revocarCliente(peer.idDispositivo)
+                            }
                             WidgetServidorHosts.actualizarTodos(this)
-                        } else {
-                            TunelClienteSigilo.sincronizarServidores(this)
+                            refrescarTodaLaInterfaz()
                         }
-                        refrescarTodaLaInterfaz()
-                    }
-                    .setNegativeButton("Cancelar", null)
-                    .show()
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
             }
 
             contenedorConfianza.addView(item)

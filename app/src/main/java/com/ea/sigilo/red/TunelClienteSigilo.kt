@@ -228,7 +228,13 @@ object TunelClienteSigilo {
             }
 
             val resp = ProtocoloWan.leerJson(entrada)
-            if (resp.optString("estado") != "TUNNEL_OK") {
+            val estadoResp = resp.optString("estado")
+            if (estadoResp == "REVOKED") {
+                bandera.set(false)
+                manejarRevocacionDesdeServidor(context, servidor)
+                return false
+            }
+            if (estadoResp != "TUNNEL_OK") {
                 return false
             }
 
@@ -270,6 +276,11 @@ object TunelClienteSigilo {
                 GestorVinculacion.registrarEstadoConexion(servidor.idDispositivo, true)
                 when (trama.optString("tipo")) {
                     "HEARTBEAT_ACK" -> Unit
+                    "REVOKED" -> {
+                        bandera.set(false)
+                        manejarRevocacionDesdeServidor(context, servidor)
+                        break
+                    }
                     "REQ" -> {
                         val reqId = trama.optString("reqId")
                         val accion = trama.optString("accion")
@@ -321,6 +332,18 @@ object TunelClienteSigilo {
             MotorSincronizacion.notificarCambiosUi(context)
         }
         return tuvoSesionValida
+    }
+
+    private fun manejarRevocacionDesdeServidor(context: Context, servidor: DispositivoConfianza) {
+        val db = BaseDatosSync.obtener(context)
+        db.revocarDispositivo(servidor.id)
+        db.registrarEvento(
+            "RED",
+            "Vinculación revocada manualmente desde el Servidor «${servidor.nombre}»."
+        )
+        servidoresConectados[servidor.idDispositivo] = false
+        GestorVinculacion.registrarEstadoConexion(servidor.idDispositivo, false)
+        MotorSincronizacion.notificarCambiosUi(context)
     }
 
     // --- Despacho de órdenes remotas JSON recibidas desde el Servidor ---

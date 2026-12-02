@@ -22,16 +22,15 @@
             android:id="@+id/chipLogoCabecera"
             android:layout_width="44dp"
             android:layout_height="44dp"
-            android:background="@drawable/fondo_chip_lavanda">
+            android:background="@android:color/transparent">
 
             <ImageView
                 android:id="@+id/imgLogoCabecera"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/nombre_app"
-                android:src="@drawable/ic_nube_discreta"
-                android:tint="@color/violeta" />
+                android:src="@drawable/ic_logo_cabecera_app" />
         </FrameLayout>
 
         <LinearLayout
@@ -302,7 +301,7 @@
                             android:layout_marginStart="10dp"
                             android:layout_weight="1"
                             android:background="@drawable/fondo_boton_hero_secundario"
-                            android:text="+ Carpeta local"
+                            android:text="Agregar carpeta"
                             android:textAllCaps="false"
                             android:textColor="@color/blanco"
                             android:textSize="13sp"
@@ -478,7 +477,7 @@
                     android:background="@drawable/fondo_tarjeta"
                     android:elevation="2dp"
                     android:padding="18dp"
-                    android:text="Aún no has añadido ninguna carpeta local. Pulsa «+» o «+ Carpeta local» para elegir directorios y sincronizarlos por Internet con tu Servidor Sigilo."
+                    android:text="Aún no has añadido ninguna carpeta local. Pulsa «Agregar carpeta» para elegir directorios y sincronizarlos por Internet con tu Servidor Sigilo."
                     android:textColor="@color/tinta_suave"
                     android:textSize="13sp" />
 
@@ -1205,18 +1204,17 @@
 
                     <FrameLayout
                         android:id="@+id/chipRolDispositivo"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/fondo_chip_lavanda">
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@android:color/transparent">
 
                         <ImageView
                             android:id="@+id/imgRolDispositivo"
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
                             android:layout_gravity="center"
                             android:contentDescription="Rol"
-                            android:src="@drawable/ic_rol_cliente"
-                            android:tint="@color/violeta" />
+                            android:src="@drawable/ic_logo_cabecera_app" />
                     </FrameLayout>
 
                     <LinearLayout
@@ -1239,7 +1237,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Sigilo Cliente (com.ea.sigilo)"
+                            android:text="Sigilo Cliente"
                             android:textColor="@color/violeta"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -1739,69 +1737,78 @@
     <FrameLayout
         android:id="@+id/contenedorBarraInferior"
         android:layout_width="match_parent"
-        android:layout_height="76dp"
+        android:layout_height="wrap_content"
         android:clipChildren="false"
         android:clipToPadding="false">
 
         <LinearLayout
             android:id="@+id/barraInferiorNav"
             android:layout_width="match_parent"
-            android:layout_height="62dp"
+            android:layout_height="64dp"
             android:layout_gravity="bottom"
             android:background="@drawable/fondo_barra_inferior"
             android:elevation="8dp"
-            android:gravity="center_vertical"
+            android:gravity="center"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp">
 
             <TextView
                 android:id="@+id/tabCarpetas"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="@string/tab_carpetas"
                 android:textColor="@color/blanco"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tabClientesServidor"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="@string/tab_clientes"
                 android:textColor="@color/blanco"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
             <View
+                android:id="@+id/espacioFabBarraInferior"
                 android:layout_width="64dp"
-                android:layout_height="1dp" />
+                android:layout_height="1dp"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tabRed"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="@string/tab_red"
                 android:textColor="@color/tinta_suave"
-                android:textSize="12sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tabSeguridad"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="@string/tab_ajustes"
                 android:textColor="@color/tinta_suave"
-                android:textSize="12sp" />
+                android:textSize="13sp" />
         </LinearLayout>
 
         <TextView
@@ -1815,6 +1822,7 @@
             android:text="+"
             android:textColor="@color/blanco"
             android:textSize="28sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>
