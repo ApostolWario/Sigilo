@@ -11,8 +11,8 @@ android {
         applicationId = "com.ea.sigilo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.1-alpha"
+        versionCode = 6
+        versionName = "0.4.0-alpha"
     }
 
     flavorDimensions += "rol"
@@ -31,6 +31,13 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    packaging {
+        jniLibs {
+            // Extrae libsigilotsnet.so a nativeLibraryDir en Android 10–16 para ejecutar el cliente tsnet embebido.
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {

@@ -1,0 +1,21 @@
+# Plantilla lista para desplegar Sigilo Relay en Fly.io con TLS automático en el puerto 443.
+# Cambia `app` por un nombre único antes de ejecutar `fly deploy`.
+app = "sigilo-relay-personal"
+primary_region = "mad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  RELAY_PORT = "45922"
+
+[[services]]
+  protocol = "tcp"
+  internal_port = 45922
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls"]

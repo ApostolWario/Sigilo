@@ -436,6 +436,12 @@ class ActividadEscanerQr : Activity() {
                 putExtra(EXTRA_PUERTO, datos.puerto)
                 putExtra(EXTRA_CODIGO, datos.codigo)
                 putExtra(EXTRA_NOMBRE, datos.nombre)
+                putExtra(EXTRA_RELAY_HOST, datos.relayHost)
+                putExtra(EXTRA_RELAY_PUERTO, datos.relayPuerto)
+                putExtra(EXTRA_SERVER_ID, datos.serverId)
+                putExtra(EXTRA_RELAY_TOKEN, datos.relayToken)
+                putExtra(EXTRA_RELAY_TLS, datos.relayUsarTls)
+                putExtra(EXTRA_TAILSCALE_IP, datos.ipTailscale)
             }
             setResult(RESULT_OK, resultado)
             finish()
@@ -537,5 +543,11 @@ class ActividadEscanerQr : Activity() {
         const val EXTRA_PUERTO = "extra_qr_puerto"
         const val EXTRA_CODIGO = "extra_qr_codigo"
         const val EXTRA_NOMBRE = "extra_qr_nombre"
+        const val EXTRA_RELAY_HOST = "extra_qr_relay_host"
+        const val EXTRA_RELAY_PUERTO = "extra_qr_relay_puerto"
+        const val EXTRA_SERVER_ID = "extra_qr_server_id"
+        const val EXTRA_RELAY_TOKEN = "extra_qr_relay_token"
+        const val EXTRA_RELAY_TLS = "extra_qr_relay_tls"
+        const val EXTRA_TAILSCALE_IP = "extra_qr_tailscale_ip"
     }
 }

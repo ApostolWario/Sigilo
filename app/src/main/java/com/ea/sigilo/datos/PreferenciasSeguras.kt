@@ -83,6 +83,57 @@ class PreferenciasSeguras(context: Context) {
         get() = ModoConexion.desdeCodigo(prefs.getString(CLAVE_MODO_CONEXION, null))
         set(value) = prefs.edit().putString(CLAVE_MODO_CONEXION, value.codigo).apply()
 
+    // --- Configuración de servidor Relay puente ---
+
+    var relayHost: String
+        get() = prefs.getString(CLAVE_RELAY_HOST, "")?.trim() ?: ""
+        set(value) = prefs.edit().putString(CLAVE_RELAY_HOST, value.trim()).apply()
+
+    var relayPuerto: Int
+        get() = prefs.getInt(CLAVE_RELAY_PUERTO, PUERTO_DEFECTO_RELAY)
+        set(value) = prefs.edit().putInt(CLAVE_RELAY_PUERTO, value.coerceIn(1, 65535)).apply()
+
+    var relayToken: String
+        get() = descifrarSecreto(prefs.getString(CLAVE_RELAY_TOKEN, null))?.trim() ?: ""
+        set(value) {
+            val limpio = value.trim()
+            if (limpio.isEmpty()) {
+                prefs.edit().remove(CLAVE_RELAY_TOKEN).apply()
+            } else {
+                prefs.edit().putString(CLAVE_RELAY_TOKEN, cifrarSecreto(limpio)).apply()
+            }
+        }
+
+    var relayUsarTls: Boolean
+        get() = prefs.getBoolean(CLAVE_RELAY_TLS, true)
+        set(value) = prefs.edit().putBoolean(CLAVE_RELAY_TLS, value).apply()
+
+    // --- Configuración de Tailscale (tsnet embebido en Cliente, app oficial en Servidor) ---
+
+    var tailscaleHabilitado: Boolean
+        get() = prefs.getBoolean(CLAVE_TAILSCALE_HABILITADO, false)
+        set(value) = prefs.edit().putBoolean(CLAVE_TAILSCALE_HABILITADO, value).apply()
+
+    var tailscaleHostname: String
+        get() = prefs.getString(CLAVE_TAILSCALE_HOSTNAME, "")?.trim().orEmpty()
+            .ifEmpty { "sigilo-cliente" }
+        set(value) = prefs.edit().putString(CLAVE_TAILSCALE_HOSTNAME, value.trim()).apply()
+
+    var tailscaleAuthKey: String
+        get() = descifrarSecreto(prefs.getString(CLAVE_TAILSCALE_AUTHKEY, null))?.trim() ?: ""
+        set(value) {
+            val limpio = value.trim()
+            if (limpio.isEmpty()) {
+                prefs.edit().remove(CLAVE_TAILSCALE_AUTHKEY).apply()
+            } else {
+                prefs.edit().putString(CLAVE_TAILSCALE_AUTHKEY, cifrarSecreto(limpio)).apply()
+            }
+        }
+
+    var ipTailscaleServidor: String
+        get() = prefs.getString(CLAVE_IP_TAILSCALE_SERVIDOR, "")?.trim() ?: ""
+        set(value) = prefs.edit().putString(CLAVE_IP_TAILSCALE_SERVIDOR, value.trim()).apply()
+
     /**
      * El rol viene fijado por el APK instalado (Sigilo Cliente o Sigilo Servidor).
      */
@@ -280,6 +331,7 @@ class PreferenciasSeguras(context: Context) {
          * (evita conflictos con puertos bien conocidos y es editable en el Servidor).
          */
         const val PUERTO_DEFECTO_WAN = 45920
+        const val PUERTO_DEFECTO_RELAY = 45922
         const val MAX_INTENTOS_FALLIDOS = 5
         private const val TIEMPO_BLOQUEO_MS = 30_000L
 
@@ -291,6 +343,14 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_SERVIDOR_ACTIVO = "wan_servidor_activo"
         private const val CLAVE_TUNEL_CLIENTE_ACTIVO = "wan_tunel_cliente_activo"
         private const val CLAVE_MODO_CONEXION = "modo_conexion_red"
+        private const val CLAVE_RELAY_HOST = "relay_host"
+        private const val CLAVE_RELAY_PUERTO = "relay_puerto"
+        private const val CLAVE_RELAY_TOKEN = "relay_token"
+        private const val CLAVE_RELAY_TLS = "relay_usar_tls"
+        private const val CLAVE_TAILSCALE_HABILITADO = "tailscale_habilitado"
+        private const val CLAVE_TAILSCALE_HOSTNAME = "tailscale_hostname"
+        private const val CLAVE_TAILSCALE_AUTHKEY = "tailscale_authkey"
+        private const val CLAVE_IP_TAILSCALE_SERVIDOR = "tailscale_ip_servidor"
         private const val CLAVE_URI_RECEPCION = "wan_uri_recepcion"
         private const val CLAVE_NOMBRE_RECEPCION = "wan_nombre_recepcion"
 

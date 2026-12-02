@@ -15,14 +15,27 @@ data class DatosQrVinculacion(
     val host: String,
     val puerto: Int,
     val codigo: String,
-    val nombre: String
-)
+    val nombre: String,
+    val relayHost: String = "",
+    val relayPuerto: Int = 0,
+    val serverId: String = "",
+    val relayToken: String = "",
+    val relayUsarTls: Boolean = true,
+    val ipTailscale: String = ""
+) {
+    val esViaRelay: Boolean
+        get() = relayHost.isNotBlank() && relayPuerto in 1..65535 && serverId.isNotBlank()
+
+    val esViaTailscale: Boolean
+        get() = ipTailscale.isNotBlank() && puerto in 1..65535
+}
 
 /**
- * Serialización, validación y renderizado de códigos QR de vinculación por Internet
- * entre Sigilo Servidor y Sigilo Cliente.
+ * Serialización, validación y renderizado de códigos QR de vinculación por Internet,
+ * red local o servidor Relay entre Sigilo Servidor y Sigilo Cliente.
  *
- * Formato compacto: sigilo://pair?host=<ip_o_dominio>&p=<puerto>&c=<codigo6>&n=<nombre>
+ * Formato directo: sigilo://pair?host=<ip_o_dominio>&p=<puerto>&c=<codigo6>&n=<nombre>
+ * Formato Relay:   sigilo://pair?relay=<host>&rp=<puerto>&sid=<serverId>&tls=1&c=<codigo6>&n=<nombre>[&rt=<token>]
  */
 object QrVinculacion {
 
@@ -49,6 +62,65 @@ object QrVinculacion {
         return builder.build().toString()
     }
 
+    fun construirUriRelay(
+        relayHost: String,
+        relayPuerto: Int,
+        serverId: String,
+        codigo: String,
+        nombre: String,
+        relayToken: String = "",
+        relayUsarTls: Boolean = true,
+        hostDirecto: String = "",
+        puertoDirecto: Int = 0
+    ): String {
+        val builder = Uri.Builder()
+            .scheme(ESQUEMA)
+            .authority(HOST_VINCULACION)
+            .appendQueryParameter("relay", relayHost.trim())
+            .appendQueryParameter("rp", relayPuerto.toString())
+            .appendQueryParameter("sid", serverId.trim())
+            .appendQueryParameter("tls", if (relayUsarTls) "1" else "0")
+            .appendQueryParameter("c", codigo.trim())
+        val tokenLimpio = relayToken.trim()
+        if (tokenLimpio.isNotEmpty()) {
+            builder.appendQueryParameter("rt", tokenLimpio)
+        }
+        val hostLimpio = hostDirecto.trim()
+        if (esDireccionValida(hostLimpio) && puertoDirecto in 1..65535) {
+            builder.appendQueryParameter("host", hostLimpio)
+            builder.appendQueryParameter("p", puertoDirecto.toString())
+        }
+        val nombreLimpio = nombre.trim().take(48)
+        if (nombreLimpio.isNotEmpty()) {
+            builder.appendQueryParameter("n", nombreLimpio)
+        }
+        return builder.build().toString()
+    }
+
+    fun construirUriTailscale(
+        ipTailscale: String,
+        puerto: Int,
+        codigo: String,
+        nombre: String,
+        hostDirecto: String = ""
+    ): String {
+        val builder = Uri.Builder()
+            .scheme(ESQUEMA)
+            .authority(HOST_VINCULACION)
+            .appendQueryParameter("ts", ipTailscale.trim())
+            .appendQueryParameter("p", puerto.toString())
+            .appendQueryParameter("c", codigo.trim())
+        val hostLimpio = hostDirecto.trim()
+        if (esDireccionValida(hostLimpio)) {
+            builder.appendQueryParameter("host", hostLimpio)
+        }
+        val nombreLimpio = nombre.trim().take(48)
+        if (nombreLimpio.isNotEmpty()) {
+            builder.appendQueryParameter("n", nombreLimpio)
+        }
+        return builder.build().toString()
+    }
+
     fun parsearQrVinculacion(texto: String?): DatosQrVinculacion? {
         val limpio = texto?.trim().orEmpty()
         if (limpio.isEmpty()) return null
@@ -62,23 +134,42 @@ object QrVinculacion {
         if (!ESQUEMA.equals(uri.scheme, ignoreCase = true)) return null
         if (!HOST_VINCULACION.equals(uri.host, ignoreCase = true)) return null
 
-        val host = (uri.getQueryParameter("host") ?: uri.getQueryParameter("ip"))?.trim().orEmpty()
-        if (!esDireccionValida(host)) return null
-
-        val puerto = uri.getQueryParameter("p")?.trim()?.toIntOrNull() ?: return null
-        if (puerto !in 1..65535) return null
-
         val codigo = uri.getQueryParameter("c")?.trim().orEmpty()
         if (codigo.length != 6 || !codigo.all { it in '0'..'9' }) return null
+
+        val hostRaw = (uri.getQueryParameter("host") ?: uri.getQueryParameter("ip"))?.trim().orEmpty()
+        val puertoRaw = uri.getQueryParameter("p")?.trim()?.toIntOrNull() ?: 0
+        val tieneDirecto = esDireccionValida(hostRaw) && puertoRaw in 1..65535
+
+        val tsRaw = uri.getQueryParameter("ts")?.trim().orEmpty()
+        val tieneTailscale = esDireccionValida(tsRaw) && puertoRaw in 1..65535
+
+        val relayHostRaw = uri.getQueryParameter("relay")?.trim().orEmpty()
+        val relayPuertoRaw = uri.getQueryParameter("rp")?.trim()?.toIntOrNull() ?: 0
+        val serverIdRaw = uri.getQueryParameter("sid")?.trim().orEmpty()
+        val relayTokenRaw = uri.getQueryParameter("rt")?.trim().orEmpty()
+        val relayTlsParam = uri.getQueryParameter("tls")?.trim()
+        val relayTls = relayTlsParam != "0" && !"false".equals(relayTlsParam, ignoreCase = true)
+        val tieneRelay = esDireccionValida(relayHostRaw) &&
+            relayPuertoRaw in 1..65535 &&
+            serverIdRaw.isNotEmpty()
+
+        if (!tieneDirecto && !tieneRelay && !tieneTailscale) return null
 
         val nombre = uri.getQueryParameter("n")?.trim()?.take(48).orEmpty()
             .ifEmpty { "Servidor Sigilo" }
 
         return DatosQrVinculacion(
-            host = host,
-            puerto = puerto,
+            host = if (tieneDirecto) hostRaw else "",
+            puerto = if (tieneDirecto || tieneTailscale) puertoRaw else 0,
             codigo = codigo,
-            nombre = nombre
+            nombre = nombre,
+            relayHost = if (tieneRelay) relayHostRaw else "",
+            relayPuerto = if (tieneRelay) relayPuertoRaw else 0,
+            serverId = if (tieneRelay) serverIdRaw else "",
+            relayToken = if (tieneRelay) relayTokenRaw else "",
+            relayUsarTls = relayTls,
+            ipTailscale = if (tieneTailscale) tsRaw else ""
         )
     }
 

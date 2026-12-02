@@ -128,6 +128,69 @@ object ClienteSigilo {
     }
 
     /**
+     * Abre un socket TCP/TLS saliente hacia el Servidor según el modo de conexión activo:
+     * - RELAY: a través de [PuenteRelaySigilo] sin requerir puertos abiertos ni IP pública.
+     * - LOCAL / INTERNET: conexión directa usando [resolverDestinoServidor].
+     */
+    fun abrirSocketHaciaServidor(
+        context: Context,
+        servidor: DispositivoConfianza,
+        timeoutMs: Int,
+        permitirSondeoLocal: Boolean = true
+    ): Socket {
+        val prefs = PreferenciasSeguras(context)
+        if (prefs.modoConexion == ModoConexion.TAILSCALE) {
+            val hostTs = servidor.ipTailscale.trim().ifBlank {
+                if (ProtocoloWan.esIpTailscale(servidor.ultimaIp)) servidor.ultimaIp.trim() else ""
+            }
+            require(hostTs.isNotBlank() && servidor.puerto in 1..65535) {
+                "Configura la IP Tailscale (100.x.y.z) del Servidor para conectar por Tailscale."
+            }
+            return PuenteTailscaleSigilo.abrirSocketCliente(
+                context = context,
+                hostTailscale = hostTs,
+                puerto = servidor.puerto,
+                timeoutMs = timeoutMs
+            )
+        }
+        if (prefs.modoConexion == ModoConexion.RELAY) {
+            val relayHost = servidor.relayHost.trim().ifBlank { prefs.relayHost.trim() }
+            val relayPuerto = if (servidor.relayPuerto in 1..65535) servidor.relayPuerto else prefs.relayPuerto
+            val relayToken = servidor.relayToken.trim().ifBlank { prefs.relayToken.trim() }
+            val relayUsarTls = if (servidor.relayHost.isNotBlank()) servidor.relayUsarTls else prefs.relayUsarTls
+            require(relayHost.isNotBlank() && relayPuerto in 1..65535) {
+                "Configura la dirección y puerto del servidor Relay para conectar."
+            }
+            return PuenteRelaySigilo.abrirSocketCliente(
+                host = relayHost,
+                puerto = relayPuerto,
+                usarTls = relayUsarTls,
+                token = relayToken,
+                serverId = servidor.idDispositivo,
+                timeoutMs = timeoutMs
+            )
+        }
+        val (hostDestino, puertoDestino) = resolverDestinoServidor(context, servidor, permitirSondeoLocal)
+        require(hostDestino.isNotBlank() && puertoDestino in 1..65535) {
+            "No se encontró la dirección del Servidor en el modo de conexión activo."
+        }
+        val socket = Socket()
+        try {
+            socket.tcpNoDelay = true
+            socket.keepAlive = true
+            socket.connect(InetSocketAddress(hostDestino, puertoDestino), timeoutMs)
+            socket.soTimeout = timeoutMs
+            return socket
+        } catch (e: Exception) {
+            try {
+                socket.close()
+            } catch (_: Exception) {
+            }
+            throw e
+        }
+    }
+
+    /**
      * Vincula este Cliente con un Servidor remoto (por Internet o red local) usando su IP/dominio,
      * su puerto TCP configurado y el código temporal de 6 dígitos.
      */
@@ -143,51 +206,37 @@ object ClienteSigilo {
         val codigoLimpio = codigo6Digitos.filter { it.isDigit() }
         require(codigoLimpio.length == 6) { "El código de vinculación debe tener 6 dígitos." }
 
-        val prefs = PreferenciasSeguras(context)
-        val sal = CriptoWan.generarBytesAleatorios(16)
-        val nonce = CriptoWan.codificarBase64(CriptoWan.generarBytesAleatorios(12))
-        val claveTemporal = CriptoWan.derivarClaveVinculacion(codigoLimpio, sal)
-        val prueba = CriptoWan.calcularHmac(claveTemporal, "PAIR|${prefs.idDispositivoLocal}|$nonce")
-
-        Socket().use { socket ->
-            socket.tcpNoDelay = true
-            socket.connect(InetSocketAddress(hostLimpio, puerto), TIMEOUT_CONEXION_WAN_MS)
-            socket.soTimeout = TIMEOUT_LECTURA_WAN_MS
-
-            val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
-            val entrada = DataInputStream(BufferedInputStream(socket.getInputStream()))
-
-            ProtocoloWan.escribirJson(
-                salida,
-                JSONObject().apply {
-                    put("accion", "PAIR")
-                    put("idDispositivo", prefs.idDispositivoLocal)
-                    put("nombre", prefs.nombreDispositivoLocal)
-                    put("sal", CriptoWan.codificarBase64(sal))
-                    put("nonce", nonce)
-                    put("prueba", prueba)
-                }
-            )
-
-            val respuesta = ProtocoloWan.leerJson(entrada)
-            if (respuesta.optString("estado") != "PAIR_OK") {
-                throw IllegalStateException(respuesta.optString("mensaje", "Vinculación rechazada por el Servidor."))
-            }
+        val socket = Socket()
+        socket.use { s ->
+            s.tcpNoDelay = true
+            s.connect(InetSocketAddress(hostLimpio, puerto), TIMEOUT_CONEXION_WAN_MS)
+            s.soTimeout = TIMEOUT_LECTURA_WAN_MS
+            val (respuesta, claveCompartidaB64) = ejecutarHandshakePairSobreSocket(context, s, codigoLimpio)
 
             val idRemoto = respuesta.getString("idDispositivo")
             val nombreRemoto = respuesta.optString("nombre", "Servidor Sigilo")
             val ipLocalResp = respuesta.optString("ipLocal", "").trim()
             val hostPublicoResp = respuesta.optString("hostPublico", "").trim()
-            val claveCifrada = CriptoWan.decodificarBase64(respuesta.getString("claveCompartidaCifrada"))
-            val claveCompartidaBytes = CriptoWan.descifrarBloqueGcm(claveTemporal, claveCifrada)
-            val claveCompartidaB64 = CriptoWan.codificarBase64(claveCompartidaBytes)
+            val relayHostResp = respuesta.optString("relayHost", "").trim()
+            val relayPuertoResp = respuesta.optInt("relayPuerto", 0)
+            val relayTlsResp = respuesta.optBoolean("relayUsarTls", true)
+            val ipTailscaleResp = respuesta.optString("ipTailscale", "").trim()
 
             val esPrivada = ProtocoloWan.esIpPrivada(hostLimpio)
+            val esTs = ProtocoloWan.esIpTailscale(hostLimpio)
             val ipLocalFinal = if (esPrivada) hostLimpio else ipLocalResp
-            val hostWanFinal = if (esPrivada) {
+            val ipTailscaleFinal = if (esTs) hostLimpio else ipTailscaleResp
+            val hostWanFinal = if (esPrivada || esTs) {
                 hostPublicoResp.ifBlank { hostLimpio }
             } else {
                 hostLimpio
+            }
+
+            val prefs = PreferenciasSeguras(context)
+            val tokenGuardado = if (relayHostResp.isNotBlank() && relayHostResp == prefs.relayHost) {
+                prefs.relayToken
+            } else {
+                ""
             }
 
             val dispositivo = DispositivoConfianza(
@@ -200,7 +249,12 @@ object ClienteSigilo {
                 rolRemoto = RolRemoto.SERVIDOR,
                 activo = true,
                 fechaVinculacion = System.currentTimeMillis(),
-                ultimaConexion = System.currentTimeMillis()
+                ultimaConexion = System.currentTimeMillis(),
+                relayHost = relayHostResp,
+                relayPuerto = if (relayPuertoResp in 1..65535) relayPuertoResp else 0,
+                relayToken = tokenGuardado,
+                relayUsarTls = relayTlsResp,
+                ipTailscale = ipTailscaleFinal
             )
             BaseDatosSync.obtener(context).guardarDispositivoConfianza(dispositivo)
             val etiquetaVia = if (esPrivada) "red local" else "Internet"
@@ -212,6 +266,183 @@ object ClienteSigilo {
             TunelClienteSigilo.sincronizarServidores(context)
             return dispositivo
         }
+    }
+
+    /**
+     * Vincula este Cliente con un Servidor a través de un servidor Relay puente, sin abrir puertos
+     * en el router ni necesitar IP pública.
+     */
+    fun vincularConServidorViaRelay(
+        context: Context,
+        relayHost: String,
+        relayPuerto: Int,
+        relayToken: String,
+        relayUsarTls: Boolean,
+        serverId: String,
+        codigo6Digitos: String
+    ): DispositivoConfianza {
+        val relayHostLimpio = relayHost.trim()
+        val serverIdLimpio = serverId.trim()
+        val relayTokenLimpio = relayToken.trim()
+        require(QrVinculacion.esDireccionValida(relayHostLimpio)) {
+            "Introduce un host o IP válida para el servidor Relay."
+        }
+        require(relayPuerto in 1..65535) { "El puerto del servidor Relay debe estar entre 1 y 65535." }
+        require(serverIdLimpio.isNotEmpty()) { "Introduce el ID del Servidor." }
+        val codigoLimpio = codigo6Digitos.filter { it.isDigit() }
+        require(codigoLimpio.length == 6) { "El código de vinculación debe tener 6 dígitos." }
+
+        PuenteRelaySigilo.abrirSocketCliente(
+            host = relayHostLimpio,
+            puerto = relayPuerto,
+            usarTls = relayUsarTls,
+            token = relayTokenLimpio,
+            serverId = serverIdLimpio,
+            timeoutMs = TIMEOUT_CONEXION_WAN_MS
+        ).use { socket ->
+            socket.soTimeout = TIMEOUT_LECTURA_WAN_MS
+            val (respuesta, claveCompartidaB64) = ejecutarHandshakePairSobreSocket(context, socket, codigoLimpio)
+
+            val idRemoto = respuesta.getString("idDispositivo")
+            val nombreRemoto = respuesta.optString("nombre", "Servidor Sigilo")
+            val ipLocalResp = respuesta.optString("ipLocal", "").trim()
+            val hostPublicoResp = respuesta.optString("hostPublico", "").trim()
+            val puertoResp = respuesta.optInt("puerto", 0).takeIf { it in 1..65535 }
+                ?: PreferenciasSeguras.PUERTO_DEFECTO_WAN
+            val ipTailscaleResp = respuesta.optString("ipTailscale", "").trim()
+
+            val prefs = PreferenciasSeguras(context)
+            prefs.relayHost = relayHostLimpio
+            prefs.relayPuerto = relayPuerto
+            prefs.relayToken = relayTokenLimpio
+            prefs.relayUsarTls = relayUsarTls
+
+            val dispositivo = DispositivoConfianza(
+                idDispositivo = idRemoto,
+                nombre = nombreRemoto,
+                ultimaIp = hostPublicoResp,
+                ipLocal = ipLocalResp,
+                puerto = puertoResp,
+                claveCompartidaBase64 = claveCompartidaB64,
+                rolRemoto = RolRemoto.SERVIDOR,
+                activo = true,
+                fechaVinculacion = System.currentTimeMillis(),
+                ultimaConexion = System.currentTimeMillis(),
+                relayHost = relayHostLimpio,
+                relayPuerto = relayPuerto,
+                relayToken = relayTokenLimpio,
+                relayUsarTls = relayUsarTls,
+                ipTailscale = ipTailscaleResp
+            )
+            BaseDatosSync.obtener(context).guardarDispositivoConfianza(dispositivo)
+            BaseDatosSync.obtener(context).registrarEvento(
+                "RED",
+                "Vinculado por Relay ($relayHostLimpio:$relayPuerto) con el Servidor «$nombreRemoto»."
+            )
+            TunelClienteSigilo.iniciar(context)
+            TunelClienteSigilo.sincronizarServidores(context)
+            return dispositivo
+        }
+    }
+
+    /**
+     * Vincula este Cliente con un Servidor a través de Tailscale (tsnet embebido en Cliente,
+     * app oficial de Tailscale en el Servidor), sin abrir puertos y compatible con CGNAT.
+     */
+    fun vincularConServidorViaTailscale(
+        context: Context,
+        hostTailscale: String,
+        puerto: Int,
+        codigo6Digitos: String
+    ): DispositivoConfianza {
+        val hostLimpio = hostTailscale.trim()
+        require(QrVinculacion.esDireccionValida(hostLimpio)) {
+            "Introduce la IP Tailscale (100.x.y.z) o nombre MagicDNS del Servidor."
+        }
+        require(puerto in 1..65535) { "El puerto del Servidor debe estar entre 1 y 65535." }
+        val codigoLimpio = codigo6Digitos.filter { it.isDigit() }
+        require(codigoLimpio.length == 6) { "El código de vinculación debe tener 6 dígitos." }
+
+        PuenteTailscaleSigilo.abrirSocketCliente(
+            context = context,
+            hostTailscale = hostLimpio,
+            puerto = puerto,
+            timeoutMs = TIMEOUT_CONEXION_WAN_MS
+        ).use { socket ->
+            socket.soTimeout = TIMEOUT_LECTURA_WAN_MS
+            val (respuesta, claveCompartidaB64) = ejecutarHandshakePairSobreSocket(context, socket, codigoLimpio)
+
+            val idRemoto = respuesta.getString("idDispositivo")
+            val nombreRemoto = respuesta.optString("nombre", "Servidor Sigilo")
+            val ipLocalResp = respuesta.optString("ipLocal", "").trim()
+            val hostPublicoResp = respuesta.optString("hostPublico", "").trim()
+            val ipTailscaleResp = respuesta.optString("ipTailscale", "").trim().ifBlank { hostLimpio }
+            val relayHostResp = respuesta.optString("relayHost", "").trim()
+            val relayPuertoResp = respuesta.optInt("relayPuerto", 0)
+            val relayTlsResp = respuesta.optBoolean("relayUsarTls", true)
+
+            val dispositivo = DispositivoConfianza(
+                idDispositivo = idRemoto,
+                nombre = nombreRemoto,
+                ultimaIp = hostPublicoResp.ifBlank { ipTailscaleResp },
+                ipLocal = ipLocalResp,
+                puerto = puerto,
+                claveCompartidaBase64 = claveCompartidaB64,
+                rolRemoto = RolRemoto.SERVIDOR,
+                activo = true,
+                fechaVinculacion = System.currentTimeMillis(),
+                ultimaConexion = System.currentTimeMillis(),
+                relayHost = relayHostResp,
+                relayPuerto = if (relayPuertoResp in 1..65535) relayPuertoResp else 0,
+                relayUsarTls = relayTlsResp,
+                ipTailscale = ipTailscaleResp
+            )
+            BaseDatosSync.obtener(context).guardarDispositivoConfianza(dispositivo)
+            BaseDatosSync.obtener(context).registrarEvento(
+                "RED",
+                "Vinculado por Tailscale ($ipTailscaleResp:$puerto) con el Servidor «$nombreRemoto»."
+            )
+            TunelClienteSigilo.iniciar(context)
+            TunelClienteSigilo.sincronizarServidores(context)
+            return dispositivo
+        }
+    }
+
+    private fun ejecutarHandshakePairSobreSocket(
+        context: Context,
+        socket: Socket,
+        codigoLimpio: String
+    ): Pair<JSONObject, String> {
+        val prefs = PreferenciasSeguras(context)
+        val sal = CriptoWan.generarBytesAleatorios(16)
+        val nonce = CriptoWan.codificarBase64(CriptoWan.generarBytesAleatorios(12))
+        val claveTemporal = CriptoWan.derivarClaveVinculacion(codigoLimpio, sal)
+        val prueba = CriptoWan.calcularHmac(claveTemporal, "PAIR|${prefs.idDispositivoLocal}|$nonce")
+
+        val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+        val entrada = DataInputStream(BufferedInputStream(socket.getInputStream()))
+
+        ProtocoloWan.escribirJson(
+            salida,
+            JSONObject().apply {
+                put("accion", "PAIR")
+                put("idDispositivo", prefs.idDispositivoLocal)
+                put("nombre", prefs.nombreDispositivoLocal)
+                put("sal", CriptoWan.codificarBase64(sal))
+                put("nonce", nonce)
+                put("prueba", prueba)
+            }
+        )
+
+        val respuesta = ProtocoloWan.leerJson(entrada)
+        if (respuesta.optString("estado") != "PAIR_OK") {
+            throw IllegalStateException(respuesta.optString("mensaje", "Vinculación rechazada por el Servidor."))
+        }
+
+        val claveCifrada = CriptoWan.decodificarBase64(respuesta.getString("claveCompartidaCifrada"))
+        val claveCompartidaBytes = CriptoWan.descifrarBloqueGcm(claveTemporal, claveCifrada)
+        val claveCompartidaB64 = CriptoWan.codificarBase64(claveCompartidaBytes)
+        return respuesta to claveCompartidaB64
     }
 
     fun probarConexion(context: Context, peer: DispositivoConfianza): String {
@@ -244,6 +475,10 @@ object ClienteSigilo {
             val nombre = resp.optString("nombre", peer.nombre)
             val ipLocalResp = resp.optString("ipLocal", "").trim()
             val hostPublicoResp = resp.optString("hostPublico", "").trim()
+            val relayHostResp = resp.optString("relayHost", "").trim()
+            val relayPuertoResp = resp.optInt("relayPuerto", 0)
+            val relayTlsResp = resp.optBoolean("relayUsarTls", peer.relayUsarTls)
+            val ipTailscaleResp = resp.optString("ipTailscale", "").trim()
             val db = BaseDatosSync.obtener(context)
             val nuevoWan = if (peer.rolRemoto == RolRemoto.SERVIDOR &&
                 hostPublicoResp.isNotBlank() &&
@@ -260,12 +495,42 @@ object ClienteSigilo {
                 nombre,
                 ipLocal = ipLocalResp.ifBlank { null }
             )
+            if (peer.rolRemoto == RolRemoto.SERVIDOR && relayHostResp.isNotBlank() && relayPuertoResp in 1..65535) {
+                val prefsLocal = PreferenciasSeguras(context)
+                db.actualizarRelayDispositivo(
+                    peer.idDispositivo,
+                    relayHostResp,
+                    relayPuertoResp,
+                    peer.relayToken.ifBlank { prefsLocal.relayToken },
+                    relayTlsResp
+                )
+            }
+            if (peer.rolRemoto == RolRemoto.SERVIDOR && ipTailscaleResp.isNotBlank()) {
+                db.actualizarIpTailscaleDispositivo(peer.idDispositivo, ipTailscaleResp, peer.puerto, nombre)
+            }
             db.marcarUltimaConexionDispositivo(peer.idDispositivo)
             GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, true)
             if (peer.rolRemoto == RolRemoto.SERVIDOR) {
-                val (hostUsado, puertoUsado) = resolverDestinoServidor(context, peer, permitirSondeoLocal = false)
-                val via = if (PreferenciasSeguras(context).modoConexion == ModoConexion.LOCAL) "Local" else "Internet"
-                "Conectado ($via) con $nombre ($hostUsado:$puertoUsado)"
+                val prefsLocal = PreferenciasSeguras(context)
+                when (prefsLocal.modoConexion) {
+                    ModoConexion.TAILSCALE -> {
+                        val tsHost = peer.ipTailscale.ifBlank { ipTailscaleResp.ifBlank { peer.ultimaIp } }
+                        "Conectado (Tailscale) con $nombre ($tsHost:${peer.puerto})"
+                    }
+                    ModoConexion.RELAY -> {
+                        val rHost = peer.relayHost.ifBlank { prefsLocal.relayHost }
+                        val rPuerto = if (peer.relayPuerto in 1..65535) peer.relayPuerto else prefsLocal.relayPuerto
+                        "Conectado (Relay) con $nombre ($rHost:$rPuerto)"
+                    }
+                    ModoConexion.LOCAL -> {
+                        val (hostUsado, puertoUsado) = resolverDestinoServidor(context, peer, permitirSondeoLocal = false)
+                        "Conectado (Local) con $nombre ($hostUsado:$puertoUsado)"
+                    }
+                    ModoConexion.INTERNET -> {
+                        val (hostUsado, puertoUsado) = resolverDestinoServidor(context, peer, permitirSondeoLocal = false)
+                        "Conectado (Internet) con $nombre ($hostUsado:$puertoUsado)"
+                    }
+                }
             } else {
                 "Túnel activo con $nombre (${peer.ultimaIp.ifBlank { "Internet" }})"
             }
@@ -337,19 +602,19 @@ object ClienteSigilo {
         val flujoLocal = abrirEntrada()
             ?: throw IllegalStateException("No se pudo leer el archivo local '$rutaRelativa'.")
 
-        val (hostDestino, puertoDestino) = resolverDestinoServidor(context, servidor, permitirSondeoLocal = true)
-        require(hostDestino.isNotBlank() && puertoDestino in 1..65535) {
-            "No se encontró la dirección del Servidor en el modo de conexión activo."
-        }
-
         flujoLocal.use { input ->
-            val socket = Socket()
+            if (estaCancelado()) throw TransferenciaCanceladaException()
+            val socket = abrirSocketHaciaServidor(
+                context = context,
+                servidor = servidor,
+                timeoutMs = TIMEOUT_CONEXION_WAN_MS,
+                permitirSondeoLocal = true
+            )
             socketTransferenciaActivo = socket
             try {
                 socket.use { s ->
                     if (estaCancelado()) throw TransferenciaCanceladaException()
                     s.tcpNoDelay = true
-                    s.connect(InetSocketAddress(hostDestino, puertoDestino), TIMEOUT_CONEXION_WAN_MS)
                     s.soTimeout = TIMEOUT_LECTURA_WAN_MS
 
                     val salida = DataOutputStream(BufferedOutputStream(s.getOutputStream()))
@@ -829,13 +1094,13 @@ object ClienteSigilo {
         val nonce = CriptoWan.codificarBase64(CriptoWan.generarBytesAleatorios(12))
         val firma = CriptoWan.calcularHmac(claveBytes, "PING|${prefs.idDispositivoLocal}|$ts|$nonce|")
 
-        val (hostDestino, puertoDestino) = resolverDestinoServidor(context, servidor, permitirSondeoLocal = true)
-        require(hostDestino.isNotBlank() && puertoDestino in 1..65535) {
-            "No se encontró el Servidor en la red actual."
-        }
-        Socket().use { socket ->
+        abrirSocketHaciaServidor(
+            context = context,
+            servidor = servidor,
+            timeoutMs = timeoutMs,
+            permitirSondeoLocal = true
+        ).use { socket ->
             socket.tcpNoDelay = true
-            socket.connect(InetSocketAddress(hostDestino, puertoDestino), timeoutMs)
             socket.soTimeout = timeoutMs
 
             val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))

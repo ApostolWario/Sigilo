@@ -7,7 +7,7 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <application>
+    <application android:extractNativeLibs="true">
 
         <!-- Actividad de entrada del launcher en el Cliente (ocultable desde Modo Stealth) -->
         <activity

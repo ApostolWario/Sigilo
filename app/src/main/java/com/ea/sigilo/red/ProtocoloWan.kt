@@ -94,6 +94,7 @@ object ProtocoloWan {
                     val addr = addrs.nextElement()
                     if (addr is Inet4Address && !addr.isLoopbackAddress) {
                         val ip = addr.hostAddress ?: continue
+                        if (esIpTailscale(ip)) continue
                         if (nombre.startsWith("wlan") || nombre.startsWith("wifi") || nombre.startsWith("eth")) {
                             return ip
                         }
@@ -106,6 +107,43 @@ object ProtocoloWan {
         } catch (_: Exception) {
         }
         return respaldo ?: "Sin red"
+    }
+
+    /**
+     * Comprueba si una IPv4 pertenece al rango CGNAT usado por Tailscale (100.64.0.0/10).
+     */
+    fun esIpTailscale(ip: String): Boolean {
+        val partes = ip.trim().split('.')
+        if (partes.size != 4) return false
+        val a = partes[0].toIntOrNull() ?: return false
+        val b = partes[1].toIntOrNull() ?: return false
+        val c = partes[2].toIntOrNull() ?: return false
+        val d = partes[3].toIntOrNull() ?: return false
+        return a == 100 && b in 64..127 && c in 0..255 && d in 0..255
+    }
+
+    /**
+     * Detecta la IPv4 de Tailscale (100.64.0.0/10) asignada por la app oficial de Tailscale
+     * en este dispositivo (especialmente útil en Sigilo Servidor).
+     */
+    fun obtenerIpTailscaleDispositivo(): String {
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return ""
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        if (esIpTailscale(ip)) return ip
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return ""
     }
 
     fun esIpPrivada(ip: String): Boolean {

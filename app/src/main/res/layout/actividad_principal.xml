@@ -746,7 +746,7 @@
                         android:text="Mantener túnel cifrado hacia el Servidor"
                         android:textColor="@color/tinta" />
 
-                    <!-- Selector de modo de conexión: Internet o Red local (Wi-Fi) -->
+                    <!-- Selector de modo de conexión: Internet, Red local, Tailscale o Relay -->
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -761,32 +761,70 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:orientation="horizontal">
+                        android:orientation="vertical">
 
-                        <Button
-                            android:id="@+id/btnModoInternet"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/fondo_boton"
-                            android:text="Internet"
-                            android:textAllCaps="false"
-                            android:textColor="@color/blanco"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
 
-                        <Button
-                            android:id="@+id/btnModoLocal"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/fondo_boton_secundario"
-                            android:text="Red local (Wi-Fi)"
-                            android:textAllCaps="false"
-                            android:textColor="@color/violeta"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                            <Button
+                                android:id="@+id/btnModoInternet"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_boton"
+                                android:text="Internet"
+                                android:textAllCaps="false"
+                                android:textColor="@color/blanco"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnModoLocal"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_boton_secundario"
+                                android:text="Red local"
+                                android:textAllCaps="false"
+                                android:textColor="@color/violeta"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnModoTailscale"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_boton_secundario"
+                                android:text="Tailscale"
+                                android:textAllCaps="false"
+                                android:textColor="@color/violeta"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnModoRelay"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_boton_secundario"
+                                android:text="Relay"
+                                android:textAllCaps="false"
+                                android:textColor="@color/violeta"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <LinearLayout
@@ -879,49 +917,237 @@
                             </LinearLayout>
                         </LinearLayout>
 
+                        <!-- Bloque Tailscale para el Servidor (usa la app oficial de Tailscale) -->
                         <LinearLayout
+                            android:id="@+id/bloqueTailscaleServidor"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:layout_marginTop="12dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Dirección Tailscale del Servidor (app oficial de Tailscale):"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtEstadoTailscaleServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Activa la app oficial de Tailscale en este teléfono para detectar tu IP 100.x.y.z."
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp"
+                                android:typeface="monospace" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <EditText
+                                    android:id="@+id/edtIpTailscaleServidor"
+                                    android:layout_width="0dp"
+                                    android:layout_height="44dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_input"
+                                    android:hint="IP Tailscale (ej. 100.64.x.y)"
+                                    android:inputType="textUri"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:textColor="@color/tinta"
+                                    android:textSize="13sp" />
+
+                                <Button
+                                    android:id="@+id/btnDetectarIpTailscaleServidor"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="44dp"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/fondo_boton_secundario_verde"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:text="Detectar"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/bloquePuertoServidor"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <EditText
+                                    android:id="@+id/edtPuertoServidor"
+                                    android:layout_width="0dp"
+                                    android:layout_height="44dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_input"
+                                    android:hint="Puerto TCP (1024-65535, ej. 45920)"
+                                    android:inputType="number"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:textColor="@color/tinta"
+                                    android:textSize="13sp" />
+
+                                <Button
+                                    android:id="@+id/btnAplicarRedServidor"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="44dp"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/fondo_boton_verde"
+                                    android:paddingStart="16dp"
+                                    android:paddingEnd="16dp"
+                                    android:text="Aplicar"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/blanco"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/txtHintPortForward"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="Redirige este puerto TCP en tu router hacia la IP local del dispositivo."
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <!-- Bloque Relay para el Servidor (sin abrir puertos, compatible con CGNAT) -->
+                        <LinearLayout
+                            android:id="@+id/bloqueRelayServidor"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Servidor Relay puente (sin abrir puertos, apto para CGNAT):"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtEstadoRelayServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Relay: sin configurar"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp"
+                                android:typeface="monospace" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <EditText
+                                    android:id="@+id/edtRelayHostServidor"
+                                    android:layout_width="0dp"
+                                    android:layout_height="44dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_input"
+                                    android:hint="Host o IP del Relay (ej. mi-relay.fly.dev)"
+                                    android:inputType="textUri"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:textColor="@color/tinta"
+                                    android:textSize="13sp" />
+
+                                <EditText
+                                    android:id="@+id/edtRelayPuertoServidor"
+                                    android:layout_width="90dp"
+                                    android:layout_height="44dp"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/fondo_input"
+                                    android:hint="Puerto"
+                                    android:inputType="number"
+                                    android:paddingStart="10dp"
+                                    android:paddingEnd="10dp"
+                                    android:textColor="@color/tinta"
+                                    android:textSize="13sp" />
+                            </LinearLayout>
 
                             <EditText
-                                android:id="@+id/edtPuertoServidor"
-                                android:layout_width="0dp"
+                                android:id="@+id/edtRelayTokenServidor"
+                                android:layout_width="match_parent"
                                 android:layout_height="44dp"
-                                android:layout_weight="1"
+                                android:layout_marginTop="8dp"
                                 android:background="@drawable/fondo_input"
-                                android:hint="Puerto TCP (1024-65535, ej. 45920)"
-                                android:inputType="number"
+                                android:hint="Token del Relay (opcional)"
+                                android:inputType="textNoSuggestions"
                                 android:paddingStart="12dp"
                                 android:paddingEnd="12dp"
                                 android:textColor="@color/tinta"
                                 android:textSize="13sp" />
 
-                            <Button
-                                android:id="@+id/btnAplicarRedServidor"
-                                android:layout_width="wrap_content"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="8dp"
-                                android:background="@drawable/fondo_boton_verde"
-                                android:paddingStart="16dp"
-                                android:paddingEnd="16dp"
-                                android:text="Aplicar"
-                                android:textAllCaps="false"
-                                android:textColor="@color/blanco"
-                                android:textSize="13sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
+                            <Switch
+                                android:id="@+id/swRelayTlsServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:checked="true"
+                                android:text="Usar cifrado TLS hacia el servidor Relay"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp" />
 
-                        <TextView
-                            android:id="@+id/txtHintPortForward"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Redirige este puerto TCP en tu router hacia la IP local del dispositivo."
-                            android:textColor="@color/tinta_suave"
-                            android:textSize="11sp" />
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:orientation="horizontal">
+
+                                <Button
+                                    android:id="@+id/btnAplicarRelayServidor"
+                                    android:layout_width="0dp"
+                                    android:layout_height="42dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_boton_verde"
+                                    android:text="Conectar al Relay"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/blanco"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <Button
+                                    android:id="@+id/btnProbarRelayServidor"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="42dp"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/fondo_boton_secundario_verde"
+                                    android:paddingStart="14dp"
+                                    android:paddingEnd="14dp"
+                                    android:text="Probar"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/txtCarpetaRecepcion"
@@ -1143,6 +1369,215 @@
                             android:orientation="vertical" />
                     </LinearLayout>
 
+                    <!-- Panel de cuenta Tailscale embebida (solo visible en modo Tailscale en APK Cliente) -->
+                    <LinearLayout
+                        android:id="@+id/bloqueTailscaleCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_input"
+                        android:orientation="vertical"
+                        android:padding="12dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Cuenta Tailscale integrada (sin permiso VPN)"
+                            android:textColor="@color/tinta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txtEstadoTailscaleCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Estado: desconectado"
+                            android:textColor="@color/tinta_suave"
+                            android:textSize="12sp"
+                            android:typeface="monospace" />
+
+                        <EditText
+                            android:id="@+id/edtTailscaleHostnameCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_tarjeta"
+                            android:hint="Nombre en tu tailnet (ej. sigilo-cliente)"
+                            android:inputType="textNoSuggestions"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:textColor="@color/tinta"
+                            android:textSize="13sp" />
+
+                        <EditText
+                            android:id="@+id/edtTailscaleAuthKeyCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/fondo_tarjeta"
+                            android:hint="Auth Key opcional (tskey-auth-...); vacío = login web"
+                            android:inputType="textNoSuggestions"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:textColor="@color/tinta"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnConectarTailscaleCliente"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_boton"
+                                android:text="Conectar Tailscale"
+                                android:textAllCaps="false"
+                                android:textColor="@color/blanco"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnCerrarSesionTailscaleCliente"
+                                android:layout_width="wrap_content"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/fondo_boton_secundario"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="Cerrar sesión"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rojo_alerta"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnAbrirLoginTailscaleCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_boton_verde"
+                            android:text="Abrir navegador para iniciar sesión en Tailscale"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/txtEstadoPeersTailscale"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Cuando conectes tu cuenta verás aquí los dispositivos de tu red Tailscale."
+                            android:textColor="@color/tinta_suave"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:id="@+id/contenedorPeersTailscale"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
+                    <!-- Panel de configuración Relay (solo visible en modo Relay en APK Cliente) -->
+                    <LinearLayout
+                        android:id="@+id/bloqueRelayCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/edtRelayHostCliente"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_input"
+                                android:hint="Host o IP del Relay (ej. mi-relay.fly.dev)"
+                                android:inputType="textUri"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp" />
+
+                            <EditText
+                                android:id="@+id/edtRelayPuertoCliente"
+                                android:layout_width="90dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/fondo_input"
+                                android:hint="Puerto"
+                                android:inputType="number"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <EditText
+                            android:id="@+id/edtRelayTokenCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_input"
+                            android:hint="Token del Relay (opcional)"
+                            android:inputType="textNoSuggestions"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:textColor="@color/tinta"
+                            android:textSize="13sp" />
+
+                        <EditText
+                            android:id="@+id/edtServerIdRelayCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_input"
+                            android:hint="ID del Servidor (16 caracteres, para nueva vinculación)"
+                            android:inputType="textNoSuggestions"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:textColor="@color/tinta"
+                            android:textSize="13sp" />
+
+                        <Switch
+                            android:id="@+id/swRelayTlsCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:checked="true"
+                            android:text="Usar cifrado TLS hacia el servidor Relay"
+                            android:textColor="@color/tinta"
+                            android:textSize="13sp" />
+
+                        <Button
+                            android:id="@+id/btnGuardarRelayCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/fondo_boton_secundario"
+                            android:text="Guardar Relay y reconectar servidores vinculados"
+                            android:textAllCaps="false"
+                            android:textColor="@color/violeta"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
                     <EditText
                         android:id="@+id/edtIpPublicaServidor"
                         android:layout_width="match_parent"
@@ -1166,6 +1601,7 @@
                             android:id="@+id/edtPuertoRemotoServidor"
                             android:layout_width="0dp"
                             android:layout_height="44dp"
+                            android:layout_marginEnd="8dp"
                             android:layout_weight="1"
                             android:background="@drawable/fondo_input"
                             android:hint="Puerto (ej. 45920)"
@@ -1180,7 +1616,6 @@
                             android:id="@+id/edtCodigoVinculacionCliente"
                             android:layout_width="0dp"
                             android:layout_height="44dp"
-                            android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:background="@drawable/fondo_input"
                             android:hint="Código 6 dígitos"

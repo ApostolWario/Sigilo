@@ -70,10 +70,14 @@ data class CarpetaSincronizacion(
  * Modo de transporte de red elegido por el usuario:
  * - INTERNET: conexión directa por IP pública / dominio DDNS (Wi-Fi remoto o 4G/5G).
  * - LOCAL: conexión directa por red local Wi-Fi con descubrimiento automático del Servidor.
+ * - RELAY: conexión mediante servidor Relay puente (sin abrir puertos en el router, compatible con CGNAT).
+ * - TAILSCALE: conexión cifrada mediante la red Tailscale (tsnet embebido en Cliente, app oficial en Servidor).
  */
 enum class ModoConexion(val codigo: String, val etiqueta: String) {
     INTERNET("INTERNET", "Internet"),
-    LOCAL("LOCAL", "Red local");
+    LOCAL("LOCAL", "Red local"),
+    RELAY("RELAY", "Relay"),
+    TAILSCALE("TAILSCALE", "Tailscale");
 
     companion object {
         fun desdeCodigo(codigo: String?): ModoConexion {
@@ -81,6 +85,17 @@ enum class ModoConexion(val codigo: String, val etiqueta: String) {
         }
     }
 }
+
+/**
+ * Dispositivo visible dentro de la red Tailscale (tailnet) del usuario.
+ */
+data class PeerTailscale(
+    val nombre: String,
+    val dnsName: String,
+    val ip: String,
+    val enLinea: Boolean,
+    val os: String
+)
 
 /**
  * Servidor Sigilo descubierto automáticamente en la red local (LAN / Wi-Fi).
@@ -94,9 +109,10 @@ data class ServidorDescubiertoLocal(
 )
 
 /**
- * Dispositivo Sigilo con relación de confianza establecida por Internet o red local.
- * Para el Cliente, [ultimaIp] almacena la IP pública o dominio del Servidor, [ipLocal] su IP en LAN
- * y [puerto] su puerto TCP.
+ * Dispositivo Sigilo con relación de confianza establecida por Internet, red local o Relay.
+ * Para el Cliente, [ultimaIp] almacena la IP pública o dominio del Servidor, [ipLocal] su IP en LAN,
+ * [puerto] su puerto TCP y los campos [relayHost]/[relayPuerto]/[relayToken]/[relayUsarTls]
+ * su puente Relay opcional.
  * Para el Servidor, [ultimaIp] guarda la última IP desde la que conectó el túnel del Cliente.
  */
 data class DispositivoConfianza(
@@ -110,7 +126,12 @@ data class DispositivoConfianza(
     val rolRemoto: RolRemoto = RolRemoto.SERVIDOR,
     val activo: Boolean = true,
     val fechaVinculacion: Long = System.currentTimeMillis(),
-    val ultimaConexion: Long = 0L
+    val ultimaConexion: Long = 0L,
+    val relayHost: String = "",
+    val relayPuerto: Int = 0,
+    val relayToken: String = "",
+    val relayUsarTls: Boolean = true,
+    val ipTailscale: String = ""
 )
 
 /**

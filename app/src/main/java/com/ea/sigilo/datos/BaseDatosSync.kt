@@ -71,6 +71,26 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
             } catch (_: Exception) {
             }
         }
+        if (oldVersion < 3) {
+            val migraciones = listOf(
+                "ALTER TABLE dispositivos_confianza ADD COLUMN relay_host TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE dispositivos_confianza ADD COLUMN relay_puerto INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE dispositivos_confianza ADD COLUMN relay_token_cifrado TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE dispositivos_confianza ADD COLUMN relay_usar_tls INTEGER NOT NULL DEFAULT 1"
+            )
+            for (sql in migraciones) {
+                try {
+                    db.execSQL(sql)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (oldVersion < 4) {
+            try {
+                db.execSQL("ALTER TABLE dispositivos_confianza ADD COLUMN ip_tailscale TEXT NOT NULL DEFAULT ''")
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun crearTablaDispositivos(db: SQLiteDatabase) {
@@ -87,7 +107,12 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
                 rol_remoto TEXT NOT NULL DEFAULT 'SERVIDOR',
                 activo INTEGER NOT NULL DEFAULT 1,
                 fecha_vinculacion INTEGER NOT NULL DEFAULT 0,
-                ultima_conexion INTEGER NOT NULL DEFAULT 0
+                ultima_conexion INTEGER NOT NULL DEFAULT 0,
+                relay_host TEXT NOT NULL DEFAULT '',
+                relay_puerto INTEGER NOT NULL DEFAULT 0,
+                relay_token_cifrado TEXT NOT NULL DEFAULT '',
+                relay_usar_tls INTEGER NOT NULL DEFAULT 1,
+                ip_tailscale TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
@@ -131,6 +156,14 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
             put("activo", if (dispositivo.activo) 1 else 0)
             put("fecha_vinculacion", dispositivo.fechaVinculacion)
             put("ultima_conexion", dispositivo.ultimaConexion)
+            put("relay_host", dispositivo.relayHost.trim())
+            put("relay_puerto", dispositivo.relayPuerto)
+            put(
+                "relay_token_cifrado",
+                if (dispositivo.relayToken.isBlank()) "" else prefs.cifrarSecreto(dispositivo.relayToken.trim())
+            )
+            put("relay_usar_tls", if (dispositivo.relayUsarTls) 1 else 0)
+            put("ip_tailscale", dispositivo.ipTailscale.trim())
         }
         return if (existente != null) {
             db.update("dispositivos_confianza", cv, "id = ?", arrayOf(existente.id.toString()))
@@ -209,6 +242,43 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
             put("ip_local", ipLocal.trim())
             if (puerto > 0) put("puerto", puerto)
             if (!nombre.isNullOrBlank()) put("nombre", nombre.trim())
+        }
+        writableDatabase.update("dispositivos_confianza", cv, "id_dispositivo = ?", arrayOf(idDispositivo))
+    }
+
+    fun actualizarIpTailscaleDispositivo(
+        idDispositivo: String,
+        ipTailscale: String,
+        puerto: Int = 0,
+        nombre: String? = null
+    ) {
+        if (ipTailscale.isBlank()) return
+        val cv = ContentValues().apply {
+            put("ip_tailscale", ipTailscale.trim())
+            if (puerto > 0) put("puerto", puerto)
+            if (!nombre.isNullOrBlank()) put("nombre", nombre.trim())
+        }
+        writableDatabase.update("dispositivos_confianza", cv, "id_dispositivo = ?", arrayOf(idDispositivo))
+    }
+
+    fun actualizarRelayDispositivo(
+        idDispositivo: String,
+        relayHost: String,
+        relayPuerto: Int,
+        relayToken: String? = null,
+        relayUsarTls: Boolean? = null
+    ) {
+        if (relayHost.isBlank() || relayPuerto !in 1..65535) return
+        val cv = ContentValues().apply {
+            put("relay_host", relayHost.trim())
+            put("relay_puerto", relayPuerto)
+            if (relayToken != null) {
+                val limpio = relayToken.trim()
+                put("relay_token_cifrado", if (limpio.isEmpty()) "" else prefs.cifrarSecreto(limpio))
+            }
+            if (relayUsarTls != null) {
+                put("relay_usar_tls", if (relayUsarTls) 1 else 0)
+            }
         }
         writableDatabase.update("dispositivos_confianza", cv, "id_dispositivo = ?", arrayOf(idDispositivo))
     }
@@ -497,6 +567,20 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         val rol = if (idxRol >= 0) RolRemoto.desdeCodigo(c.getString(idxRol)) else RolRemoto.SERVIDOR
         val idxIpLocal = c.getColumnIndex("ip_local")
         val ipLocal = if (idxIpLocal >= 0) c.getString(idxIpLocal).orEmpty() else ""
+        val idxRelayHost = c.getColumnIndex("relay_host")
+        val relayHost = if (idxRelayHost >= 0) c.getString(idxRelayHost).orEmpty() else ""
+        val idxRelayPuerto = c.getColumnIndex("relay_puerto")
+        val relayPuerto = if (idxRelayPuerto >= 0) c.getInt(idxRelayPuerto) else 0
+        val idxRelayToken = c.getColumnIndex("relay_token_cifrado")
+        val relayToken = if (idxRelayToken >= 0) {
+            prefs.descifrarSecreto(c.getString(idxRelayToken))?.trim().orEmpty()
+        } else {
+            ""
+        }
+        val idxRelayTls = c.getColumnIndex("relay_usar_tls")
+        val relayUsarTls = if (idxRelayTls >= 0) c.getInt(idxRelayTls) == 1 else true
+        val idxIpTailscale = c.getColumnIndex("ip_tailscale")
+        val ipTailscale = if (idxIpTailscale >= 0) c.getString(idxIpTailscale).orEmpty() else ""
         return DispositivoConfianza(
             id = c.getLong(c.getColumnIndexOrThrow("id")),
             idDispositivo = c.getString(c.getColumnIndexOrThrow("id_dispositivo")),
@@ -508,7 +592,12 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
             rolRemoto = rol,
             activo = c.getInt(c.getColumnIndexOrThrow("activo")) == 1,
             fechaVinculacion = c.getLong(c.getColumnIndexOrThrow("fecha_vinculacion")),
-            ultimaConexion = c.getLong(c.getColumnIndexOrThrow("ultima_conexion"))
+            ultimaConexion = c.getLong(c.getColumnIndexOrThrow("ultima_conexion")),
+            relayHost = relayHost,
+            relayPuerto = relayPuerto,
+            relayToken = relayToken,
+            relayUsarTls = relayUsarTls,
+            ipTailscale = ipTailscale
         )
     }
 
@@ -532,7 +621,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val NOMBRE_BD = "sigilo.db"
-        private const val VERSION_BD = 2
+        private const val VERSION_BD = 4
 
         @Volatile
         private var instancia: BaseDatosSync? = null

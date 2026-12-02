@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import com.ea.sigilo.BuildConfig
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.DispositivoConfianza
+import com.ea.sigilo.datos.ModoConexion
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RolRemoto
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
@@ -138,7 +139,10 @@ object ServidorSigilo {
         val prefs = PreferenciasSeguras(appCtx)
         val puertoDeseado = prefs.puertoServidorWan
 
-        if (estaActivo() && puertoActivo == puertoDeseado) return puertoActivo
+        if (estaActivo() && puertoActivo == puertoDeseado) {
+            actualizarPuenteRelay(appCtx)
+            return puertoActivo
+        }
         if (estaActivo()) {
             detener(appCtx)
         }
@@ -187,14 +191,49 @@ object ServidorSigilo {
             "Servidor Sigilo escuchando en el puerto TCP $puertoActivo (Internet y red local)."
         )
         DescubrimientoLocalSigilo.iniciarAnuncioServidor(appCtx, puertoActivo)
+        actualizarPuenteRelay(appCtx)
         MotorSincronizacion.notificarCambiosUi(appCtx)
         return puertoActivo
+    }
+
+    /**
+     * Sincroniza el estado del puente Relay saliente con el modo de conexión y credenciales activas.
+     */
+    fun actualizarPuenteRelay(context: Context, forzarReinicio: Boolean = false) {
+        if (!BuildConfig.ES_SERVIDOR) return
+        val appCtx = context.applicationContext
+        val prefs = PreferenciasSeguras(appCtx)
+        if (estaActivo() && prefs.modoConexion == ModoConexion.RELAY && prefs.relayHost.isNotBlank()) {
+            PuenteRelaySigilo.iniciarControlServidor(appCtx, forzarReinicio = forzarReinicio)
+        } else {
+            PuenteRelaySigilo.detenerControlServidor(appCtx)
+        }
+    }
+
+    /**
+     * Recibe un socket ya emparejado (BRIDGE_OK) desde PuenteRelaySigilo y lo procesa con el
+     * mismo protocolo cifrado de Sigilo que una conexión directa.
+     */
+    internal fun atenderSocketDesdeRelay(context: Context, socket: Socket) {
+        val pool = ejecutorClientes
+        if (!enMarcha.get() || pool == null || pool.isShutdown) {
+            try {
+                socket.close()
+            } catch (_: Exception) {
+            }
+            return
+        }
+        val appCtx = context.applicationContext
+        pool.execute {
+            manejarConexionEntrante(appCtx, socket, esViaRelay = true)
+        }
     }
 
     @Synchronized
     fun detener(context: Context) {
         enMarcha.set(false)
         puertoActivo = 0
+        PuenteRelaySigilo.detenerControlServidor()
         DescubrimientoLocalSigilo.detenerAnuncioServidor()
         try {
             serverSocket?.close()
@@ -322,9 +361,9 @@ object ServidorSigilo {
         GestorVinculacion.registrarEstadoConexion(idCliente, false)
     }
 
-    private fun manejarConexionEntrante(context: Context, socket: Socket) {
-        val ipRemota = socket.inetAddress?.hostAddress ?: ""
-        if (GestorVinculacion.estaIpBloqueada(ipRemota)) {
+    private fun manejarConexionEntrante(context: Context, socket: Socket, esViaRelay: Boolean = false) {
+        val ipRemota = if (esViaRelay) "Relay" else (socket.inetAddress?.hostAddress ?: "")
+        if (!esViaRelay && GestorVinculacion.estaIpBloqueada(ipRemota)) {
             try {
                 socket.close()
             } catch (_: Exception) {
@@ -471,6 +510,7 @@ object ServidorSigilo {
                     put("puerto", puertoActivo)
                     if (ProtocoloWan.esIpPublicaValida(ipLocalSrv)) put("ipLocal", ipLocalSrv)
                     if (hostPublicoSrv.isNotBlank()) put("hostPublico", hostPublicoSrv)
+                    agregarDatosRelayRespuesta(this, prefs)
                 }
             )
             MotorSincronizacion.notificarCambiosUi(context)
@@ -637,6 +677,7 @@ object ServidorSigilo {
                 put("puerto", puertoActivo)
                 if (ProtocoloWan.esIpPublicaValida(ipLocalSrv)) put("ipLocal", ipLocalSrv)
                 if (hostPublicoSrv.isNotBlank()) put("hostPublico", hostPublicoSrv)
+                agregarDatosRelayRespuesta(this, prefs)
                 put("rolAsignadoAlEmisor", RolRemoto.CLIENTE.codigo)
                 put("claveCompartidaCifrada", CriptoWan.codificarBase64(claveCifrada))
             }
@@ -693,8 +734,21 @@ object ServidorSigilo {
                 put("puerto", puertoActivo)
                 if (ProtocoloWan.esIpPublicaValida(ipLocalSrv)) put("ipLocal", ipLocalSrv)
                 if (hostPublicoSrv.isNotBlank()) put("hostPublico", hostPublicoSrv)
+                agregarDatosRelayRespuesta(this, prefs)
             }
         )
+    }
+
+    private fun agregarDatosRelayRespuesta(json: JSONObject, prefs: PreferenciasSeguras) {
+        if (prefs.relayHost.isNotBlank() && prefs.relayPuerto in 1..65535) {
+            json.put("relayHost", prefs.relayHost)
+            json.put("relayPuerto", prefs.relayPuerto)
+            json.put("relayUsarTls", prefs.relayUsarTls)
+        }
+        val ipTs = prefs.ipTailscaleServidor.ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
+        if (ipTs.isNotBlank()) {
+            json.put("ipTailscale", ipTs)
+        }
     }
 
     // --- Recepción de archivo en SERVIDOR (Cliente → Servidor) ---
