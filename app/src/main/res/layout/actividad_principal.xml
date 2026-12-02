@@ -983,6 +983,58 @@
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="Automatización Tailscale (Expiry disabled y borrado de hosts):"
+                                android:textColor="@color/tinta"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+
+                            <EditText
+                                android:id="@+id/edtTailscaleApiKeyServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="42dp"
+                                android:layout_marginTop="6dp"
+                                android:background="@drawable/fondo_input"
+                                android:hint="API Token Tailscale opcional (tskey-api-…)"
+                                android:inputType="textPassword"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:textColor="@color/tinta"
+                                android:textSize="12.5sp" />
+
+                            <Switch
+                                android:id="@+id/swTailscaleAutoSinExpiracionServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="Desactivar expiración (Expiry disabled) al registrar Clientes"
+                                android:textColor="@color/tinta"
+                                android:textSize="12.5sp" />
+
+                            <Button
+                                android:id="@+id/btnGuardarApiTailscaleServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="38dp"
+                                android:layout_marginTop="8dp"
+                                android:background="@drawable/fondo_boton_secundario_verde"
+                                android:text="Guardar y comprobar API Token"
+                                android:textAllCaps="false"
+                                android:textColor="@color/verde_servidor"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtEstadoApiTailscaleServidor"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="Opcional: genera un API Access Token en Tailscale Admin → Settings → Keys para desactivar Expiry automáticamente y eliminar hosts de tu tailnet."
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -1409,7 +1461,7 @@
                             android:layout_height="42dp"
                             android:layout_marginTop="8dp"
                             android:background="@drawable/fondo_tarjeta"
-                            android:hint="Nombre en tu tailnet (ej. sigilo-cliente)"
+                            android:hint="Nombre en tu tailnet (por defecto: nombre del dispositivo)"
                             android:inputType="textNoSuggestions"
                             android:paddingStart="12dp"
                             android:paddingEnd="12dp"

@@ -115,9 +115,27 @@ class PreferenciasSeguras(context: Context) {
         set(value) = prefs.edit().putBoolean(CLAVE_TAILSCALE_HABILITADO, value).apply()
 
     var tailscaleHostname: String
-        get() = prefs.getString(CLAVE_TAILSCALE_HOSTNAME, "")?.trim().orEmpty()
-            .ifEmpty { "sigilo-cliente" }
-        set(value) = prefs.edit().putString(CLAVE_TAILSCALE_HOSTNAME, value.trim()).apply()
+        get() {
+            val guardado = prefs.getString(CLAVE_TAILSCALE_HOSTNAME, "")?.trim().orEmpty()
+            return if (guardado.isEmpty() || guardado.equals("sigilo-cliente", ignoreCase = true)) {
+                hostnameTailscalePorDefecto()
+            } else {
+                sanitizarHostnameTailscale(guardado)
+            }
+        }
+        set(value) {
+            val limpio = value.trim()
+            if (limpio.isEmpty()) {
+                prefs.edit().remove(CLAVE_TAILSCALE_HOSTNAME).apply()
+            } else {
+                prefs.edit().putString(CLAVE_TAILSCALE_HOSTNAME, sanitizarHostnameTailscale(limpio)).apply()
+            }
+        }
+
+    fun hostnameTailscalePorDefecto(): String {
+        val base = nombreDispositivoLocal.ifBlank { Build.MODEL?.trim().orEmpty() }
+        return sanitizarHostnameTailscale(base)
+    }
 
     var tailscaleAuthKey: String
         get() = descifrarSecreto(prefs.getString(CLAVE_TAILSCALE_AUTHKEY, null))?.trim() ?: ""
@@ -133,6 +151,26 @@ class PreferenciasSeguras(context: Context) {
     var ipTailscaleServidor: String
         get() = prefs.getString(CLAVE_IP_TAILSCALE_SERVIDOR, "")?.trim() ?: ""
         set(value) = prefs.edit().putString(CLAVE_IP_TAILSCALE_SERVIDOR, value.trim()).apply()
+
+    /**
+     * API Access Token opcional de Tailscale (tskey-api-...) exclusivo de Sigilo Servidor,
+     * cifrado con Android Keystore para aplicar Expiry disabled automáticamente y eliminar
+     * clientes de la tailnet desde el panel de host.
+     */
+    var tailscaleApiKey: String
+        get() = descifrarSecreto(prefs.getString(CLAVE_TAILSCALE_API_KEY, null))?.trim() ?: ""
+        set(value) {
+            val limpio = value.trim()
+            if (limpio.isEmpty()) {
+                prefs.edit().remove(CLAVE_TAILSCALE_API_KEY).apply()
+            } else {
+                prefs.edit().putString(CLAVE_TAILSCALE_API_KEY, cifrarSecreto(limpio)).apply()
+            }
+        }
+
+    var tailscaleAutoDisableExpiry: Boolean
+        get() = prefs.getBoolean(CLAVE_TAILSCALE_AUTO_DISABLE_EXPIRY, true)
+        set(value) = prefs.edit().putBoolean(CLAVE_TAILSCALE_AUTO_DISABLE_EXPIRY, value).apply()
 
     /**
      * El rol viene fijado por el APK instalado (Sigilo Cliente o Sigilo Servidor).
@@ -351,6 +389,8 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_TAILSCALE_HOSTNAME = "tailscale_hostname"
         private const val CLAVE_TAILSCALE_AUTHKEY = "tailscale_authkey"
         private const val CLAVE_IP_TAILSCALE_SERVIDOR = "tailscale_ip_servidor"
+        private const val CLAVE_TAILSCALE_API_KEY = "tailscale_api_key"
+        private const val CLAVE_TAILSCALE_AUTO_DISABLE_EXPIRY = "tailscale_auto_disable_expiry"
         private const val CLAVE_URI_RECEPCION = "wan_uri_recepcion"
         private const val CLAVE_NOMBRE_RECEPCION = "wan_nombre_recepcion"
 
@@ -367,6 +407,29 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_INICIAR_SISTEMA = "iniciar_con_sistema"
         private const val CLAVE_ULTIMA_SYNC_GLOBAL = "ultima_sync_global"
         private const val CLAVE_ULTIMO_RESUMEN = "ultimo_resumen_global"
+
+        fun sanitizarHostnameTailscale(raw: String): String {
+            val sb = StringBuilder()
+            var ultimoGuion = false
+            for (c in raw.trim().lowercase()) {
+                when {
+                    c in 'a'..'z' || c in '0'..'9' -> {
+                        sb.append(c)
+                        ultimoGuion = false
+                    }
+                    c == '-' || c == ' ' || c == '_' || c == '.' -> {
+                        if (sb.isNotEmpty() && !ultimoGuion) {
+                            sb.append('-')
+                            ultimoGuion = true
+                        }
+                    }
+                }
+            }
+            val limpio = sb.toString().trim('-').take(48).trimEnd('-')
+            if (limpio.isNotEmpty()) return limpio
+            val modelo = (Build.MODEL ?: "").lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(48)
+            return modelo.ifEmpty { "android-device" }
+        }
     }
 }
 

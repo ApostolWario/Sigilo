@@ -422,12 +422,17 @@ object ClienteSigilo {
         val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
         val entrada = DataInputStream(BufferedInputStream(socket.getInputStream()))
 
+        val ipTsLocal = PuenteTailscaleSigilo.estadoActual.ipTailscale.trim()
+        val hostTsLocal = PuenteTailscaleSigilo.estadoActual.hostname.trim().ifBlank { prefs.tailscaleHostname }
+
         ProtocoloWan.escribirJson(
             salida,
             JSONObject().apply {
                 put("accion", "PAIR")
                 put("idDispositivo", prefs.idDispositivoLocal)
                 put("nombre", prefs.nombreDispositivoLocal)
+                if (ipTsLocal.isNotBlank()) put("ipTailscale", ipTsLocal)
+                if (hostTsLocal.isNotBlank()) put("hostnameTailscale", hostTsLocal)
                 put("sal", CriptoWan.codificarBase64(sal))
                 put("nonce", nonce)
                 put("prueba", prueba)

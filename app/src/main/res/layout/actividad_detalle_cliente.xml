@@ -302,6 +302,59 @@
                     android:layout_marginTop="8dp"
                     android:orientation="vertical" />
             </LinearLayout>
+
+            <!-- Administración del host y Tailscale -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/fondo_tarjeta"
+                android:elevation="2dp"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Conexión y acceso del host"
+                    android:textColor="@color/tinta"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtInfoTailscaleHostDetalle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Revoca la confianza de este Cliente o gestiona su nodo en tu tailnet."
+                    android:textColor="@color/tinta_suave"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnDesactivarExpiracionTsDetalle"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/fondo_boton_secundario_verde"
+                    android:text="Desactivar expiración en Tailscale (Expiry disabled)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/verde_servidor"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btnEliminarHostDetalle"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/fondo_boton_peligro"
+                    android:text="Eliminar conexión de este host"
+                    android:textAllCaps="false"
+                    android:textColor="@color/rojo_alerta"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

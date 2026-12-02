@@ -237,6 +237,9 @@ object TunelClienteSigilo {
                 "CLIENT_TUNNEL|${prefs.idDispositivoLocal}|$ts|$nonce|"
             )
 
+            val ipTsLocal = PuenteTailscaleSigilo.estadoActual.ipTailscale.trim()
+            val hostTsLocal = PuenteTailscaleSigilo.estadoActual.hostname.trim().ifBlank { prefs.tailscaleHostname }
+
             synchronized(lockEscritura) {
                 ProtocoloWan.escribirJson(
                     salida,
@@ -244,6 +247,8 @@ object TunelClienteSigilo {
                         put("accion", "CLIENT_TUNNEL")
                         put("idDispositivo", prefs.idDispositivoLocal)
                         put("nombre", prefs.nombreDispositivoLocal)
+                        if (ipTsLocal.isNotBlank()) put("ipTailscale", ipTsLocal)
+                        if (hostTsLocal.isNotBlank()) put("hostnameTailscale", hostTsLocal)
                         put("timestamp", ts)
                         put("nonce", nonce)
                         put("firma", firma)
@@ -255,7 +260,11 @@ object TunelClienteSigilo {
             val estadoResp = resp.optString("estado")
             if (estadoResp == "REVOKED") {
                 bandera.set(false)
-                manejarRevocacionDesdeServidor(context, servidor)
+                manejarRevocacionDesdeServidor(
+                    context,
+                    servidor,
+                    cerrarTailscale = resp.optBoolean("cerrarTailscale", false)
+                )
                 return false
             }
             if (estadoResp != "TUNNEL_OK") {
@@ -341,7 +350,11 @@ object TunelClienteSigilo {
                     "HEARTBEAT_ACK" -> Unit
                     "REVOKED" -> {
                         bandera.set(false)
-                        manejarRevocacionDesdeServidor(context, servidor)
+                        manejarRevocacionDesdeServidor(
+                            context,
+                            servidor,
+                            cerrarTailscale = trama.optBoolean("cerrarTailscale", false)
+                        )
                         break
                     }
                     "REQ" -> {
@@ -399,7 +412,11 @@ object TunelClienteSigilo {
         return tuvoSesionValida
     }
 
-    private fun manejarRevocacionDesdeServidor(context: Context, servidor: DispositivoConfianza) {
+    private fun manejarRevocacionDesdeServidor(
+        context: Context,
+        servidor: DispositivoConfianza,
+        cerrarTailscale: Boolean = false
+    ) {
         val db = BaseDatosSync.obtener(context)
         db.revocarDispositivo(servidor.id)
         db.registrarEvento(
@@ -408,6 +425,20 @@ object TunelClienteSigilo {
         )
         servidoresConectados[servidor.idDispositivo] = false
         GestorVinculacion.registrarEstadoConexion(servidor.idDispositivo, false)
+
+        if (cerrarTailscale) {
+            val quedanOtrosTs = db.listarServidoresActivos().any {
+                it.ipTailscale.isNotBlank() || ProtocoloWan.esIpTailscale(it.ultimaIp)
+            }
+            if (!quedanOtrosTs) {
+                try {
+                    PuenteTailscaleSigilo.cerrarSesion(context.applicationContext)
+                    db.registrarEvento("TAILSCALE", "Sesión Tailscale cerrada tras revocación desde el Servidor.")
+                } catch (_: Exception) {
+                }
+            }
+        }
+
         MotorSincronizacion.notificarCambiosUi(context)
     }
 

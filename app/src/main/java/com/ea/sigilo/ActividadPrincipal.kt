@@ -46,6 +46,7 @@ import com.ea.sigilo.datos.SesionBloqueo
 import com.ea.sigilo.red.ActividadDetalleCliente
 import com.ea.sigilo.red.ActividadEscanerQr
 import com.ea.sigilo.red.ActividadExploradorRemoto
+import com.ea.sigilo.red.ApiTailscaleServidor
 import com.ea.sigilo.red.CacheStreamServidor
 import com.ea.sigilo.red.ClienteSigilo
 import com.ea.sigilo.red.ComprobadorActualizaciones
@@ -57,6 +58,7 @@ import com.ea.sigilo.red.ProtocoloWan
 import com.ea.sigilo.red.PuenteRelaySigilo
 import com.ea.sigilo.red.PuenteTailscaleSigilo
 import com.ea.sigilo.red.QrVinculacion
+import com.ea.sigilo.red.ResultadoApiTailscale
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TunelClienteSigilo
 import com.ea.sigilo.seguridad.ActividadDesbloqueo
@@ -179,6 +181,10 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtEstadoTailscaleServidor: TextView
     private lateinit var edtIpTailscaleServidor: EditText
     private lateinit var btnDetectarIpTailscaleServidor: Button
+    private lateinit var edtTailscaleApiKeyServidor: EditText
+    private lateinit var swTailscaleAutoSinExpiracionServidor: Switch
+    private lateinit var btnGuardarApiTailscaleServidor: Button
+    private lateinit var txtEstadoApiTailscaleServidor: TextView
     private lateinit var bloquePuertoServidor: View
     private lateinit var edtPuertoServidor: EditText
     private lateinit var btnAplicarRedServidor: Button
@@ -632,6 +638,10 @@ class ActividadPrincipal : Activity() {
         txtEstadoTailscaleServidor = findViewById(R.id.txtEstadoTailscaleServidor)
         edtIpTailscaleServidor = findViewById(R.id.edtIpTailscaleServidor)
         btnDetectarIpTailscaleServidor = findViewById(R.id.btnDetectarIpTailscaleServidor)
+        edtTailscaleApiKeyServidor = findViewById(R.id.edtTailscaleApiKeyServidor)
+        swTailscaleAutoSinExpiracionServidor = findViewById(R.id.swTailscaleAutoSinExpiracionServidor)
+        btnGuardarApiTailscaleServidor = findViewById(R.id.btnGuardarApiTailscaleServidor)
+        txtEstadoApiTailscaleServidor = findViewById(R.id.txtEstadoApiTailscaleServidor)
         bloquePuertoServidor = findViewById(R.id.bloquePuertoServidor)
         edtPuertoServidor = findViewById(R.id.edtPuertoServidor)
         btnAplicarRedServidor = findViewById(R.id.btnAplicarRedServidor)
@@ -883,7 +893,13 @@ class ActividadPrincipal : Activity() {
                 Toast.makeText(this, "Introduce un nombre válido.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            val hostAnterior = prefs.hostnameTailscalePorDefecto()
+            val hostActual = prefs.tailscaleHostname
             prefs.nombreDispositivoLocal = nombre
+            if (!esServidor && (hostActual == hostAnterior || hostActual.equals("sigilo-cliente", ignoreCase = true))) {
+                prefs.tailscaleHostname = ""
+                edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
+            }
             Toast.makeText(this, "Nombre guardado: $nombre", Toast.LENGTH_SHORT).show()
             actualizarInfoDispositivoLocal()
         }
@@ -962,10 +978,55 @@ class ActividadPrincipal : Activity() {
             }
         }
 
+        btnGuardarApiTailscaleServidor.setOnClickListener {
+            val token = edtTailscaleApiKeyServidor.text.toString().trim()
+            prefs.tailscaleApiKey = token
+            if (token.isEmpty()) {
+                txtEstadoApiTailscaleServidor.text = "API Token eliminado. Sin automatización de Tailscale Admin."
+                txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.tinta_suave))
+                Toast.makeText(this, "API Token de Tailscale borrado.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            btnGuardarApiTailscaleServidor.isEnabled = false
+            btnGuardarApiTailscaleServidor.text = "Comprobando…"
+            txtEstadoApiTailscaleServidor.text = "Verificando token contra api.tailscale.com…"
+            ejecutor.execute {
+                val res = try {
+                    val total = ApiTailscaleServidor.verificarToken(token)
+                    Result.success(total)
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    btnGuardarApiTailscaleServidor.isEnabled = true
+                    btnGuardarApiTailscaleServidor.text = "Guardar y comprobar API Token"
+                    res.onSuccess { total ->
+                        val msg = "API Token válido · $total dispositivo(s) en tu tailnet. Expiry disabled y borrado remoto activos."
+                        txtEstadoApiTailscaleServidor.text = msg
+                        txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
+                        Toast.makeText(this, "Token Tailscale guardado y verificado ($total nodos).", Toast.LENGTH_LONG).show()
+                    }.onFailure { err ->
+                        val msg = err.message ?: "No se pudo validar el API Token."
+                        txtEstadoApiTailscaleServidor.text = msg
+                        txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.rojo_alerta))
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+
+        swTailscaleAutoSinExpiracionServidor.setOnCheckedChangeListener { _, isChecked ->
+            if (ignorandoSwitches) return@setOnCheckedChangeListener
+            prefs.tailscaleAutoDisableExpiry = isChecked
+        }
+
         btnConectarTailscaleCliente.setOnClickListener {
-            val hostname = edtTailscaleHostnameCliente.text.toString().trim().ifEmpty { "sigilo-cliente" }
+            val hostname = edtTailscaleHostnameCliente.text.toString().trim()
+                .ifEmpty { prefs.hostnameTailscalePorDefecto() }
             val authKey = edtTailscaleAuthKeyCliente.text.toString().trim()
             prefs.tailscaleHostname = hostname
+            edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
             if (authKey.isNotEmpty()) {
                 prefs.tailscaleAuthKey = authKey
             }
@@ -1367,6 +1428,13 @@ class ActividadPrincipal : Activity() {
             edtIpTailscaleServidor.setText(
                 prefs.ipTailscaleServidor.ifBlank { ProtocoloWan.obtenerIpTailscaleDispositivo() }
             )
+            edtTailscaleApiKeyServidor.setText(prefs.tailscaleApiKey)
+            swTailscaleAutoSinExpiracionServidor.isChecked = prefs.tailscaleAutoDisableExpiry
+            if (prefs.tailscaleApiKey.isNotBlank()) {
+                txtEstadoApiTailscaleServidor.text =
+                    "API Token guardado (cifrado). Expiry disabled automático y borrado de hosts en Tailscale disponibles."
+                txtEstadoApiTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
+            }
             edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
             edtTailscaleAuthKeyCliente.setText(prefs.tailscaleAuthKey)
 
@@ -2584,25 +2652,96 @@ class ActividadPrincipal : Activity() {
 
             if (esServidor) {
                 btnRevocar.setOnClickListener {
-                    AlertDialog.Builder(this)
-                        .setTitle("Revocar dispositivo")
-                        .setMessage("¿Eliminar la confianza con «${peer.nombre}»?")
-                        .setPositiveButton("Revocar") { _, _ ->
-                            db.revocarDispositivo(peer.id)
-                            ejecutor.execute {
-                                ServidorSigilo.revocarCliente(peer.idDispositivo)
-                            }
-                            WidgetServidorHosts.actualizarTodos(this)
-                            refrescarTodaLaInterfaz()
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
+                    mostrarDialogoRevocarClienteServidor(peer)
                 }
             }
 
             contenedorConfianza.addView(item)
         }
         aplicarCamuflajeSiCorresponde()
+    }
+
+    private fun mostrarDialogoRevocarClienteServidor(peer: DispositivoConfianza) {
+        val d = resources.displayMetrics.density
+        val pad = (18 * d).toInt()
+        val ipTs = when {
+            peer.ipTailscale.isNotBlank() && ProtocoloWan.esIpTailscale(peer.ipTailscale) -> peer.ipTailscale.trim()
+            peer.ultimaIp.isNotBlank() && ProtocoloWan.esIpTailscale(peer.ultimaIp) -> peer.ultimaIp.trim()
+            else -> ""
+        }
+        val tokenTs = prefs.tailscaleApiKey
+
+        val cont = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (10 * d).toInt(), pad, (4 * d).toInt())
+        }
+        val msg = TextView(this).apply {
+            text = "¿Eliminar la conexión y confianza con «${peer.nombre}»? No se borrarán los archivos ya sincronizados."
+            setTextColor(getColor(R.color.tinta))
+            textSize = 13f
+        }
+        cont.addView(msg)
+
+        var chkCerrarTsCliente: CheckBox? = null
+        var chkEliminarDeTailnet: CheckBox? = null
+        if (ipTs.isNotBlank()) {
+            chkCerrarTsCliente = CheckBox(this).apply {
+                text = "Cerrar sesión Tailscale en el Cliente"
+                isChecked = true
+                textSize = 13f
+                setTextColor(getColor(R.color.tinta))
+                setPadding(0, (10 * d).toInt(), 0, 0)
+            }
+            cont.addView(chkCerrarTsCliente)
+
+            if (tokenTs.isNotBlank()) {
+                chkEliminarDeTailnet = CheckBox(this).apply {
+                    text = "Eliminar también el dispositivo de Tailscale ($ipTs)"
+                    isChecked = true
+                    textSize = 13f
+                    setTextColor(getColor(R.color.tinta))
+                }
+                cont.addView(chkEliminarDeTailnet)
+            }
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Eliminar conexión de host")
+            .setView(cont)
+            .setPositiveButton("Eliminar") { _, _ ->
+                val cerrarTs = chkCerrarTsCliente?.isChecked == true
+                val borrarTailnet = chkEliminarDeTailnet?.isChecked == true
+                db.revocarDispositivo(peer.id)
+                ejecutor.execute {
+                    ServidorSigilo.revocarCliente(peer.idDispositivo, cerrarTailscale = cerrarTs)
+                    var detalleTs = ""
+                    if (borrarTailnet && ipTs.isNotBlank() && tokenTs.isNotBlank()) {
+                        val resApi = try {
+                            ApiTailscaleServidor.eliminarDispositivoDeTailnet(tokenTs, ipTs, peer.nombre)
+                        } catch (e: Exception) {
+                            ResultadoApiTailscale(false, e.message ?: "Error eliminando dispositivo de Tailscale.")
+                        }
+                        detalleTs = "\n${resApi.mensaje}"
+                        db.registrarEvento(
+                            if (resApi.exito) "TAILSCALE" else "AVISO",
+                            resApi.mensaje
+                        )
+                    }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            WidgetServidorHosts.actualizarTodos(this)
+                            refrescarTodaLaInterfaz()
+                            Toast.makeText(
+                                this,
+                                "Conexión con «${peer.nombre}» eliminada.$detalleTs",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun formatearUltimaConexion(ts: Long): String {

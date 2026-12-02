@@ -224,7 +224,7 @@ func newBridgeManager(stateDir, secret string) *bridgeManager {
 		stateDir: stateDir,
 		secret:   secret,
 		state:    "Stopped",
-		hostname: "sigilo-cliente",
+		hostname: "android-device",
 	}
 }
 
@@ -558,7 +558,7 @@ func sanitizeHostname(raw string) string {
 	}
 	out := strings.Trim(b.String(), "-")
 	if out == "" {
-		return "sigilo-cliente"
+		return "android-device"
 	}
 	if len(out) > 48 {
 		out = strings.TrimRight(out[:48], "-")

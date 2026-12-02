@@ -103,6 +103,8 @@ object ServidorSigilo {
     private val enMarcha = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var ejecutorAceptacion: ExecutorService? = null
+    private val ejecutorApiTailscale = Executors.newSingleThreadExecutor()
+    private val expiracionVerificadaTailscale = ConcurrentHashMap.newKeySet<String>()
     private var ejecutorClientes: ExecutorService? = null
 
     private val sesionesTunel = ConcurrentHashMap<String, SesionTunelCliente>()
@@ -344,13 +346,15 @@ object ServidorSigilo {
      * Revoca manualmente un Cliente desde el Servidor: si mantiene el túnel abierto,
      * le notifica REVOKED para que elimine localmente la vinculación y cierra la sesión.
      */
-    fun revocarCliente(idCliente: String) {
+    fun revocarCliente(idCliente: String, cerrarTailscale: Boolean = false) {
         val sesion = sesionesTunel.remove(idCliente)
+        expiracionVerificadaTailscale.removeIf { it.startsWith("$idCliente|") }
         if (sesion != null) {
             try {
                 sesion.enviarTrama(
                     JSONObject().apply {
                         put("tipo", "REVOKED")
+                        put("cerrarTailscale", cerrarTailscale)
                         put("mensaje", "Vinculación revocada manualmente desde el Servidor.")
                     }
                 )
@@ -359,6 +363,53 @@ object ServidorSigilo {
             sesion.cerrar("Vinculación revocada manualmente desde el Servidor.")
         }
         GestorVinculacion.registrarEstadoConexion(idCliente, false)
+    }
+
+    private fun aplicarExpiryDisabledAutomaticoAsync(
+        context: Context,
+        idCliente: String,
+        ipTailscale: String,
+        hostnameTailscale: String,
+        nombreMostrar: String
+    ) {
+        val ipTs = ipTailscale.trim()
+        if (ipTs.isEmpty() || !ProtocoloWan.esIpTailscale(ipTs)) return
+        val appCtx = context.applicationContext
+        val prefs = PreferenciasSeguras(appCtx)
+        val token = prefs.tailscaleApiKey
+        if (!prefs.tailscaleAutoDisableExpiry || token.isBlank()) return
+
+        val claveSesion = "$idCliente|$ipTs"
+        if (expiracionVerificadaTailscale.contains(claveSesion)) return
+
+        ejecutorApiTailscale.execute {
+            if (expiracionVerificadaTailscale.contains(claveSesion)) return@execute
+            try {
+                var res = ApiTailscaleServidor.desactivarExpiracionClave(token, ipTs, hostnameTailscale)
+                if (!res.exito && res.dispositivo == null) {
+                    try {
+                        Thread.sleep(2_500L)
+                    } catch (_: InterruptedException) {
+                        return@execute
+                    }
+                    res = ApiTailscaleServidor.desactivarExpiracionClave(token, ipTs, hostnameTailscale)
+                }
+                val db = BaseDatosSync.obtener(appCtx)
+                if (res.exito) {
+                    expiracionVerificadaTailscale.add(claveSesion)
+                    db.registrarEvento("TAILSCALE", "${res.mensaje} ($nombreMostrar · $ipTs)")
+                } else {
+                    db.registrarEvento("AVISO", "Tailscale Expiry disabled ($nombreMostrar): ${res.mensaje}")
+                }
+                MotorSincronizacion.notificarCambiosUi(appCtx)
+            } catch (e: Exception) {
+                BaseDatosSync.obtener(appCtx).registrarEvento(
+                    "AVISO",
+                    "No se pudo desactivar la expiración en Tailscale para «$nombreMostrar»: ${e.message ?: "red"}"
+                )
+                MotorSincronizacion.notificarCambiosUi(appCtx)
+            }
+        }
     }
 
     private fun manejarConexionEntrante(context: Context, socket: Socket, esViaRelay: Boolean = false) {
@@ -484,7 +535,15 @@ object ServidorSigilo {
 
         val db = BaseDatosSync.obtener(context)
         val nombreCliente = cabecera.optString("nombre", peer.nombre).ifBlank { peer.nombre }
+        val ipTsCliente = cabecera.optString("ipTailscale", "").trim().ifBlank {
+            if (ProtocoloWan.esIpTailscale(ipRemota)) ipRemota else peer.ipTailscale
+        }
+        val hostTsCliente = cabecera.optString("hostnameTailscale", "").trim().ifBlank { nombreCliente }
         db.actualizarDireccionDispositivo(peer.idDispositivo, ipRemota, 0, nombreCliente)
+        if (ipTsCliente.isNotBlank() && ProtocoloWan.esIpTailscale(ipTsCliente)) {
+            db.actualizarIpTailscaleDispositivo(peer.idDispositivo, ipTsCliente, 0, nombreCliente)
+            aplicarExpiryDisabledAutomaticoAsync(context, peer.idDispositivo, ipTsCliente, hostTsCliente, nombreCliente)
+        }
         db.marcarUltimaConexionDispositivo(peer.idDispositivo)
 
         val nuevaSesion = SesionTunelCliente(
@@ -643,6 +702,10 @@ object ServidorSigilo {
 
         val db = BaseDatosSync.obtener(context)
         val prefs = PreferenciasSeguras(context)
+        val ipTsCliente = cabecera.optString("ipTailscale", "").trim().ifBlank {
+            if (ProtocoloWan.esIpTailscale(ipRemota)) ipRemota else ""
+        }
+        val hostTsCliente = cabecera.optString("hostnameTailscale", "").trim().ifBlank { nombreRemoto }
         db.guardarDispositivoConfianza(
             DispositivoConfianza(
                 idDispositivo = idRemoto,
@@ -653,10 +716,14 @@ object ServidorSigilo {
                 rolRemoto = RolRemoto.CLIENTE,
                 activo = true,
                 fechaVinculacion = System.currentTimeMillis(),
-                ultimaConexion = System.currentTimeMillis()
+                ultimaConexion = System.currentTimeMillis(),
+                ipTailscale = ipTsCliente
             )
         )
         asegurarCarpetaRecepcionCliente(context, nombreRemoto)
+        if (ipTsCliente.isNotBlank() && ProtocoloWan.esIpTailscale(ipTsCliente)) {
+            aplicarExpiryDisabledAutomaticoAsync(context, idRemoto, ipTsCliente, hostTsCliente, nombreRemoto)
+        }
 
         GestorVinculacion.consumirCodigoExitoso()
         db.registrarEvento(
