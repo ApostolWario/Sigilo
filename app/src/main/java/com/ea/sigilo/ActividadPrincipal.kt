@@ -183,7 +183,9 @@ class ActividadPrincipal : Activity() {
     private lateinit var btnAbrirConsolaOAuthTailscale: Button
     private lateinit var btnCopiarTagAclTailscale: Button
     private lateinit var edtTailscaleOAuthClientIdServidor: EditText
+    private lateinit var btnPegarOAuthClientId: Button
     private lateinit var edtTailscaleOAuthClientSecretServidor: EditText
+    private lateinit var btnPegarOAuthClientSecret: Button
     private lateinit var edtTailscaleOAuthTagServidor: EditText
     private lateinit var btnGuardarOAuthTailscaleServidor: Button
     private lateinit var btnBorrarOAuthTailscaleServidor: Button
@@ -633,7 +635,9 @@ class ActividadPrincipal : Activity() {
         btnAbrirConsolaOAuthTailscale = findViewById(R.id.btnAbrirConsolaOAuthTailscale)
         btnCopiarTagAclTailscale = findViewById(R.id.btnCopiarTagAclTailscale)
         edtTailscaleOAuthClientIdServidor = findViewById(R.id.edtTailscaleOAuthClientIdServidor)
+        btnPegarOAuthClientId = findViewById(R.id.btnPegarOAuthClientId)
         edtTailscaleOAuthClientSecretServidor = findViewById(R.id.edtTailscaleOAuthClientSecretServidor)
+        btnPegarOAuthClientSecret = findViewById(R.id.btnPegarOAuthClientSecret)
         edtTailscaleOAuthTagServidor = findViewById(R.id.edtTailscaleOAuthTagServidor)
         btnGuardarOAuthTailscaleServidor = findViewById(R.id.btnGuardarOAuthTailscaleServidor)
         btnBorrarOAuthTailscaleServidor = findViewById(R.id.btnBorrarOAuthTailscaleServidor)
@@ -1063,6 +1067,14 @@ class ActividadPrincipal : Activity() {
                 }
                 .setNegativeButton("Cerrar", null)
                 .show()
+        }
+
+        btnPegarOAuthClientId.setOnClickListener {
+            pegarDesdePortapapelesEn(edtTailscaleOAuthClientIdServidor, "OAuth Client ID")
+        }
+
+        btnPegarOAuthClientSecret.setOnClickListener {
+            pegarDesdePortapapelesEn(edtTailscaleOAuthClientSecretServidor, "OAuth Client Secret")
         }
 
         btnGuardarOAuthTailscaleServidor.setOnClickListener {
@@ -2811,22 +2823,52 @@ class ActividadPrincipal : Activity() {
             .show()
     }
 
+    private fun pegarDesdePortapapelesEn(campo: EditText, etiqueta: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val texto = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(this)
+            ?.toString()
+            ?.trim()
+            .orEmpty()
+        if (texto.isEmpty()) {
+            Toast.makeText(this, "El portapapeles está vacío.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        campo.setText(texto)
+        campo.setSelection(texto.length)
+        Toast.makeText(this, "$etiqueta pegado.", Toast.LENGTH_SHORT).show()
+    }
+
     private fun blindarCampoTokenSecreto(campo: EditText) {
-        campo.isLongClickable = false
-        campo.imeOptions = campo.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             campo.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         }
-        val bloquearMenu = object : android.view.ActionMode.Callback {
-            override fun onCreateActionMode(mode: android.view.ActionMode?, menu: android.view.Menu?): Boolean = false
-            override fun onPrepareActionMode(mode: android.view.ActionMode?, menu: android.view.Menu?): Boolean = false
+        // Permite pegar normalmente (mantener pulsado, cursor o barra del teclado),
+        // pero elimina Copiar / Cortar / Compartir del menú de selección para impedir extracción.
+        val filtrarCopiado = object : android.view.ActionMode.Callback {
+            override fun onCreateActionMode(mode: android.view.ActionMode?, menu: android.view.Menu?): Boolean {
+                quitarAccionesDeCopiado(menu)
+                return true
+            }
+            override fun onPrepareActionMode(mode: android.view.ActionMode?, menu: android.view.Menu?): Boolean {
+                quitarAccionesDeCopiado(menu)
+                return false
+            }
             override fun onActionItemClicked(mode: android.view.ActionMode?, item: android.view.MenuItem?): Boolean = false
             override fun onDestroyActionMode(mode: android.view.ActionMode?) = Unit
+
+            private fun quitarAccionesDeCopiado(menu: android.view.Menu?) {
+                if (menu == null) return
+                menu.removeItem(android.R.id.copy)
+                menu.removeItem(android.R.id.cut)
+                menu.removeItem(android.R.id.copyUrl)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    menu.removeItem(android.R.id.shareText)
+                }
+            }
         }
-        campo.customSelectionActionModeCallback = bloquearMenu
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            campo.customInsertionActionModeCallback = bloquearMenu
-        }
+        campo.customSelectionActionModeCallback = filtrarCopiado
     }
 
     private fun actualizarPistasTokensProtegidos() {

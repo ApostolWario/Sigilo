@@ -881,7 +881,6 @@
                                 android:background="@drawable/fondo_input"
                                 android:hint="Token opcional (tskey-api-… o tskey-auth-…); vacío = OAuth / login web"
                                 android:inputType="textPassword"
-                                android:longClickable="false"
                                 android:paddingStart="12dp"
                                 android:paddingEnd="12dp"
                                 android:textColor="@color/tinta"
@@ -978,33 +977,75 @@
                                     android:textStyle="bold" />
                             </LinearLayout>
 
-                            <EditText
-                                android:id="@+id/edtTailscaleOAuthClientIdServidor"
+                            <LinearLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="42dp"
+                                android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
-                                android:background="@drawable/fondo_input"
-                                android:hint="OAuth Client ID (k…)"
-                                android:inputType="textPassword"
-                                android:longClickable="false"
-                                android:paddingStart="12dp"
-                                android:paddingEnd="12dp"
-                                android:textColor="@color/tinta"
-                                android:textSize="12.5sp" />
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
 
-                            <EditText
-                                android:id="@+id/edtTailscaleOAuthClientSecretServidor"
+                                <EditText
+                                    android:id="@+id/edtTailscaleOAuthClientIdServidor"
+                                    android:layout_width="0dp"
+                                    android:layout_height="42dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_input"
+                                    android:hint="OAuth Client ID (k…)"
+                                    android:inputType="textPassword"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:textColor="@color/tinta"
+                                    android:textSize="12.5sp" />
+
+                                <Button
+                                    android:id="@+id/btnPegarOAuthClientId"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="42dp"
+                                    android:layout_marginStart="6dp"
+                                    android:background="@drawable/fondo_boton_secundario_verde"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:text="Pegar"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <LinearLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="42dp"
+                                android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
-                                android:background="@drawable/fondo_input"
-                                android:hint="OAuth Client Secret (tskey-client-…)"
-                                android:inputType="textPassword"
-                                android:longClickable="false"
-                                android:paddingStart="12dp"
-                                android:paddingEnd="12dp"
-                                android:textColor="@color/tinta"
-                                android:textSize="12.5sp" />
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <EditText
+                                    android:id="@+id/edtTailscaleOAuthClientSecretServidor"
+                                    android:layout_width="0dp"
+                                    android:layout_height="42dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_input"
+                                    android:hint="OAuth Client Secret (tskey-client-…)"
+                                    android:inputType="textPassword"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:textColor="@color/tinta"
+                                    android:textSize="12.5sp" />
+
+                                <Button
+                                    android:id="@+id/btnPegarOAuthClientSecret"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="42dp"
+                                    android:layout_marginStart="6dp"
+                                    android:background="@drawable/fondo_boton_secundario_verde"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:text="Pegar"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
 
                             <EditText
                                 android:id="@+id/edtTailscaleOAuthTagServidor"
@@ -1385,7 +1426,6 @@
                             android:background="@drawable/fondo_tarjeta"
                             android:hint="Token opcional (tskey-api-… o tskey-auth-…); vacío = login web"
                             android:inputType="textPassword"
-                            android:longClickable="false"
                             android:paddingStart="12dp"
                             android:paddingEnd="12dp"
                             android:textColor="@color/tinta"
