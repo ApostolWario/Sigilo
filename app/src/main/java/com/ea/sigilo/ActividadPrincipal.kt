@@ -2,6 +2,7 @@ package com.ea.sigilo
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -16,21 +17,26 @@ import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
 import com.ea.sigilo.datos.DispositivoConfianza
+import com.ea.sigilo.datos.EstiloWidget
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RolRemoto
 import com.ea.sigilo.datos.SesionBloqueo
@@ -47,10 +53,12 @@ import com.ea.sigilo.red.QrVinculacion
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TunelClienteSigilo
 import com.ea.sigilo.seguridad.ActividadDesbloqueo
+import com.ea.sigilo.seguridad.CamuflajeDiagnostico
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
 import com.ea.sigilo.seguridad.GestorVisibilidad
 import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
+import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,6 +83,18 @@ class ActividadPrincipal : Activity() {
     private val ejecutor = Executors.newCachedThreadPool()
     private val handler = Handler(Looper.getMainLooper())
     private var pestanaActual: Int = TAB_CARPETAS
+
+    // Camuflaje diagnóstico (Cliente)
+    private var camuflajeReveladoTemporal: Boolean = false
+    private var revelandoPorPulsacionLarga: Boolean = false
+    private val runnableRevelarCamuflaje = Runnable {
+        if (revelandoPorPulsacionLarga) {
+            revelandoPorPulsacionLarga = false
+            camuflajeReveladoTemporal = true
+            aplicarCamuflajeSiCorresponde()
+            Toast.makeText(this, "Interfaz revelada temporalmente.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Cabecera y progreso persistente
     private lateinit var raizPrincipal: View
@@ -182,6 +202,14 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtEstadoPin: TextView
     private lateinit var btnConfigurarPin: Button
     private lateinit var btnEliminarPin: Button
+    private lateinit var tarjetaOcultacionWidget: View
+    private lateinit var txtEstadoWidgets: TextView
+    private lateinit var btnFijarWidget: Button
+    private lateinit var spEstiloWidget: Spinner
+    private lateinit var edtTituloWidget: EditText
+    private lateinit var btnGuardarWidget: Button
+    private lateinit var swOcultarIcono: Switch
+    private lateinit var swCamuflajeDiagnostico: Switch
     private lateinit var tarjetaPreferenciasCliente: View
     private lateinit var swSoloWifi: Switch
     private lateinit var swIniciarSistema: Switch
@@ -229,6 +257,7 @@ class ActividadPrincipal : Activity() {
         if (!esServidor && prefs.bloquearCapturas) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+        actualizarExclusionRecientes()
 
         if (!esServidor && prefs.tienePinConfigurado() && !SesionBloqueo.estaDesbloqueada()) {
             abrirPantallaDesbloqueo()
@@ -297,13 +326,16 @@ class ActividadPrincipal : Activity() {
             unregisterReceiver(receptorActualizaciones)
         } catch (_: Exception) {
         }
+        revelandoPorPulsacionLarga = false
+        handler.removeCallbacks(runnableRevelarCamuflaje)
         handler.removeCallbacks(refrescoPeriodico)
         super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
-        if (SesionBloqueo.estaEnFlujoExterno()) {
+        val veniaDeFlujoExterno = SesionBloqueo.estaEnFlujoExterno()
+        if (veniaDeFlujoExterno) {
             SesionBloqueo.finalizarFlujoExterno()
         }
         if (!esServidor && prefs.tienePinConfigurado() && !SesionBloqueo.estaDesbloqueada()) {
@@ -316,6 +348,10 @@ class ActividadPrincipal : Activity() {
             TunelClienteSigilo.iniciar(this)
         }
 
+        if (!veniaDeFlujoExterno) {
+            camuflajeReveladoTemporal = false
+        }
+        actualizarExclusionRecientes()
         refrescarTodaLaInterfaz()
         handler.removeCallbacks(refrescoPeriodico)
         handler.post(refrescoPeriodico)
@@ -324,6 +360,33 @@ class ActividadPrincipal : Activity() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         SesionBloqueo.registrarActividad()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (estaCamuflajeBloqueando()) {
+            val dentroLogo = estaDentroDeVista(chipLogoCabecera, ev)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (dentroLogo) {
+                        revelandoPorPulsacionLarga = true
+                        handler.removeCallbacks(runnableRevelarCamuflaje)
+                        handler.postDelayed(runnableRevelarCamuflaje, 3_000L)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (revelandoPorPulsacionLarga && !dentroLogo) {
+                        revelandoPorPulsacionLarga = false
+                        handler.removeCallbacks(runnableRevelarCamuflaje)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    revelandoPorPulsacionLarga = false
+                    handler.removeCallbacks(runnableRevelarCamuflaje)
+                }
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onDestroy() {
@@ -494,6 +557,14 @@ class ActividadPrincipal : Activity() {
         txtEstadoPin = findViewById(R.id.txtEstadoPin)
         btnConfigurarPin = findViewById(R.id.btnConfigurarPin)
         btnEliminarPin = findViewById(R.id.btnEliminarPin)
+        tarjetaOcultacionWidget = findViewById(R.id.tarjetaOcultacionWidget)
+        txtEstadoWidgets = findViewById(R.id.txtEstadoWidgets)
+        btnFijarWidget = findViewById(R.id.btnFijarWidget)
+        spEstiloWidget = findViewById(R.id.spEstiloWidget)
+        edtTituloWidget = findViewById(R.id.edtTituloWidget)
+        btnGuardarWidget = findViewById(R.id.btnGuardarWidget)
+        swOcultarIcono = findViewById(R.id.swOcultarIcono)
+        swCamuflajeDiagnostico = findViewById(R.id.swCamuflajeDiagnostico)
         tarjetaPreferenciasCliente = findViewById(R.id.tarjetaPreferenciasCliente)
         swSoloWifi = findViewById(R.id.swSoloWifi)
         swIniciarSistema = findViewById(R.id.swIniciarSistema)
@@ -553,6 +624,7 @@ class ActividadPrincipal : Activity() {
 
             tarjetaWidgetServidor.visibility = View.VISIBLE
             tarjetaPinSeguridad.visibility = View.GONE
+            tarjetaOcultacionWidget.visibility = View.GONE
             tarjetaPreferenciasCliente.visibility = View.GONE
         } else {
             txtTituloCabecera.text = "Sigilo"
@@ -567,6 +639,7 @@ class ActividadPrincipal : Activity() {
             txtRolActualDispositivo.text = "Sigilo Cliente ($packageName)"
             tarjetaWidgetServidor.visibility = View.GONE
             tarjetaPinSeguridad.visibility = View.VISIBLE
+            tarjetaOcultacionWidget.visibility = View.VISIBLE
             tarjetaPreferenciasCliente.visibility = View.VISIBLE
         }
     }
@@ -618,6 +691,7 @@ class ActividadPrincipal : Activity() {
         }
 
         btnBloquearAhora.setOnClickListener {
+            camuflajeReveladoTemporal = false
             SesionBloqueo.bloquearAhora()
             abrirPantallaDesbloqueo()
         }
@@ -790,6 +864,43 @@ class ActividadPrincipal : Activity() {
         btnConfigurarPin.setOnClickListener { mostrarDialogoDefinirPin() }
         btnEliminarPin.setOnClickListener { confirmarEliminarPin() }
 
+        btnFijarWidget.setOnClickListener {
+            val ok = GestorVisibilidad.solicitarFijarWidget(this, prefs.estiloWidget)
+            if (!ok) {
+                Toast.makeText(
+                    this,
+                    "Añade el widget manualmente desde el selector de widgets de tu pantalla de inicio.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        btnGuardarWidget.setOnClickListener {
+            val pos = spEstiloWidget.selectedItemPosition.coerceIn(0, EstiloWidget.entries.lastIndex)
+            prefs.estiloWidget = EstiloWidget.entries[pos]
+            prefs.tituloDiscretoWidget = edtTituloWidget.text.toString().trim().ifEmpty { "Notas rápidas" }
+            WidgetAcceso.actualizarTodos(this)
+            Toast.makeText(this, "Widget actualizado.", Toast.LENGTH_SHORT).show()
+        }
+
+        swOcultarIcono.setOnCheckedChangeListener { _, isChecked ->
+            if (ignorandoSwitches) return@setOnCheckedChangeListener
+            if (isChecked && !prefs.tienePinConfigurado()) {
+                ignorandoSwitches = true
+                swOcultarIcono.isChecked = false
+                ignorandoSwitches = false
+                Toast.makeText(this, "Define primero un PIN antes de ocultar el icono.", Toast.LENGTH_LONG).show()
+                return@setOnCheckedChangeListener
+            }
+            GestorVisibilidad.establecerIconoOculto(this, isChecked)
+            actualizarExclusionRecientes()
+            Toast.makeText(
+                this,
+                if (isChecked) "Icono ocultado (Modo Stealth). Usa el widget + PIN para abrir Sigilo." else "Icono restaurado.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
         swSoloWifi.setOnCheckedChangeListener { _, isChecked ->
             if (ignorandoSwitches) return@setOnCheckedChangeListener
             prefs.soloWifi = isChecked
@@ -810,6 +921,13 @@ class ActividadPrincipal : Activity() {
             }
         }
 
+        swCamuflajeDiagnostico.setOnCheckedChangeListener { _, isChecked ->
+            if (ignorandoSwitches) return@setOnCheckedChangeListener
+            prefs.camuflajeDiagnostico = isChecked
+            camuflajeReveladoTemporal = false
+            aplicarCamuflajeSiCorresponde()
+        }
+
         btnLimpiarHistorial.setOnClickListener {
             db.limpiarEventos()
             refrescarHistorial()
@@ -827,7 +945,25 @@ class ActividadPrincipal : Activity() {
             swServicioRedActivo.isChecked = if (esServidor) prefs.servidorActivo else prefs.tunelClienteActivo
             swSoloWifi.isChecked = prefs.soloWifi
             swIniciarSistema.isChecked = prefs.iniciarConSistema
+
+            spEstiloWidget.adapter = ArrayAdapter(
+                this,
+                android.R.layout.simple_spinner_dropdown_item,
+                EstiloWidget.entries.map { it.etiqueta }
+            )
+            spEstiloWidget.setSelection(EstiloWidget.entries.indexOf(prefs.estiloWidget).coerceAtLeast(0))
+            spEstiloWidget.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val estilo = EstiloWidget.entries.getOrNull(position) ?: EstiloWidget.DISCRETO_NOTAS
+                    edtTituloWidget.visibility = if (estilo == EstiloWidget.DISCRETO_NOTAS) View.VISIBLE else View.GONE
+                    aplicarCamuflajeSiCorresponde()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+            edtTituloWidget.setText(prefs.tituloDiscretoWidget)
+            swOcultarIcono.isChecked = GestorVisibilidad.estaIconoOculto(this)
             swBloquearCapturas.isChecked = prefs.bloquearCapturas
+            swCamuflajeDiagnostico.isChecked = prefs.camuflajeDiagnostico
 
             val vActual = ComprobadorActualizaciones.obtenerVersionInstalada(this)
             txtVersionAppActual.text = "Versión instalada: v$vActual"
@@ -859,6 +995,7 @@ class ActividadPrincipal : Activity() {
             estilizar(tabCarpetas, tab == TAB_CARPETAS)
             estilizar(tabRed, tab == TAB_RED)
             estilizar(tabSeguridad, tab == TAB_SEGURIDAD)
+            aplicarCamuflajeSiCorresponde()
         }
     }
 
@@ -881,6 +1018,8 @@ class ActividadPrincipal : Activity() {
             btnBloquearAhora.visibility = if (prefs.tienePinConfigurado()) View.VISIBLE else View.GONE
             txtEstadoPin.text = if (prefs.tienePinConfigurado()) "PIN activo y protegido" else "PIN no configurado"
             btnEliminarPin.visibility = if (prefs.tienePinConfigurado()) View.VISIBLE else View.GONE
+            txtEstadoWidgets.text = "Widgets activos en inicio: ${GestorVisibilidad.cantidadWidgetsColocados(this)}"
+            aplicarCamuflajeSiCorresponde()
         }
     }
 
@@ -1150,6 +1289,7 @@ class ActividadPrincipal : Activity() {
 
             contenedorCarpetas.addView(item)
         }
+        aplicarCamuflajeSiCorresponde()
     }
 
     private fun mostrarDialogoEditarDestinoCarpeta(carpeta: CarpetaSincronizacion) {
@@ -1307,6 +1447,7 @@ class ActividadPrincipal : Activity() {
 
             contenedorConfianza.addView(item)
         }
+        aplicarCamuflajeSiCorresponde()
     }
 
     private fun formatearUltimaConexion(ts: Long): String {
@@ -1433,14 +1574,48 @@ class ActividadPrincipal : Activity() {
     private fun confirmarEliminarPin() {
         AlertDialog.Builder(this)
             .setTitle("Quitar PIN")
-            .setMessage("¿Desactivar el PIN de desbloqueo de Sigilo Cliente?")
+            .setMessage("Si quitas el PIN, también se restaurará el icono en el launcher si estaba oculto. ¿Continuar?")
             .setPositiveButton("Quitar") { _, _ ->
                 prefs.eliminarPin()
+                if (GestorVisibilidad.estaIconoOculto(this)) {
+                    GestorVisibilidad.establecerIconoOculto(this, false)
+                    ignorandoSwitches = true
+                    swOcultarIcono.isChecked = false
+                    ignorandoSwitches = false
+                    actualizarExclusionRecientes()
+                }
                 db.registrarEvento("SEGURIDAD", "PIN eliminado.")
                 refrescarTodaLaInterfaz()
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun estaCamuflajeBloqueando(): Boolean {
+        return !esServidor && prefs.camuflajeDiagnostico && !camuflajeReveladoTemporal
+    }
+
+    private fun aplicarCamuflajeSiCorresponde() {
+        if (esServidor) return
+        val activo = estaCamuflajeBloqueando()
+        CamuflajeDiagnostico.aplicarSobreArbol(raizPrincipal, activo)
+    }
+
+    private fun estaDentroDeVista(vista: View, ev: MotionEvent): Boolean {
+        val loc = IntArray(2)
+        vista.getLocationOnScreen(loc)
+        return ev.rawX >= loc[0] && ev.rawX <= loc[0] + vista.width &&
+            ev.rawY >= loc[1] && ev.rawY <= loc[1] + vista.height
+    }
+
+    private fun actualizarExclusionRecientes() {
+        if (esServidor) return
+        try {
+            val oculto = GestorVisibilidad.estaIconoOculto(this)
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            am?.appTasks?.forEach { it.setExcludeFromRecents(oculto) }
+        } catch (_: Exception) {
+        }
     }
 
     private fun lanzarSelectorCarpeta(requestCode: Int) {

@@ -31,16 +31,11 @@
         android:theme="@style/Tema.Sigilo"
         android:usesCleartextTraffic="true">
 
-        <!-- Actividad principal compartida (entrada directa en el launcher para Cliente y Servidor) -->
+        <!-- Actividad principal compartida (el punto de entrada del launcher se define según APK Cliente o Servidor) -->
         <activity
             android:name=".ActividadPrincipal"
             android:exported="true"
-            android:launchMode="singleTask">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:launchMode="singleTask" />
 
         <!-- Restauración tras reinicio del teléfono -->
         <receiver

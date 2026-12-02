@@ -18,6 +18,7 @@ import com.ea.sigilo.red.ClienteSigilo
 import com.ea.sigilo.red.ProtocoloWan
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TransferenciaCanceladaException
+import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -1249,6 +1250,8 @@ object MotorSincronizacion {
         context.sendBroadcast(intent)
         if (BuildConfig.ES_SERVIDOR) {
             WidgetServidorHosts.actualizarTodos(context)
+        } else {
+            WidgetAcceso.actualizarTodos(context)
         }
     }
 }

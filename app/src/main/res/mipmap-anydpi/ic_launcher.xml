@@ -1,28 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Fondo redondeado Sigilo (violeta en Cliente, esmeralda en Servidor) -->
-    <path
-        android:fillColor="@color/fondo_icono_app"
-        android:pathData="M24,6H84A18,18 0 0,1 102,24V84A18,18 0 0,1 84,102H24A18,18 0 0,1 6,84V24A18,18 0 0,1 24,6Z" />
-    <path
-        android:fillColor="#1AFFFFFF"
-        android:pathData="M24,6H84A18,18 0 0,1 102,24V44C74,58 34,38 6,54V24A18,18 0 0,1 24,6Z" />
-    <!-- Escudo de transferencia cifrada -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,23L78,32V52.5C78,68.2 67.6,81.4 54,86C40.4,81.4 30,68.2 30,52.5V32L54,23Z" />
-    <path
-        android:fillColor="@color/fondo_icono_app"
-        android:pathData="M54,29.5L72.5,36.5V52.2C72.5,64.4 64.5,74.8 54,78.6C43.5,74.8 35.5,64.4 35.5,52.2V36.5L54,29.5Z" />
-    <!-- Flechas bidireccionales -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M43,49H59.5L55.3,44.8L58.4,41.7L67.7,51L58.4,60.3L55.3,57.2L59.5,53H43V49Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M65,61H48.5L52.7,65.2L49.6,68.3L40.3,59L49.6,49.7L52.7,52.8L48.5,57H65V61Z" />
+
+    <!-- Fondo redondeado Sigilo Cliente (API 24-25) -->
+    <path android:pathData="M26,6H82A20,20 0 0,1 102,26V82A20,20 0 0,1 82,102H26A20,20 0 0,1 6,82V26A20,20 0 0,1 26,6Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="102"
+                android:startX="54"
+                android:startY="6"
+                android:type="linear">
+                <item
+                    android:color="#FF633AF5"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF3618A6"
+                    android:offset="0.52" />
+                <item
+                    android:color="#FF160947"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <group
+        android:scaleX="1.25"
+        android:scaleY="1.25"
+        android:translateX="54"
+        android:translateY="54">
+        <group android:rotation="45">
+            <path
+                android:pathData="M-14.8,10 A10,10 0 0,1 -14.8,-10 L-4.8,-10"
+                android:strokeColor="#FFDCCFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:pathData="M14.8,-10 A10,10 0 0,1 14.8,10 L-5.2,10"
+                android:strokeColor="#FFDCCFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+        </group>
+        <group android:rotation="-45">
+            <path
+                android:pathData="M-14.8,10 A10,10 0 0,1 -14.8,-10 L5.2,-10"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:pathData="M-5.2,10 L10.8,10"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="butt"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:pathData="M-2.0,0 L20.2,0"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="5.8" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M28.4,0 L16.4,-9.6 L16.4,9.6 Z" />
+        </group>
+    </group>
 </vector>

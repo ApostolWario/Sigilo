@@ -158,6 +158,18 @@ class PreferenciasSeguras(context: Context) {
         get() = !esApkServidor && prefs.getBoolean(CLAVE_BLOQUEAR_CAPTURAS, false)
         set(value) = prefs.edit().putBoolean(CLAVE_BLOQUEAR_CAPTURAS, value).apply()
 
+    var camuflajeDiagnostico: Boolean
+        get() = !esApkServidor && prefs.getBoolean(CLAVE_CAMUFLAJE_DIAGNOSTICO, false)
+        set(value) = prefs.edit().putBoolean(CLAVE_CAMUFLAJE_DIAGNOSTICO, value).apply()
+
+    var estiloWidget: EstiloWidget
+        get() = EstiloWidget.desdeCodigo(prefs.getString(CLAVE_ESTILO_WIDGET, null))
+        set(value) = prefs.edit().putString(CLAVE_ESTILO_WIDGET, value.codigo).apply()
+
+    var tituloDiscretoWidget: String
+        get() = prefs.getString(CLAVE_TITULO_WIDGET, "Notas rápidas") ?: "Notas rápidas"
+        set(value) = prefs.edit().putString(CLAVE_TITULO_WIDGET, value).apply()
+
     // --- Red y comportamiento general ---
 
     /**
@@ -282,6 +294,9 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_INTENTOS_FALLIDOS = "pin_fallos"
         private const val CLAVE_BLOQUEO_HASTA = "pin_bloqueo_hasta"
         private const val CLAVE_BLOQUEAR_CAPTURAS = "bloquear_capturas"
+        private const val CLAVE_CAMUFLAJE_DIAGNOSTICO = "camuflaje_diagnostico"
+        private const val CLAVE_ESTILO_WIDGET = "estilo_widget"
+        private const val CLAVE_TITULO_WIDGET = "titulo_widget"
 
         private const val CLAVE_SOLO_WIFI = "solo_wifi"
         private const val CLAVE_INICIAR_SISTEMA = "iniciar_con_sistema"

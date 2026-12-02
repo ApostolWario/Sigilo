@@ -3,6 +3,17 @@
 
     <application>
 
+        <!-- En el APK Servidor la actividad principal abre directamente el panel del Servidor -->
+        <activity
+            android:name=".ActividadPrincipal"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Ventana de detalle de un Cliente vinculado (estado, exploración, subida y sincronización) -->
         <activity
             android:name=".red.ActividadDetalleCliente"

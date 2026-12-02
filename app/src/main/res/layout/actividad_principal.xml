@@ -1494,6 +1494,161 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- Modo Stealth, ocultación de icono, widgets y camuflaje (exclusivo APK Cliente) -->
+                <LinearLayout
+                    android:id="@+id/tarjetaOcultacionWidget"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:id="@+id/chipWidgetSeguridad"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_lavanda">
+
+                            <ImageView
+                                android:id="@+id/imgWidgetSeguridad"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Modo Stealth"
+                                android:src="@drawable/ic_nota_discreta"
+                                android:tint="@color/violeta" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Modo Stealth y Ocultación"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txtEstadoWidgets"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Widgets activos en inicio: 0"
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnFijarWidget"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Añadir widget a la pantalla de inicio"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Apariencia del widget"
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Spinner
+                        android:id="@+id/spEstiloWidget"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="4dp" />
+
+                    <EditText
+                        android:id="@+id/edtTituloWidget"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/fondo_input"
+                        android:hint="Título discreto del widget (ej. Notas rápidas)"
+                        android:inputType="text"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btnGuardarWidget"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="Actualizar widget"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Switch
+                        android:id="@+id/swOcultarIcono"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Ocultar icono en el launcher"
+                        android:textColor="@color/tinta"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Requiere tener un PIN definido. Coloca antes el widget Stealth o discreto en tu pantalla de inicio para volver a abrir Sigilo mediante tu PIN."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Switch
+                        android:id="@+id/swBloquearCapturas"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Bloquear capturas y vista previa en recientes"
+                        android:textColor="@color/tinta" />
+
+                    <Switch
+                        android:id="@+id/swCamuflajeDiagnostico"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Camuflaje diagnóstico (texto ilegible)"
+                        android:textColor="@color/tinta"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Disfraza toda la interfaz como un informe técnico y bloquea todos los botones. Mantén pulsado el icono superior 3 segundos para revelar el texto y desbloquear los controles."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
                 <!-- Preferencias generales del Cliente -->
                 <LinearLayout
                     android:id="@+id/tarjetaPreferenciasCliente"
@@ -1527,14 +1682,6 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="Reconectar túnel al iniciar el dispositivo"
-                        android:textColor="@color/tinta" />
-
-                    <Switch
-                        android:id="@+id/swBloquearCapturas"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="Bloquear capturas y vista previa en recientes"
                         android:textColor="@color/tinta" />
                 </LinearLayout>
 

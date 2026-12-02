@@ -7,6 +7,7 @@ import com.ea.sigilo.BuildConfig
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.red.ServidorSigilo
 import com.ea.sigilo.red.TunelClienteSigilo
+import com.ea.sigilo.widget.WidgetAcceso
 import com.ea.sigilo.widget.WidgetServidorHosts
 
 /**
@@ -26,6 +27,7 @@ class ReceptorArranque : BroadcastReceiver() {
                 ServidorSigilo.iniciar(context)
             }
         } else {
+            WidgetAcceso.actualizarTodos(context)
             if (!prefs.iniciarConSistema) return
             if (prefs.tunelClienteActivo) {
                 TunelClienteSigilo.iniciar(context)

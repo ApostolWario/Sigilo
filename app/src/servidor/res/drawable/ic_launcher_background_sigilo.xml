@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Fondo degradado bosque-esmeralda profundo (Sigilo Servidor) -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="96"
+                android:startX="54"
+                android:startY="12"
+                android:type="linear">
+                <item
+                    android:color="#FF1FA876"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF0C5B3E"
+                    android:offset="0.52" />
+                <item
+                    android:color="#FF05251A"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Brillo superior suave -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="18"
+                android:gradientRadius="52"
+                android:type="radial">
+                <item
+                    android:color="#404AF2B5"
+                    android:offset="0.0" />
+                <item
+                    android:color="#001FA876"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
