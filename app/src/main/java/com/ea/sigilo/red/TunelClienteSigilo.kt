@@ -11,6 +11,7 @@ import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
 import com.ea.sigilo.datos.DireccionSync
 import com.ea.sigilo.datos.DispositivoConfianza
+import com.ea.sigilo.datos.ModoConexion
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RegistroArchivo
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
@@ -156,13 +157,19 @@ object TunelClienteSigilo {
         var esperaMs = 2_000L
         while (enMarcha.get() && bandera.get()) {
             val servidor = BaseDatosSync.obtener(context).obtenerDispositivoPorIdRemoto(idServidor)
-            if (servidor == null || !servidor.activo || servidor.ultimaIp.isBlank() || servidor.puerto <= 0) {
+            val modoLocal = PreferenciasSeguras(context).modoConexion == ModoConexion.LOCAL
+            if (servidor == null || !servidor.activo || servidor.puerto <= 0 ||
+                (!modoLocal && servidor.ultimaIp.isBlank() && servidor.ipLocal.isBlank())
+            ) {
                 break
             }
 
             val conectadoConExito = conectarYSostenerTunel(context, servidor, bandera)
             if (conectadoConExito) {
                 esperaMs = 2_000L
+            } else if (modoLocal && enMarcha.get() && bandera.get()) {
+                // Si falló la IP local en caché (cambio de DHCP), buscar el Servidor en la red local
+                DescubrimientoLocalSigilo.buscarServidorPorIdSincrono(context, idServidor, 1_400L)
             }
 
             if (!enMarcha.get() || !bandera.get()) break
@@ -195,10 +202,19 @@ object TunelClienteSigilo {
         var tareaHeartbeat: java.util.concurrent.ScheduledFuture<*>? = null
         var tuvoSesionValida = false
 
+        val (hostDestino, puertoDestino) = ClienteSigilo.resolverDestinoServidor(
+            context,
+            servidor,
+            permitirSondeoLocal = true
+        )
+        if (hostDestino.isBlank() || puertoDestino !in 1..65535) {
+            return false
+        }
+
         try {
             socket.tcpNoDelay = true
             socket.keepAlive = true
-            socket.connect(InetSocketAddress(servidor.ultimaIp.trim(), servidor.puerto), TIMEOUT_CONEXION_MS)
+            socket.connect(InetSocketAddress(hostDestino, puertoDestino), TIMEOUT_CONEXION_MS)
             socket.soTimeout = TIMEOUT_SO_TUNEL_MS
             socketsActivos[servidor.idDispositivo] = socket
 
@@ -239,9 +255,29 @@ object TunelClienteSigilo {
             }
 
             tuvoSesionValida = true
+            val ipLocalResp = resp.optString("ipLocal", "").trim()
+            val hostPublicoResp = resp.optString("hostPublico", "").trim()
+            val nombreResp = resp.optString("nombre", servidor.nombre).trim()
+            val dbSync = BaseDatosSync.obtener(context)
+            val nuevoWan = if (hostPublicoResp.isNotBlank() &&
+                (servidor.ultimaIp.isBlank() || ProtocoloWan.esIpPrivada(servidor.ultimaIp))
+            ) {
+                hostPublicoResp
+            } else {
+                servidor.ultimaIp
+            }
+            if (ipLocalResp.isNotBlank() || nuevoWan != servidor.ultimaIp || nombreResp != servidor.nombre) {
+                dbSync.actualizarDireccionDispositivo(
+                    servidor.idDispositivo,
+                    nuevoWan,
+                    puertoDestino,
+                    nombreResp,
+                    ipLocal = ipLocalResp.ifBlank { null }
+                )
+            }
             servidoresConectados[servidor.idDispositivo] = true
             GestorVinculacion.registrarEstadoConexion(servidor.idDispositivo, true)
-            BaseDatosSync.obtener(context).marcarUltimaConexionDispositivo(servidor.idDispositivo)
+            dbSync.marcarUltimaConexionDispositivo(servidor.idDispositivo)
             MotorSincronizacion.notificarCambiosUi(context)
 
             tareaHeartbeat = schedulerHeartbeat?.scheduleAtFixedRate({
@@ -455,10 +491,17 @@ object TunelClienteSigilo {
         val prefs = PreferenciasSeguras(context)
         val claveBytes = CriptoWan.decodificarBase64(servidor.claveCompartidaBase64)
 
+        val (hostDestino, puertoDestino) = ClienteSigilo.resolverDestinoServidor(
+            context,
+            servidor,
+            permitirSondeoLocal = false
+        )
+        if (hostDestino.isBlank() || puertoDestino !in 1..65535) return
+
         try {
             Socket().use { socket ->
                 socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress(servidor.ultimaIp.trim(), servidor.puerto), TIMEOUT_CONEXION_MS)
+                socket.connect(InetSocketAddress(hostDestino, puertoDestino), TIMEOUT_CONEXION_MS)
                 socket.soTimeout = TIMEOUT_CANAL_DATOS_MS
 
                 val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))

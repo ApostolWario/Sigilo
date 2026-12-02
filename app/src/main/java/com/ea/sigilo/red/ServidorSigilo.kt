@@ -176,8 +176,9 @@ object ServidorSigilo {
 
         BaseDatosSync.obtener(appCtx).registrarEvento(
             "RED",
-            "Servidor Sigilo escuchando en el puerto TCP $puertoActivo."
+            "Servidor Sigilo escuchando en el puerto TCP $puertoActivo (Internet y red local)."
         )
+        DescubrimientoLocalSigilo.iniciarAnuncioServidor(appCtx, puertoActivo)
         MotorSincronizacion.notificarCambiosUi(appCtx)
         return puertoActivo
     }
@@ -186,6 +187,7 @@ object ServidorSigilo {
     fun detener(context: Context) {
         enMarcha.set(false)
         puertoActivo = 0
+        DescubrimientoLocalSigilo.detenerAnuncioServidor()
         try {
             serverSocket?.close()
         } catch (_: Exception) {
@@ -451,12 +453,16 @@ object ServidorSigilo {
         val prefs = PreferenciasSeguras(context)
 
         try {
+            val ipLocalSrv = ProtocoloWan.obtenerIpLocalDispositivo()
+            val hostPublicoSrv = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
             nuevaSesion.enviarTrama(
                 JSONObject().apply {
                     put("estado", "TUNNEL_OK")
                     put("idDispositivo", prefs.idDispositivoLocal)
                     put("nombre", prefs.nombreDispositivoLocal)
                     put("puerto", puertoActivo)
+                    if (ProtocoloWan.esIpPublicaValida(ipLocalSrv)) put("ipLocal", ipLocalSrv)
+                    if (hostPublicoSrv.isNotBlank()) put("hostPublico", hostPublicoSrv)
                 }
             )
             MotorSincronizacion.notificarCambiosUi(context)
@@ -612,6 +618,8 @@ object ServidorSigilo {
         MotorSincronizacion.notificarCambiosUi(context)
         WidgetServidorHosts.actualizarTodos(context)
 
+        val ipLocalSrv = ProtocoloWan.obtenerIpLocalDispositivo()
+        val hostPublicoSrv = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
         ProtocoloWan.escribirJson(
             salida,
             JSONObject().apply {
@@ -619,6 +627,8 @@ object ServidorSigilo {
                 put("idDispositivo", prefs.idDispositivoLocal)
                 put("nombre", prefs.nombreDispositivoLocal)
                 put("puerto", puertoActivo)
+                if (ProtocoloWan.esIpPublicaValida(ipLocalSrv)) put("ipLocal", ipLocalSrv)
+                if (hostPublicoSrv.isNotBlank()) put("hostPublico", hostPublicoSrv)
                 put("rolAsignadoAlEmisor", RolRemoto.CLIENTE.codigo)
                 put("claveCompartidaCifrada", CriptoWan.codificarBase64(claveCifrada))
             }
@@ -664,6 +674,8 @@ object ServidorSigilo {
         GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, true)
 
         val prefs = PreferenciasSeguras(context)
+        val ipLocalSrv = ProtocoloWan.obtenerIpLocalDispositivo()
+        val hostPublicoSrv = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
         ProtocoloWan.escribirJson(
             salida,
             JSONObject().apply {
@@ -671,6 +683,8 @@ object ServidorSigilo {
                 put("idDispositivo", prefs.idDispositivoLocal)
                 put("nombre", prefs.nombreDispositivoLocal)
                 put("puerto", puertoActivo)
+                if (ProtocoloWan.esIpPublicaValida(ipLocalSrv)) put("ipLocal", ipLocalSrv)
+                if (hostPublicoSrv.isNotBlank()) put("hostPublico", hostPublicoSrv)
             }
         )
     }

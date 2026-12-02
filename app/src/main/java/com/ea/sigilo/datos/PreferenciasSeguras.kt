@@ -79,6 +79,10 @@ class PreferenciasSeguras(context: Context) {
         get() = prefs.getBoolean(CLAVE_TUNEL_CLIENTE_ACTIVO, true)
         set(value) = prefs.edit().putBoolean(CLAVE_TUNEL_CLIENTE_ACTIVO, value).apply()
 
+    var modoConexion: ModoConexion
+        get() = ModoConexion.desdeCodigo(prefs.getString(CLAVE_MODO_CONEXION, null))
+        set(value) = prefs.edit().putString(CLAVE_MODO_CONEXION, value.codigo).apply()
+
     /**
      * El rol viene fijado por el APK instalado (Sigilo Cliente o Sigilo Servidor).
      */
@@ -286,6 +290,7 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_IP_PUBLICA_DETECTADA = "wan_ip_publica_detectada"
         private const val CLAVE_SERVIDOR_ACTIVO = "wan_servidor_activo"
         private const val CLAVE_TUNEL_CLIENTE_ACTIVO = "wan_tunel_cliente_activo"
+        private const val CLAVE_MODO_CONEXION = "modo_conexion_red"
         private const val CLAVE_URI_RECEPCION = "wan_uri_recepcion"
         private const val CLAVE_NOMBRE_RECEPCION = "wan_nombre_recepcion"
 

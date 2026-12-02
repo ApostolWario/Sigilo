@@ -67,15 +67,44 @@ data class CarpetaSincronizacion(
 )
 
 /**
- * Dispositivo Sigilo con relación de confianza establecida mediante vinculación directa por Internet.
- * Para el Cliente, [ultimaIp] almacena la IP pública o dominio del Servidor y [puerto] su puerto TCP.
- * Para el Servidor, [ultimaIp] guarda la última IP pública desde la que conectó el túnel del Cliente.
+ * Modo de transporte de red elegido por el usuario:
+ * - INTERNET: conexión directa por IP pública / dominio DDNS (Wi-Fi remoto o 4G/5G).
+ * - LOCAL: conexión directa por red local Wi-Fi con descubrimiento automático del Servidor.
+ */
+enum class ModoConexion(val codigo: String, val etiqueta: String) {
+    INTERNET("INTERNET", "Internet"),
+    LOCAL("LOCAL", "Red local");
+
+    companion object {
+        fun desdeCodigo(codigo: String?): ModoConexion {
+            return entries.firstOrNull { it.codigo == codigo } ?: INTERNET
+        }
+    }
+}
+
+/**
+ * Servidor Sigilo descubierto automáticamente en la red local (LAN / Wi-Fi).
+ */
+data class ServidorDescubiertoLocal(
+    val idDispositivo: String,
+    val nombre: String,
+    val ipLocal: String,
+    val puerto: Int,
+    val vistoEnMs: Long = System.currentTimeMillis()
+)
+
+/**
+ * Dispositivo Sigilo con relación de confianza establecida por Internet o red local.
+ * Para el Cliente, [ultimaIp] almacena la IP pública o dominio del Servidor, [ipLocal] su IP en LAN
+ * y [puerto] su puerto TCP.
+ * Para el Servidor, [ultimaIp] guarda la última IP desde la que conectó el túnel del Cliente.
  */
 data class DispositivoConfianza(
     val id: Long = 0L,
     val idDispositivo: String,
     val nombre: String,
     val ultimaIp: String,
+    val ipLocal: String = "",
     val puerto: Int,
     val claveCompartidaBase64: String,
     val rolRemoto: RolRemoto = RolRemoto.SERVIDOR,

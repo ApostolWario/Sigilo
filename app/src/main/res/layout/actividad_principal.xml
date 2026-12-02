@@ -746,6 +746,49 @@
                         android:text="Mantener túnel cifrado hacia el Servidor"
                         android:textColor="@color/tinta" />
 
+                    <!-- Selector de modo de conexión: Internet o Red local (Wi-Fi) -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Modo de conexión"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/grupoModoConexion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnModoInternet"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton"
+                            android:text="Internet"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnModoLocal"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton_secundario"
+                            android:text="Red local (Wi-Fi)"
+                            android:textAllCaps="false"
+                            android:textColor="@color/violeta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -785,48 +828,55 @@
                         android:orientation="vertical"
                         android:visibility="gone">
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
-                            android:text="Dirección pública (IP o dominio DDNS) y puerto TCP del Servidor:"
-                            android:textColor="@color/tinta"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
-
                         <LinearLayout
+                            android:id="@+id/bloqueHostPublicoServidor"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:orientation="vertical">
 
-                            <EditText
-                                android:id="@+id/edtHostPublicoServidor"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/fondo_input"
-                                android:hint="Ej. 203.0.113.10 o mi-servidor.ddns.net"
-                                android:inputType="textUri"
-                                android:paddingStart="12dp"
-                                android:paddingEnd="12dp"
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:text="Dirección pública (IP o dominio DDNS) y puerto TCP del Servidor:"
                                 android:textColor="@color/tinta"
-                                android:textSize="13sp" />
-
-                            <Button
-                                android:id="@+id/btnDetectarIpPublica"
-                                android:layout_width="wrap_content"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="8dp"
-                                android:background="@drawable/fondo_boton_secundario_verde"
-                                android:paddingStart="12dp"
-                                android:paddingEnd="12dp"
-                                android:text="Detectar IP"
-                                android:textAllCaps="false"
-                                android:textColor="@color/verde_servidor"
-                                android:textSize="12sp"
+                                android:textSize="13sp"
                                 android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <EditText
+                                    android:id="@+id/edtHostPublicoServidor"
+                                    android:layout_width="0dp"
+                                    android:layout_height="44dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_input"
+                                    android:hint="Ej. 203.0.113.10 o mi-servidor.ddns.net"
+                                    android:inputType="textUri"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:textColor="@color/tinta"
+                                    android:textSize="13sp" />
+
+                                <Button
+                                    android:id="@+id/btnDetectarIpPublica"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="44dp"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/fondo_boton_secundario_verde"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
+                                    android:text="Detectar IP"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
                         </LinearLayout>
 
                         <LinearLayout
@@ -1007,7 +1057,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Sección 2 (APK Cliente): Conexión directa a la IP pública y puerto del Servidor -->
+                <!-- Sección 2 (APK Cliente): Conexión por Internet o descubrimiento en red local -->
                 <LinearLayout
                     android:id="@+id/tarjetaConectarServidorCliente"
                     android:layout_width="match_parent"
@@ -1019,6 +1069,7 @@
                     android:padding="18dp">
 
                     <TextView
+                        android:id="@+id/txtTituloConectarCliente"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Conectar con Servidor por Internet"
@@ -1034,6 +1085,63 @@
                         android:text="Introduce la IP pública (o dominio), el puerto definido por el Servidor y el código de 6 dígitos."
                         android:textColor="@color/tinta_suave"
                         android:textSize="12sp" />
+
+                    <!-- Panel de descubrimiento automático en red local (solo visible en modo Red local) -->
+                    <LinearLayout
+                        android:id="@+id/bloqueDescubrimientoLocalCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_input"
+                        android:orientation="vertical"
+                        android:padding="12dp"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Servidores en red local"
+                                android:textColor="@color/tinta"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnBuscarServidoresLocales"
+                                android:layout_width="wrap_content"
+                                android:layout_height="34dp"
+                                android:background="@drawable/fondo_boton_secundario"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="Buscar"
+                                android:textAllCaps="false"
+                                android:textColor="@color/violeta"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/txtEstadoDescubrimientoLocal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Pulsa «Buscar» para descubrir Servidores Sigilo en tu Wi-Fi."
+                            android:textColor="@color/tinta_suave"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:id="@+id/contenedorServidoresLocales"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
 
                     <EditText
                         android:id="@+id/edtIpPublicaServidor"

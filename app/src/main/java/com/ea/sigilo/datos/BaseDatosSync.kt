@@ -63,6 +63,13 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) {
             onCreate(db)
+            return
+        }
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE dispositivos_confianza ADD COLUMN ip_local TEXT NOT NULL DEFAULT ''")
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -74,6 +81,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
                 id_dispositivo TEXT NOT NULL UNIQUE,
                 nombre TEXT NOT NULL,
                 ultima_ip TEXT NOT NULL,
+                ip_local TEXT NOT NULL DEFAULT '',
                 puerto INTEGER NOT NULL,
                 clave_cifrada TEXT NOT NULL,
                 rol_remoto TEXT NOT NULL DEFAULT 'SERVIDOR',
@@ -116,6 +124,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
             put("id_dispositivo", dispositivo.idDispositivo)
             put("nombre", dispositivo.nombre)
             put("ultima_ip", dispositivo.ultimaIp)
+            put("ip_local", dispositivo.ipLocal)
             put("puerto", dispositivo.puerto)
             put("clave_cifrada", prefs.cifrarSecreto(dispositivo.claveCompartidaBase64))
             put("rol_remoto", dispositivo.rolRemoto.codigo)
@@ -176,15 +185,32 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         return listarDispositivosConfianza().filter { it.activo }
     }
 
-    fun actualizarDireccionDispositivo(idDispositivo: String, ip: String, puerto: Int, nombre: String? = null) {
+    fun actualizarDireccionDispositivo(
+        idDispositivo: String,
+        ip: String,
+        puerto: Int,
+        nombre: String? = null,
+        ipLocal: String? = null
+    ) {
         val cv = ContentValues().apply {
             if (ip.isNotBlank()) put("ultima_ip", ip)
+            if (!ipLocal.isNullOrBlank()) put("ip_local", ipLocal)
             if (puerto > 0) put("puerto", puerto)
             if (!nombre.isNullOrBlank()) put("nombre", nombre)
         }
         if (cv.size() > 0) {
             writableDatabase.update("dispositivos_confianza", cv, "id_dispositivo = ?", arrayOf(idDispositivo))
         }
+    }
+
+    fun actualizarIpLocalDispositivo(idDispositivo: String, ipLocal: String, puerto: Int = 0, nombre: String? = null) {
+        if (ipLocal.isBlank()) return
+        val cv = ContentValues().apply {
+            put("ip_local", ipLocal.trim())
+            if (puerto > 0) put("puerto", puerto)
+            if (!nombre.isNullOrBlank()) put("nombre", nombre.trim())
+        }
+        writableDatabase.update("dispositivos_confianza", cv, "id_dispositivo = ?", arrayOf(idDispositivo))
     }
 
     fun marcarUltimaConexionDispositivo(idDispositivo: String, timestamp: Long = System.currentTimeMillis()) {
@@ -469,11 +495,14 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         val claveDescifrada = prefs.descifrarSecreto(c.getString(c.getColumnIndexOrThrow("clave_cifrada"))) ?: ""
         val idxRol = c.getColumnIndex("rol_remoto")
         val rol = if (idxRol >= 0) RolRemoto.desdeCodigo(c.getString(idxRol)) else RolRemoto.SERVIDOR
+        val idxIpLocal = c.getColumnIndex("ip_local")
+        val ipLocal = if (idxIpLocal >= 0) c.getString(idxIpLocal).orEmpty() else ""
         return DispositivoConfianza(
             id = c.getLong(c.getColumnIndexOrThrow("id")),
             idDispositivo = c.getString(c.getColumnIndexOrThrow("id_dispositivo")),
             nombre = c.getString(c.getColumnIndexOrThrow("nombre")),
             ultimaIp = c.getString(c.getColumnIndexOrThrow("ultima_ip")),
+            ipLocal = ipLocal,
             puerto = c.getInt(c.getColumnIndexOrThrow("puerto")),
             claveCompartidaBase64 = claveDescifrada,
             rolRemoto = rol,
@@ -503,7 +532,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val NOMBRE_BD = "sigilo.db"
-        private const val VERSION_BD = 1
+        private const val VERSION_BD = 2
 
         @Volatile
         private var instancia: BaseDatosSync? = null

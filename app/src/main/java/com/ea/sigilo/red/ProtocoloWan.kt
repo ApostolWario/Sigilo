@@ -7,6 +7,7 @@ import java.io.DataOutputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
@@ -105,6 +106,44 @@ object ProtocoloWan {
         } catch (_: Exception) {
         }
         return respaldo ?: "Sin red"
+    }
+
+    fun esIpPrivada(ip: String): Boolean {
+        val limpia = ip.trim()
+        val partes = limpia.split('.')
+        if (partes.size != 4) return false
+        val a = partes[0].toIntOrNull() ?: return false
+        val b = partes[1].toIntOrNull() ?: return false
+        val c = partes[2].toIntOrNull() ?: return false
+        val d = partes[3].toIntOrNull() ?: return false
+        if (a !in 0..255 || b !in 0..255 || c !in 0..255 || d !in 0..255) return false
+        return a == 10 ||
+            (a == 172 && b in 16..31) ||
+            (a == 192 && b == 168) ||
+            (a == 169 && b == 254)
+    }
+
+    fun obtenerDireccionesBroadcast(): List<InetAddress> {
+        val resultado = LinkedHashSet<InetAddress>()
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                for (ia in iface.interfaceAddresses) {
+                    val bcast = ia.broadcast
+                    if (bcast is Inet4Address && !bcast.isLoopbackAddress) {
+                        resultado.add(bcast)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        try {
+            resultado.add(InetAddress.getByName("255.255.255.255"))
+        } catch (_: Exception) {
+        }
+        return resultado.toList()
     }
 
     fun sanitizarSegmento(segmento: String): String {

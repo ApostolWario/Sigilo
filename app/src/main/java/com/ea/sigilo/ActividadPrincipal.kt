@@ -37,8 +37,10 @@ import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
 import com.ea.sigilo.datos.DispositivoConfianza
 import com.ea.sigilo.datos.EstiloWidget
+import com.ea.sigilo.datos.ModoConexion
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RolRemoto
+import com.ea.sigilo.datos.ServidorDescubiertoLocal
 import com.ea.sigilo.datos.SesionBloqueo
 import com.ea.sigilo.red.ActividadDetalleCliente
 import com.ea.sigilo.red.ActividadEscanerQr
@@ -46,6 +48,7 @@ import com.ea.sigilo.red.ActividadExploradorRemoto
 import com.ea.sigilo.red.CacheStreamServidor
 import com.ea.sigilo.red.ClienteSigilo
 import com.ea.sigilo.red.ComprobadorActualizaciones
+import com.ea.sigilo.red.DescubrimientoLocalSigilo
 import com.ea.sigilo.red.GestorVinculacion
 import com.ea.sigilo.red.InfoActualizacion
 import com.ea.sigilo.red.ProtocoloWan
@@ -152,11 +155,14 @@ class ActividadPrincipal : Activity() {
     private lateinit var edtNombreDispositivo: EditText
     private lateinit var btnGuardarNombreDispositivo: Button
     private lateinit var swServicioRedActivo: Switch
+    private lateinit var btnModoInternet: Button
+    private lateinit var btnModoLocal: Button
     private lateinit var txtEstadoBateriaRed: TextView
     private lateinit var btnValidarBateriaRed: Button
 
     // Controles Servidor
     private lateinit var seccionControlesServidor: View
+    private lateinit var bloqueHostPublicoServidor: View
     private lateinit var edtHostPublicoServidor: EditText
     private lateinit var btnDetectarIpPublica: Button
     private lateinit var edtPuertoServidor: EditText
@@ -173,9 +179,14 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtAvisoQrVinculacion: TextView
     private lateinit var btnGenerarCodigo: Button
 
-    // Controles Cliente conexión directa
+    // Controles Cliente conexión directa (Internet / Red local)
     private lateinit var tarjetaConectarServidorCliente: View
+    private lateinit var txtTituloConectarCliente: TextView
     private lateinit var txtEstadoTunelCliente: TextView
+    private lateinit var bloqueDescubrimientoLocalCliente: View
+    private lateinit var btnBuscarServidoresLocales: Button
+    private lateinit var txtEstadoDescubrimientoLocal: TextView
+    private lateinit var contenedorServidoresLocales: LinearLayout
     private lateinit var edtIpPublicaServidor: EditText
     private lateinit var edtPuertoRemotoServidor: EditText
     private lateinit var edtCodigoVinculacionCliente: EditText
@@ -512,10 +523,13 @@ class ActividadPrincipal : Activity() {
         edtNombreDispositivo = findViewById(R.id.edtNombreDispositivo)
         btnGuardarNombreDispositivo = findViewById(R.id.btnGuardarNombreDispositivo)
         swServicioRedActivo = findViewById(R.id.swServicioRedActivo)
+        btnModoInternet = findViewById(R.id.btnModoInternet)
+        btnModoLocal = findViewById(R.id.btnModoLocal)
         txtEstadoBateriaRed = findViewById(R.id.txtEstadoBateriaRed)
         btnValidarBateriaRed = findViewById(R.id.btnValidarBateriaRed)
 
         seccionControlesServidor = findViewById(R.id.seccionControlesServidor)
+        bloqueHostPublicoServidor = findViewById(R.id.bloqueHostPublicoServidor)
         edtHostPublicoServidor = findViewById(R.id.edtHostPublicoServidor)
         btnDetectarIpPublica = findViewById(R.id.btnDetectarIpPublica)
         edtPuertoServidor = findViewById(R.id.edtPuertoServidor)
@@ -533,7 +547,12 @@ class ActividadPrincipal : Activity() {
         btnGenerarCodigo = findViewById(R.id.btnGenerarCodigo)
 
         tarjetaConectarServidorCliente = findViewById(R.id.tarjetaConectarServidorCliente)
+        txtTituloConectarCliente = findViewById(R.id.txtTituloConectarCliente)
         txtEstadoTunelCliente = findViewById(R.id.txtEstadoTunelCliente)
+        bloqueDescubrimientoLocalCliente = findViewById(R.id.bloqueDescubrimientoLocalCliente)
+        btnBuscarServidoresLocales = findViewById(R.id.btnBuscarServidoresLocales)
+        txtEstadoDescubrimientoLocal = findViewById(R.id.txtEstadoDescubrimientoLocal)
+        contenedorServidoresLocales = findViewById(R.id.contenedorServidoresLocales)
         edtIpPublicaServidor = findViewById(R.id.edtIpPublicaServidor)
         edtPuertoRemotoServidor = findViewById(R.id.edtPuertoRemotoServidor)
         edtCodigoVinculacionCliente = findViewById(R.id.edtCodigoVinculacionCliente)
@@ -778,6 +797,18 @@ class ActividadPrincipal : Activity() {
             GestorPermisosAlmacenamiento.solicitarBateriaSinRestricciones(this)
         }
 
+        btnModoInternet.setOnClickListener {
+            cambiarModoConexion(ModoConexion.INTERNET)
+        }
+
+        btnModoLocal.setOnClickListener {
+            cambiarModoConexion(ModoConexion.LOCAL)
+        }
+
+        btnBuscarServidoresLocales.setOnClickListener {
+            buscarServidoresLocalesAsync(mostrarToast = true)
+        }
+
         btnDetectarIpPublica.setOnClickListener {
             detectarIpPublicaAsync(mostrarToast = true)
         }
@@ -1001,6 +1032,9 @@ class ActividadPrincipal : Activity() {
             estilizar(tabCarpetas, tab == TAB_CARPETAS)
             estilizar(tabRed, tab == TAB_RED)
             estilizar(tabSeguridad, tab == TAB_SEGURIDAD)
+            if (tab == TAB_RED && prefs.modoConexion == ModoConexion.LOCAL && !DescubrimientoLocalSigilo.estaBuscando()) {
+                buscarServidoresLocalesAsync(mostrarToast = false)
+            }
             aplicarCamuflajeSiCorresponde()
         }
     }
@@ -1008,6 +1042,7 @@ class ActividadPrincipal : Activity() {
     private fun refrescarTodaLaInterfaz() {
         actualizarBarraProgreso()
         actualizarPermisosYBateria()
+        aplicarModoConexionUi()
         actualizarInfoDispositivoLocal()
         refrescarListaConfianza()
         refrescarHistorial()
@@ -1021,6 +1056,7 @@ class ActividadPrincipal : Activity() {
         } else {
             actualizarResumenHeroCliente()
             refrescarListaCarpetas()
+            refrescarListaServidoresDescubiertos()
             btnBloquearAhora.visibility = if (prefs.tienePinConfigurado()) View.VISIBLE else View.GONE
             txtEstadoPin.text = if (prefs.tienePinConfigurado()) "PIN activo y protegido" else "PIN no configurado"
             btnEliminarPin.visibility = if (prefs.tienePinConfigurado()) View.VISIBLE else View.GONE
@@ -1083,29 +1119,253 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun actualizarInfoDispositivoLocal() {
+        val esLocal = prefs.modoConexion == ModoConexion.LOCAL
         if (esServidor) {
             val ipLocal = ProtocoloWan.obtenerIpLocalDispositivo()
             val ipPub = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }.ifBlank { "sin detectar" }
             val puerto = if (ServidorSigilo.estaActivo()) ServidorSigilo.puertoActivo else prefs.puertoServidorWan
             val estado = if (ServidorSigilo.estaActivo()) "Escuchando TCP :$puerto" else "Detenido"
-            txtInfoDispositivoLocal.text = "Pública: $ipPub · Local: $ipLocal · $estado"
-            txtHintPortForward.text =
+            txtInfoDispositivoLocal.text = if (esLocal) {
+                "Local: $ipLocal:$puerto · Descubrimiento LAN activo · $estado"
+            } else {
+                "Pública: $ipPub · Local: $ipLocal · $estado"
+            }
+            txtHintPortForward.text = if (esLocal) {
+                "Modo Red local: los Clientes en tu misma Wi-Fi descubrirán este Servidor automáticamente ($ipLocal:$puerto). No necesitas abrir puertos en el router."
+            } else {
                 "Configura en tu router: reenvío TCP puerto $puerto → $ipLocal:$puerto."
+            }
         } else {
             val conectados = TunelClienteSigilo.cantidadServidoresConectados()
+            val etiquetaVia = if (esLocal) "Red local" else "Internet"
             val estado = when {
                 !prefs.tunelClienteActivo -> "Túnel pausado"
-                conectados > 0 -> "Túnel activo con $conectados Servidor(es)"
+                conectados > 0 -> "Túnel activo ($etiquetaVia) con $conectados Servidor(es)"
                 db.listarServidoresActivos().isEmpty() -> "Sin Servidor vinculado"
-                else -> "Reconectando túnel saliente…"
+                else -> "Reconectando por $etiquetaVia…"
             }
             txtInfoDispositivoLocal.text = "ID: ${prefs.idDispositivoLocal.take(8)} · $estado"
-            txtEstadoTunelCliente.text = if (conectados > 0) {
-                "Túnel cifrado activo por Internet (no requiere puertos abiertos en este teléfono)."
+            txtEstadoTunelCliente.text = if (esLocal) {
+                if (conectados > 0) {
+                    "Túnel cifrado activo en red local Wi-Fi (baja latencia, sin salir a Internet)."
+                } else {
+                    "Descubre automáticamente el Servidor en tu Wi-Fi o escribe su IP local, puerto y código de 6 dígitos."
+                }
             } else {
-                "Introduce la IP pública (o dominio), el puerto definido por el Servidor y el código de 6 dígitos."
+                if (conectados > 0) {
+                    "Túnel cifrado activo por Internet (no requiere puertos abiertos en este teléfono)."
+                } else {
+                    "Introduce la IP pública (o dominio), el puerto definido por el Servidor y el código de 6 dígitos."
+                }
             }
         }
+    }
+
+    private fun cambiarModoConexion(nuevoModo: ModoConexion) {
+        if (prefs.modoConexion == nuevoModo) {
+            if (!esServidor && nuevoModo == ModoConexion.LOCAL) {
+                buscarServidoresLocalesAsync(mostrarToast = false)
+            }
+            return
+        }
+        prefs.modoConexion = nuevoModo
+        ultimoCodigoQrGenerado = ""
+        aplicarModoConexionUi()
+        actualizarInfoDispositivoLocal()
+        if (esServidor) {
+            actualizarEstadoCodigoVinculacion()
+        } else {
+            if (nuevoModo == ModoConexion.LOCAL) {
+                buscarServidoresLocalesAsync(mostrarToast = false)
+            }
+            if (prefs.tunelClienteActivo && db.listarServidoresActivos().isNotEmpty()) {
+                ejecutor.execute { TunelClienteSigilo.reconectarAhora(applicationContext) }
+            }
+            refrescarListaConfianza()
+        }
+        Toast.makeText(
+            this,
+            if (nuevoModo == ModoConexion.LOCAL) "Modo de conexión: Red local (Wi-Fi)" else "Modo de conexión: Internet",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun aplicarModoConexionUi() {
+        val esLocal = prefs.modoConexion == ModoConexion.LOCAL
+        val bgActivo = if (esServidor) R.drawable.fondo_boton_verde else R.drawable.fondo_boton
+        val bgInactivo = if (esServidor) R.drawable.fondo_boton_secundario_verde else R.drawable.fondo_boton_secundario
+        val colorInactivo = getColor(if (esServidor) R.color.verde_servidor else R.color.violeta)
+        val colorActivo = getColor(R.color.blanco)
+
+        btnModoInternet.setBackgroundResource(if (!esLocal) bgActivo else bgInactivo)
+        btnModoInternet.setTextColor(if (!esLocal) colorActivo else colorInactivo)
+        btnModoLocal.setBackgroundResource(if (esLocal) bgActivo else bgInactivo)
+        btnModoLocal.setTextColor(if (esLocal) colorActivo else colorInactivo)
+
+        if (esServidor) {
+            txtSubtituloCabecera.text = if (esLocal) {
+                "Servidor TCP · Red local (Wi-Fi)"
+            } else {
+                "Servidor directo TCP · Internet y red local"
+            }
+            txtTituloDispositivoRed.text = if (esLocal) {
+                "Servidor en red local (Wi-Fi)"
+            } else {
+                "Servidor directo en Internet"
+            }
+            bloqueHostPublicoServidor.visibility = if (esLocal) View.GONE else View.VISIBLE
+        } else {
+            txtSubtituloCabecera.text = if (esLocal) {
+                "Cliente directo · Red local (Wi-Fi)"
+            } else {
+                "Cliente directo · Internet cifrado"
+            }
+            txtTituloDispositivoRed.text = if (esLocal) {
+                "Cliente en red local (Wi-Fi)"
+            } else {
+                "Cliente directo en Internet"
+            }
+            txtTituloConectarCliente.text = if (esLocal) {
+                "Conectar con Servidor en red local"
+            } else {
+                "Conectar con Servidor por Internet"
+            }
+            edtIpPublicaServidor.hint = if (esLocal) {
+                "IP local del Servidor (o selecciónalo arriba)"
+            } else {
+                "IP pública o dominio del Servidor"
+            }
+            bloqueDescubrimientoLocalCliente.visibility = if (esLocal) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun buscarServidoresLocalesAsync(mostrarToast: Boolean) {
+        if (esServidor) return
+        btnBuscarServidoresLocales.isEnabled = false
+        btnBuscarServidoresLocales.text = "Buscando…"
+        txtEstadoDescubrimientoLocal.text = "Buscando servidores Sigilo en tu red Wi-Fi…"
+        ejecutor.execute {
+            val encontrados = DescubrimientoLocalSigilo.buscarServidoresEnRedLocal(
+                applicationContext,
+                duracionMs = 2_400L
+            ) { parciales ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        pintarServidoresDescubiertos(parciales)
+                    }
+                }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnBuscarServidoresLocales.isEnabled = true
+                btnBuscarServidoresLocales.text = "Buscar"
+                pintarServidoresDescubiertos(encontrados)
+                if (mostrarToast) {
+                    val msg = if (encontrados.isEmpty()) {
+                        "No se encontraron servidores Sigilo en la red Wi-Fi actual."
+                    } else {
+                        "Se encontró ${encontrados.size} servidor(es) en tu red local."
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                }
+                if (encontrados.isNotEmpty() && prefs.modoConexion == ModoConexion.LOCAL &&
+                    prefs.tunelClienteActivo && TunelClienteSigilo.cantidadServidoresConectados() == 0 &&
+                    db.listarServidoresActivos().isNotEmpty()
+                ) {
+                    ejecutor.execute { TunelClienteSigilo.reconectarAhora(applicationContext) }
+                }
+            }
+        }
+    }
+
+    private fun refrescarListaServidoresDescubiertos() {
+        if (esServidor || prefs.modoConexion != ModoConexion.LOCAL) return
+        pintarServidoresDescubiertos(DescubrimientoLocalSigilo.listarServidoresDescubiertos())
+    }
+
+    private fun pintarServidoresDescubiertos(lista: List<ServidorDescubiertoLocal>) {
+        contenedorServidoresLocales.removeAllViews()
+        if (lista.isEmpty()) {
+            if (!DescubrimientoLocalSigilo.estaBuscando()) {
+                txtEstadoDescubrimientoLocal.text =
+                    "No se encontraron servidores en esta Wi-Fi. Activa Sigilo Servidor en la misma red y pulsa «Buscar»."
+            }
+            return
+        }
+        txtEstadoDescubrimientoLocal.text =
+            "${lista.size} servidor(es) descubierto(s) en tu red local · Toca uno para usarlo:"
+        val density = resources.displayMetrics.density
+        val padH = (12 * density).toInt()
+        val padV = (10 * density).toInt()
+        val marginTop = (6 * density).toInt()
+
+        for (srv in lista) {
+            val yaVinculado = db.obtenerDispositivoPorIdRemoto(srv.idDispositivo) != null
+            val fila = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.fondo_tarjeta)
+                setPadding(padH, padV, padH, padV)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = marginTop }
+            }
+
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val tvNombre = TextView(this).apply {
+                text = srv.nombre
+                setTextColor(getColor(R.color.tinta))
+                textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            val tvDir = TextView(this).apply {
+                text = "${srv.ipLocal}:${srv.puerto}" + if (yaVinculado) " · Ya vinculado" else ""
+                setTextColor(getColor(if (yaVinculado) R.color.verde_ok else R.color.tinta_suave))
+                textSize = 11f
+            }
+            col.addView(tvNombre)
+            col.addView(tvDir)
+
+            val btnUsar = TextView(this).apply {
+                text = if (yaVinculado) "Conectar" else "Usar"
+                setTextColor(getColor(R.color.violeta))
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setBackgroundResource(R.drawable.fondo_pill_estado)
+                setPadding((10 * density).toInt(), (5 * density).toInt(), (10 * density).toInt(), (5 * density).toInt())
+            }
+
+            fila.addView(col)
+            fila.addView(btnUsar)
+
+            fila.setOnClickListener {
+                if (yaVinculado) {
+                    db.actualizarIpLocalDispositivo(srv.idDispositivo, srv.ipLocal, srv.puerto, srv.nombre)
+                    ejecutor.execute { TunelClienteSigilo.reconectarAhora(applicationContext) }
+                    Toast.makeText(
+                        this,
+                        "Conectando en red local con ${srv.nombre} (${srv.ipLocal}:${srv.puerto})…",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    refrescarListaConfianza()
+                } else {
+                    edtIpPublicaServidor.setText(srv.ipLocal)
+                    edtPuertoRemotoServidor.setText(srv.puerto.toString())
+                    edtCodigoVinculacionCliente.requestFocus()
+                    Toast.makeText(
+                        this,
+                        "Servidor «${srv.nombre}» seleccionado (${srv.ipLocal}:${srv.puerto}). Introduce el código de 6 dígitos.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            contenedorServidoresLocales.addView(fila)
+        }
+        aplicarCamuflajeSiCorresponde()
     }
 
     private fun actualizarInfoCacheStream() {
@@ -1176,7 +1436,13 @@ class ActividadPrincipal : Activity() {
         txtCodigoVinculacion.text = "${codigo.substring(0, 3)} ${codigo.substring(3)}"
         txtExpiraCodigo.text = "Expira en ${segs} s"
 
-        val hostAnunciado = prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
+        val esLocal = prefs.modoConexion == ModoConexion.LOCAL
+        val ipLocal = ProtocoloWan.obtenerIpLocalDispositivo()
+        val hostAnunciado = if (esLocal) {
+            if (ProtocoloWan.esIpPublicaValida(ipLocal)) ipLocal else ""
+        } else {
+            prefs.hostPublicoServidor.ifBlank { prefs.ipPublicaDetectada }
+        }
         val puerto = if (ServidorSigilo.estaActivo()) ServidorSigilo.puertoActivo else prefs.puertoServidorWan
         if (hostAnunciado.isNotBlank() && QrVinculacion.esDireccionValida(hostAnunciado)) {
             val uriQr = QrVinculacion.construirUri(hostAnunciado, puerto, codigo, prefs.nombreDispositivoLocal)
@@ -1186,19 +1452,26 @@ class ActividadPrincipal : Activity() {
                 if (bmp != null) {
                     imgQrVinculacion.setImageBitmap(bmp)
                     contenedorQrVinculacion.visibility = View.VISIBLE
-                    txtAvisoQrVinculacion.text = "QR listo: $hostAnunciado:$puerto · Escanéalo desde Sigilo Cliente"
+                    txtAvisoQrVinculacion.text = if (esLocal) {
+                        "QR local listo: $hostAnunciado:$puerto · Misma red Wi-Fi"
+                    } else {
+                        "QR Internet listo: $hostAnunciado:$puerto · Escanéalo desde Sigilo Cliente"
+                    }
                 }
             }
         } else {
             contenedorQrVinculacion.visibility = View.GONE
-            txtAvisoQrVinculacion.text =
+            txtAvisoQrVinculacion.text = if (esLocal) {
+                "Conecta este teléfono a una red Wi-Fi para generar el QR de red local."
+            } else {
                 "Pulsa «Detectar IP» o escribe tu IP pública / dominio para generar también el QR."
+            }
         }
     }
 
     private fun ejecutarVinculacionDirecta(host: String, puerto: Int, codigo: String) {
         if (host.isBlank() || !QrVinculacion.esDireccionValida(host)) {
-            Toast.makeText(this, "Introduce la IP pública o dominio del Servidor.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Introduce la IP o dominio del Servidor (o selecciónalo en red local).", Toast.LENGTH_SHORT).show()
             return
         }
         if (puerto !in 1..65535) {
@@ -1208,6 +1481,10 @@ class ActividadPrincipal : Activity() {
         if (codigo.length != 6) {
             Toast.makeText(this, "Introduce el código temporal de 6 dígitos.", Toast.LENGTH_SHORT).show()
             return
+        }
+
+        if (ProtocoloWan.esIpPrivada(host) && prefs.modoConexion != ModoConexion.LOCAL) {
+            prefs.modoConexion = ModoConexion.LOCAL
         }
 
         btnConectarServidorDirecto.isEnabled = false
@@ -1224,7 +1501,7 @@ class ActividadPrincipal : Activity() {
                 btnConectarServidorDirecto.text = "Vincular con Servidor"
                 resultado.onSuccess { srv ->
                     edtCodigoVinculacionCliente.setText("")
-                    Toast.makeText(this, "Vinculado con ${srv.nombre} (${srv.ultimaIp}:${srv.puerto}).", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Vinculado con ${srv.nombre} ($host:${srv.puerto}).", Toast.LENGTH_LONG).show()
                     refrescarTodaLaInterfaz()
                 }.onFailure { err ->
                     Toast.makeText(this, err.message ?: "No se pudo vincular con el Servidor.", Toast.LENGTH_LONG).show()
@@ -1404,8 +1681,24 @@ class ActividadPrincipal : Activity() {
                 swActivo.visibility = View.VISIBLE
                 btnRevocar.visibility = View.VISIBLE
             } else {
-                txtRol.text = "Servidor · Vinculación permanente"
-                txtDetalle.text = "${peer.ultimaIp}:${peer.puerto}"
+                val modoLocal = prefs.modoConexion == ModoConexion.LOCAL
+                txtRol.text = if (modoLocal) {
+                    "Servidor · Vinculación permanente (Red local)"
+                } else {
+                    "Servidor · Vinculación permanente (Internet)"
+                }
+                val ipMostrar = if (modoLocal) {
+                    peer.ipLocal.ifBlank { peer.ultimaIp }
+                } else {
+                    peer.ultimaIp.ifBlank { peer.ipLocal }
+                }
+                txtDetalle.text = if (modoLocal && peer.ipLocal.isNotBlank() && peer.ultimaIp.isNotBlank() && peer.ipLocal != peer.ultimaIp) {
+                    "Local: ${peer.ipLocal}:${peer.puerto} · Internet: ${peer.ultimaIp}"
+                } else if (!modoLocal && peer.ipLocal.isNotBlank() && peer.ipLocal != peer.ultimaIp) {
+                    "Internet: ${peer.ultimaIp}:${peer.puerto} · Local: ${peer.ipLocal}"
+                } else {
+                    "$ipMostrar:${peer.puerto}"
+                }
                 filaAcciones.visibility = View.GONE
                 swActivo.visibility = View.GONE
                 btnRevocar.visibility = View.GONE

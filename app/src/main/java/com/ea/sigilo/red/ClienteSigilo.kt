@@ -8,6 +8,7 @@ import com.ea.sigilo.datos.CarpetaRemotaCliente
 import com.ea.sigilo.datos.DireccionSync
 import com.ea.sigilo.datos.DispositivoConfianza
 import com.ea.sigilo.datos.EntradaRemota
+import com.ea.sigilo.datos.ModoConexion
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RolRemoto
 import com.ea.sigilo.sincronizacion.ExploradorSaf
@@ -93,7 +94,41 @@ object ClienteSigilo {
     }
 
     /**
-     * Vincula este Cliente con un Servidor remoto usando su IP pública (o dominio),
+     * Resuelve el destino TCP (host, puerto) según el modo activo del Cliente (Internet o Red local).
+     * En modo Red local prioriza la IP descubierta en LAN y sondea automáticamente si hace falta.
+     */
+    fun resolverDestinoServidor(
+        context: Context,
+        servidor: DispositivoConfianza,
+        permitirSondeoLocal: Boolean = true
+    ): Pair<String, Int> {
+        val prefs = PreferenciasSeguras(context)
+        if (prefs.modoConexion == ModoConexion.LOCAL) {
+            DescubrimientoLocalSigilo.obtenerServidorPorId(servidor.idDispositivo)?.let { desc ->
+                if (desc.ipLocal.isNotBlank()) {
+                    return desc.ipLocal to desc.puerto
+                }
+            }
+            if (servidor.ipLocal.isNotBlank()) {
+                return servidor.ipLocal.trim() to servidor.puerto
+            }
+            if (permitirSondeoLocal) {
+                DescubrimientoLocalSigilo.buscarServidorPorIdSincrono(context, servidor.idDispositivo)?.let { desc ->
+                    if (desc.ipLocal.isNotBlank()) {
+                        return desc.ipLocal to desc.puerto
+                    }
+                }
+            }
+            val respaldo = servidor.ultimaIp.trim()
+            if (respaldo.isNotBlank()) return respaldo to servidor.puerto
+            return "" to servidor.puerto
+        }
+        val hostWan = servidor.ultimaIp.trim().ifBlank { servidor.ipLocal.trim() }
+        return hostWan to servidor.puerto
+    }
+
+    /**
+     * Vincula este Cliente con un Servidor remoto (por Internet o red local) usando su IP/dominio,
      * su puerto TCP configurado y el código temporal de 6 dígitos.
      */
     fun vincularConServidor(
@@ -141,14 +176,25 @@ object ClienteSigilo {
 
             val idRemoto = respuesta.getString("idDispositivo")
             val nombreRemoto = respuesta.optString("nombre", "Servidor Sigilo")
+            val ipLocalResp = respuesta.optString("ipLocal", "").trim()
+            val hostPublicoResp = respuesta.optString("hostPublico", "").trim()
             val claveCifrada = CriptoWan.decodificarBase64(respuesta.getString("claveCompartidaCifrada"))
             val claveCompartidaBytes = CriptoWan.descifrarBloqueGcm(claveTemporal, claveCifrada)
             val claveCompartidaB64 = CriptoWan.codificarBase64(claveCompartidaBytes)
 
+            val esPrivada = ProtocoloWan.esIpPrivada(hostLimpio)
+            val ipLocalFinal = if (esPrivada) hostLimpio else ipLocalResp
+            val hostWanFinal = if (esPrivada) {
+                hostPublicoResp.ifBlank { hostLimpio }
+            } else {
+                hostLimpio
+            }
+
             val dispositivo = DispositivoConfianza(
                 idDispositivo = idRemoto,
                 nombre = nombreRemoto,
-                ultimaIp = hostLimpio,
+                ultimaIp = hostWanFinal,
+                ipLocal = ipLocalFinal,
                 puerto = puerto,
                 claveCompartidaBase64 = claveCompartidaB64,
                 rolRemoto = RolRemoto.SERVIDOR,
@@ -157,9 +203,10 @@ object ClienteSigilo {
                 ultimaConexion = System.currentTimeMillis()
             )
             BaseDatosSync.obtener(context).guardarDispositivoConfianza(dispositivo)
+            val etiquetaVia = if (esPrivada) "red local" else "Internet"
             BaseDatosSync.obtener(context).registrarEvento(
                 "RED",
-                "Vinculado por Internet con el Servidor «$nombreRemoto» ($hostLimpio:$puerto)."
+                "Vinculado por $etiquetaVia con el Servidor «$nombreRemoto» ($hostLimpio:$puerto)."
             )
             TunelClienteSigilo.iniciar(context)
             TunelClienteSigilo.sincronizarServidores(context)
@@ -195,12 +242,30 @@ object ClienteSigilo {
                 throw IllegalStateException(resp.optString("mensaje", "El dispositivo rechazó la conexión."))
             }
             val nombre = resp.optString("nombre", peer.nombre)
+            val ipLocalResp = resp.optString("ipLocal", "").trim()
+            val hostPublicoResp = resp.optString("hostPublico", "").trim()
             val db = BaseDatosSync.obtener(context)
-            db.actualizarDireccionDispositivo(peer.idDispositivo, peer.ultimaIp, peer.puerto, nombre)
+            val nuevoWan = if (peer.rolRemoto == RolRemoto.SERVIDOR &&
+                hostPublicoResp.isNotBlank() &&
+                (peer.ultimaIp.isBlank() || ProtocoloWan.esIpPrivada(peer.ultimaIp))
+            ) {
+                hostPublicoResp
+            } else {
+                peer.ultimaIp
+            }
+            db.actualizarDireccionDispositivo(
+                peer.idDispositivo,
+                nuevoWan,
+                peer.puerto,
+                nombre,
+                ipLocal = ipLocalResp.ifBlank { null }
+            )
             db.marcarUltimaConexionDispositivo(peer.idDispositivo)
             GestorVinculacion.registrarEstadoConexion(peer.idDispositivo, true)
             if (peer.rolRemoto == RolRemoto.SERVIDOR) {
-                "Conectado con $nombre (${peer.ultimaIp}:${peer.puerto})"
+                val (hostUsado, puertoUsado) = resolverDestinoServidor(context, peer, permitirSondeoLocal = false)
+                val via = if (PreferenciasSeguras(context).modoConexion == ModoConexion.LOCAL) "Local" else "Internet"
+                "Conectado ($via) con $nombre ($hostUsado:$puertoUsado)"
             } else {
                 "Túnel activo con $nombre (${peer.ultimaIp.ifBlank { "Internet" }})"
             }
@@ -272,6 +337,11 @@ object ClienteSigilo {
         val flujoLocal = abrirEntrada()
             ?: throw IllegalStateException("No se pudo leer el archivo local '$rutaRelativa'.")
 
+        val (hostDestino, puertoDestino) = resolverDestinoServidor(context, servidor, permitirSondeoLocal = true)
+        require(hostDestino.isNotBlank() && puertoDestino in 1..65535) {
+            "No se encontró la dirección del Servidor en el modo de conexión activo."
+        }
+
         flujoLocal.use { input ->
             val socket = Socket()
             socketTransferenciaActivo = socket
@@ -279,7 +349,7 @@ object ClienteSigilo {
                 socket.use { s ->
                     if (estaCancelado()) throw TransferenciaCanceladaException()
                     s.tcpNoDelay = true
-                    s.connect(InetSocketAddress(servidor.ultimaIp.trim(), servidor.puerto), TIMEOUT_CONEXION_WAN_MS)
+                    s.connect(InetSocketAddress(hostDestino, puertoDestino), TIMEOUT_CONEXION_WAN_MS)
                     s.soTimeout = TIMEOUT_LECTURA_WAN_MS
 
                     val salida = DataOutputStream(BufferedOutputStream(s.getOutputStream()))
@@ -759,9 +829,13 @@ object ClienteSigilo {
         val nonce = CriptoWan.codificarBase64(CriptoWan.generarBytesAleatorios(12))
         val firma = CriptoWan.calcularHmac(claveBytes, "PING|${prefs.idDispositivoLocal}|$ts|$nonce|")
 
+        val (hostDestino, puertoDestino) = resolverDestinoServidor(context, servidor, permitirSondeoLocal = true)
+        require(hostDestino.isNotBlank() && puertoDestino in 1..65535) {
+            "No se encontró el Servidor en la red actual."
+        }
         Socket().use { socket ->
             socket.tcpNoDelay = true
-            socket.connect(InetSocketAddress(servidor.ultimaIp.trim(), servidor.puerto), timeoutMs)
+            socket.connect(InetSocketAddress(hostDestino, puertoDestino), timeoutMs)
             socket.soTimeout = timeoutMs
 
             val salida = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
