@@ -2185,7 +2185,10 @@ class ActividadPrincipal : Activity() {
             intentarCompletarVinculacionTailscalePendiente(st)
         }
 
-        val firmaPeers = "${st.estado}|${st.peers.joinToString(";") { "${it.ip}:${it.nombre}:${it.enLinea}" }}"
+        val firmaServidores = db.listarServidoresActivos().joinToString(",") {
+            "${it.idDispositivo}:${it.ipTailscale}:${TunelClienteSigilo.estaConectadoAServidor(it.idDispositivo)}"
+        }
+        val firmaPeers = "${st.estado}|$firmaServidores|${st.peers.joinToString(";") { "${it.ip}:${it.nombre}:${it.enLinea}" }}"
         if (firmaPeers == ultimaFirmaPeersTailscale) return
         ultimaFirmaPeersTailscale = firmaPeers
         pintarPeersTailscale(st)
@@ -2233,6 +2236,8 @@ class ActividadPrincipal : Activity() {
             val srvCoincide = servidoresVinculados.firstOrNull {
                 it.ipTailscale == peer.ip || it.ultimaIp == peer.ip
             }
+            val conectadoATunel = srvCoincide != null &&
+                TunelClienteSigilo.estaConectadoAServidor(srvCoincide.idDispositivo)
             val fila = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
@@ -2266,11 +2271,17 @@ class ActividadPrincipal : Activity() {
             col.addView(tvIp)
 
             val btnUsar = TextView(this).apply {
-                text = if (srvCoincide != null) "Conectar" else "Usar"
-                setTextColor(getColor(R.color.violeta))
+                text = when {
+                    conectadoATunel -> "Conectado"
+                    srvCoincide != null -> "Conectar"
+                    else -> "Usar"
+                }
+                setTextColor(getColor(if (conectadoATunel) R.color.verde_ok else R.color.violeta))
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setBackgroundResource(R.drawable.fondo_pill_estado)
+                setBackgroundResource(
+                    if (conectadoATunel) R.drawable.fondo_pill_estado_verde else R.drawable.fondo_pill_estado
+                )
                 setPadding((10 * density).toInt(), (5 * density).toInt(), (10 * density).toInt(), (5 * density).toInt())
             }
 
@@ -2278,7 +2289,13 @@ class ActividadPrincipal : Activity() {
             fila.addView(btnUsar)
 
             fila.setOnClickListener {
-                if (srvCoincide != null) {
+                if (conectadoATunel && srvCoincide != null) {
+                    Toast.makeText(
+                        this,
+                        "Ya conectado por Tailscale con ${srvCoincide.nombre} (${peer.ip}).",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else if (srvCoincide != null) {
                     db.actualizarIpTailscaleDispositivo(srvCoincide.idDispositivo, peer.ip)
                     ejecutor.execute { TunelClienteSigilo.reconectarAhora(applicationContext) }
                     Toast.makeText(this, "Conectando por Tailscale con ${srvCoincide.nombre} (${peer.ip})…", Toast.LENGTH_SHORT).show()
