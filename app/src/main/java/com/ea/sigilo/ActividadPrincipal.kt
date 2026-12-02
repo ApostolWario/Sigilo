@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -178,6 +180,8 @@ class ActividadPrincipal : Activity() {
     private lateinit var btnConectarTailscaleServidor: Button
     private lateinit var btnCerrarSesionTailscaleServidor: Button
     private lateinit var btnAbrirLoginTailscaleServidor: Button
+    private lateinit var btnAbrirConsolaOAuthTailscale: Button
+    private lateinit var btnCopiarTagAclTailscale: Button
     private lateinit var edtTailscaleOAuthClientIdServidor: EditText
     private lateinit var edtTailscaleOAuthClientSecretServidor: EditText
     private lateinit var edtTailscaleOAuthTagServidor: EditText
@@ -267,6 +271,16 @@ class ActividadPrincipal : Activity() {
     @Volatile
     private var consultandoTailscale: Boolean = false
     private var ultimaFirmaPeersTailscale: String = ""
+
+    private data class VinculacionTailscalePendiente(
+        val hostTailscale: String,
+        val puerto: Int,
+        val codigo: String,
+        val creadaEnMs: Long = System.currentTimeMillis()
+    )
+
+    private var vinculacionTailscalePendiente: VinculacionTailscalePendiente? = null
+    private var completandoVinculacionPendiente: Boolean = false
 
     private val receptorActualizaciones = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -428,6 +442,9 @@ class ActividadPrincipal : Activity() {
         }
         actualizarExclusionRecientes()
         refrescarTodaLaInterfaz()
+        if (!esServidor && vinculacionTailscalePendiente != null) {
+            sondearEstadoTailscaleAsync(iniciarSiHabilitado = false)
+        }
         handler.removeCallbacks(refrescoPeriodico)
         handler.post(refrescoPeriodico)
     }
@@ -613,6 +630,8 @@ class ActividadPrincipal : Activity() {
         btnConectarTailscaleServidor = findViewById(R.id.btnConectarTailscaleServidor)
         btnCerrarSesionTailscaleServidor = findViewById(R.id.btnCerrarSesionTailscaleServidor)
         btnAbrirLoginTailscaleServidor = findViewById(R.id.btnAbrirLoginTailscaleServidor)
+        btnAbrirConsolaOAuthTailscale = findViewById(R.id.btnAbrirConsolaOAuthTailscale)
+        btnCopiarTagAclTailscale = findViewById(R.id.btnCopiarTagAclTailscale)
         edtTailscaleOAuthClientIdServidor = findViewById(R.id.edtTailscaleOAuthClientIdServidor)
         edtTailscaleOAuthClientSecretServidor = findViewById(R.id.edtTailscaleOAuthClientSecretServidor)
         edtTailscaleOAuthTagServidor = findViewById(R.id.edtTailscaleOAuthTagServidor)
@@ -1008,10 +1027,53 @@ class ActividadPrincipal : Activity() {
                 .show()
         }
 
+        btnAbrirConsolaOAuthTailscale.setOnClickListener {
+            SesionBloqueo.iniciarFlujoExterno()
+            val url = "https://login.tailscale.com/admin/settings/oauth"
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Abre en tu navegador: $url", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        btnCopiarTagAclTailscale.setOnClickListener {
+            val tag = PreferenciasSeguras.normalizarTagTailscale(
+                edtTailscaleOAuthTagServidor.text.toString()
+            )
+            edtTailscaleOAuthTagServidor.setText(tag)
+            val snippet = "\"tagOwners\": {\n  \"$tag\": [\"autogroup:admin\"]\n}"
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("Tailscale ACL tagOwners", snippet))
+            AlertDialog.Builder(this)
+                .setTitle("Bloque ACL copiado ($tag)")
+                .setMessage(
+                    "Se ha copiado al portapapeles:\n\n$snippet\n\n" +
+                        "Pégalo en Tailscale Admin → Access Controls (JSON) si aún no tienes declarado «$tag», " +
+                        "y luego crea el OAuth Client con permisos:\n• devices:core (Write)\n• auth_keys (Write)\n• Tag: $tag"
+                )
+                .setPositiveButton("Abrir Access Controls") { _, _ ->
+                    SesionBloqueo.iniciarFlujoExterno()
+                    val urlAcl = "https://login.tailscale.com/admin/acls/file"
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlAcl)))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Abre en tu navegador: $urlAcl", Toast.LENGTH_LONG).show()
+                    }
+                }
+                .setNegativeButton("Cerrar", null)
+                .show()
+        }
+
         btnGuardarOAuthTailscaleServidor.setOnClickListener {
             val idEscrito = edtTailscaleOAuthClientIdServidor.text.toString().trim()
             val secretEscrito = edtTailscaleOAuthClientSecretServidor.text.toString().trim()
             val tagEscrito = edtTailscaleOAuthTagServidor.text.toString().trim()
+            val hostEscrito = edtTailscaleHostnameServidor.text.toString().trim()
+            if (hostEscrito.isNotEmpty()) {
+                prefs.tailscaleHostname = hostEscrito
+                edtTailscaleHostnameServidor.setText(prefs.tailscaleHostname)
+            }
 
             prefs.tailscaleOAuthTag = tagEscrito
             edtTailscaleOAuthTagServidor.setText(prefs.tailscaleOAuthTag)
@@ -1038,27 +1100,83 @@ class ActividadPrincipal : Activity() {
 
             ApiTailscaleServidor.limpiarCacheOAuth()
             btnGuardarOAuthTailscaleServidor.isEnabled = false
-            btnGuardarOAuthTailscaleServidor.text = "Comprobando…"
-            txtEstadoOAuthTailscaleServidor.text = "Autenticando OAuth contra api.tailscale.com…"
+            btnGuardarOAuthTailscaleServidor.text = "Conectando…"
+            txtEstadoOAuthTailscaleServidor.text = "Verificando OAuth contra api.tailscale.com…"
             txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.tinta_suave))
             ejecutor.execute {
                 val res = try {
                     val total = ApiTailscaleServidor.verificarOAuth(clientId, clientSecret)
-                    Result.success(total)
+                    var estadoTs = PuenteTailscaleSigilo.estadoActual
+                    var avisoAutoConectar = ""
+                    if (!estadoTs.estaConectado) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                txtEstadoOAuthTailscaleServidor.text =
+                                    "OAuth verificado ($total nodos) · Conectando Servidor a Tailscale…"
+                            }
+                        }
+                        try {
+                            estadoTs = PuenteTailscaleSigilo.iniciar(
+                                context = applicationContext,
+                                authKeyOpcional = "",
+                                forzarReinicio = true
+                            )
+                            if (ServidorSigilo.estaActivo() && ServidorSigilo.puertoActivo > 0) {
+                                PuenteTailscaleSigilo.configurarEscuchaServidor(
+                                    applicationContext,
+                                    ServidorSigilo.puertoActivo
+                                )
+                            }
+                            val limiteMs = System.currentTimeMillis() + 15_000L
+                            while (!estadoTs.estaConectado && System.currentTimeMillis() < limiteMs) {
+                                Thread.sleep(600L)
+                                estadoTs = PuenteTailscaleSigilo.consultarEstado(
+                                    applicationContext,
+                                    iniciarSiHabilitado = false
+                                )
+                            }
+                        } catch (e: Exception) {
+                            avisoAutoConectar = e.message ?: "No se pudo conectar el nodo automáticamente."
+                        }
+                    }
+                    Result.success(Triple(total, estadoTs, avisoAutoConectar))
                 } catch (e: Exception) {
                     Result.failure(e)
                 }
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     btnGuardarOAuthTailscaleServidor.isEnabled = true
-                    btnGuardarOAuthTailscaleServidor.text = "Guardar y comprobar OAuth"
+                    btnGuardarOAuthTailscaleServidor.text = "Guardar y conectar OAuth"
                     btnBorrarOAuthTailscaleServidor.visibility =
                         if (ApiTailscaleServidor.tieneCredencialesAdmin(prefs)) View.VISIBLE else View.GONE
-                    res.onSuccess { total ->
-                        val msg = "OAuth activo (sin caducidad) · $total dispositivo(s) en tu tailnet · Tag: ${prefs.tailscaleOAuthTag}."
-                        txtEstadoOAuthTailscaleServidor.text = msg
-                        txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
-                        Toast.makeText(this, "OAuth Tailscale verificado ($total nodos).", Toast.LENGTH_LONG).show()
+                    res.onSuccess { (total, estadoTs, avisoAuto) ->
+                        pintarEstadoTailscaleServidor(estadoTs)
+                        actualizarInfoDispositivoLocal()
+                        actualizarEstadoCodigoVinculacion()
+                        when {
+                            avisoAuto.isNotBlank() -> {
+                                txtEstadoOAuthTailscaleServidor.text =
+                                    "OAuth verificado ($total nodos), pero falló la auto-conexión: $avisoAuto"
+                                txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.rojo_alerta))
+                                Toast.makeText(this, avisoAuto, Toast.LENGTH_LONG).show()
+                            }
+                            estadoTs.estaConectado -> {
+                                txtEstadoOAuthTailscaleServidor.text =
+                                    "OAuth activo (sin caducidad) · Servidor en línea (${estadoTs.ipTailscale}) · Tag: ${prefs.tailscaleOAuthTag}."
+                                txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
+                                Toast.makeText(
+                                    this,
+                                    "OAuth y Servidor conectados (${estadoTs.ipTailscale}). QR automático listo.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            else -> {
+                                txtEstadoOAuthTailscaleServidor.text =
+                                    "OAuth activo (sin caducidad) · $total nodo(s) · Conectando Servidor en segundo plano…"
+                                txtEstadoOAuthTailscaleServidor.setTextColor(getColor(R.color.verde_ok))
+                                Toast.makeText(this, "OAuth verificado ($total nodos). Conectando Servidor…", Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }.onFailure { err ->
                         val msg = err.message ?: "No se pudo validar el OAuth Client."
                         txtEstadoOAuthTailscaleServidor.text = msg
@@ -1160,6 +1278,8 @@ class ActividadPrincipal : Activity() {
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
                             edtTailscaleAuthKeyCliente.text?.clear()
+                            vinculacionTailscalePendiente = null
+                            completandoVinculacionPendiente = false
                             actualizarPistasTokensProtegidos()
                             ultimaFirmaPeersTailscale = ""
                             pintarEstadoTailscaleCliente(st)
@@ -2046,10 +2166,34 @@ class ActividadPrincipal : Activity() {
             if (st.estaConectado || prefs.tailscaleHabilitado) View.VISIBLE else View.GONE
         btnConectarTailscaleCliente.text = if (st.estaConectado) "Reconectar" else "Conectar Tailscale"
 
+        if (!st.estaConectado && vinculacionTailscalePendiente != null) {
+            txtEstadoTunelCliente.text =
+                "Esperando inicio de sesión en Tailscale… Al volver se completará la vinculación automáticamente."
+        } else if (st.estaConectado) {
+            intentarCompletarVinculacionTailscalePendiente(st)
+        }
+
         val firmaPeers = "${st.estado}|${st.peers.joinToString(";") { "${it.ip}:${it.nombre}:${it.enLinea}" }}"
         if (firmaPeers == ultimaFirmaPeersTailscale) return
         ultimaFirmaPeersTailscale = firmaPeers
         pintarPeersTailscale(st)
+    }
+
+    private fun intentarCompletarVinculacionTailscalePendiente(st: EstadoTailscale) {
+        if (esServidor || !st.estaConectado || completandoVinculacionPendiente) return
+        val pendiente = vinculacionTailscalePendiente ?: return
+        vinculacionTailscalePendiente = null
+        if (System.currentTimeMillis() - pendiente.creadaEnMs > 240_000L) {
+            Toast.makeText(
+                this,
+                "Tailscale conectado. El código QR anterior expiró; escanea un QR nuevo.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        completandoVinculacionPendiente = true
+        Toast.makeText(this, "Tailscale conectado. Completando vinculación con el Servidor…", Toast.LENGTH_SHORT).show()
+        ejecutarVinculacionTailscale(pendiente.hostTailscale, pendiente.puerto, pendiente.codigo)
     }
 
     private fun pintarPeersTailscale(st: EstadoTailscale) {
@@ -2185,53 +2329,115 @@ class ActividadPrincipal : Activity() {
         }
 
         btnConectarServidorDirecto.isEnabled = false
-        btnConectarServidorDirecto.text = if (authKeyEfimeraQr.isNotBlank() && !PuenteTailscaleSigilo.estaConectado()) {
+        btnConectarServidorDirecto.text = if (!PuenteTailscaleSigilo.estaConectado()) {
             "Autenticando Tailscale…"
         } else {
             "Vinculando por Tailscale…"
         }
         ejecutor.execute {
-            val resultado = try {
-                if (authKeyEfimeraQr.isNotBlank() && !PuenteTailscaleSigilo.estaConectado()) {
-                    // La Auth Key del QR es de un solo uso (10 min): NO se guarda en preferencias.
-                    PuenteTailscaleSigilo.iniciar(
-                        context = applicationContext,
-                        authKeyOpcional = authKeyEfimeraQr,
-                        forzarReinicio = true
-                    )
-                    val limiteMs = System.currentTimeMillis() + 22_000L
-                    var st = PuenteTailscaleSigilo.estadoActual
-                    while (!st.estaConectado && System.currentTimeMillis() < limiteMs) {
-                        Thread.sleep(800L)
-                        st = PuenteTailscaleSigilo.consultarEstado(applicationContext, iniciarSiHabilitado = false)
-                    }
-                    if (!st.estaConectado) {
-                        throw IllegalStateException(
-                            st.ultimoError.ifBlank {
-                                "No se pudo completar la autenticación automática de Tailscale con el QR."
-                            }
+            var esperandoLoginWeb = false
+            var urlLoginWeb = ""
+            var estadoLoginWeb: EstadoTailscale? = null
+            val resultado: Result<DispositivoConfianza?> = try {
+                if (!PuenteTailscaleSigilo.estaConectado()) {
+                    if (authKeyEfimeraQr.isNotBlank()) {
+                        // Flujo OAuth (1 paso): Auth Key efímera de un solo uso (10 min), NO se guarda en prefs.
+                        PuenteTailscaleSigilo.iniciar(
+                            context = applicationContext,
+                            authKeyOpcional = authKeyEfimeraQr,
+                            forzarReinicio = true
                         )
+                        val limiteMs = System.currentTimeMillis() + 22_000L
+                        var st = PuenteTailscaleSigilo.estadoActual
+                        while (!st.estaConectado && System.currentTimeMillis() < limiteMs) {
+                            Thread.sleep(800L)
+                            st = PuenteTailscaleSigilo.consultarEstado(applicationContext, iniciarSiHabilitado = false)
+                        }
+                        if (!st.estaConectado) {
+                            throw IllegalStateException(
+                                st.ultimoError.ifBlank {
+                                    "No se pudo completar la autenticación automática de Tailscale con el QR."
+                                }
+                            )
+                        }
+                    } else {
+                        // Flujo sin OAuth: arranca tsnet; si tiene sesión guardada conecta solo,
+                        // y si requiere login abre automáticamente el navegador y reanuda al volver.
+                        vinculacionTailscalePendiente = VinculacionTailscalePendiente(
+                            hostTailscale = hostTailscale,
+                            puerto = puerto,
+                            codigo = codigo
+                        )
+                        var st = PuenteTailscaleSigilo.iniciar(
+                            context = applicationContext,
+                            authKeyOpcional = "",
+                            forzarReinicio = false
+                        )
+                        val limiteMs = System.currentTimeMillis() + 12_000L
+                        while (!st.estaConectado && st.authUrl.isBlank() && System.currentTimeMillis() < limiteMs) {
+                            Thread.sleep(500L)
+                            st = PuenteTailscaleSigilo.consultarEstado(applicationContext, iniciarSiHabilitado = false)
+                        }
+                        if (st.estaConectado) {
+                            vinculacionTailscalePendiente = null
+                        } else if (st.authUrl.isNotBlank()) {
+                            esperandoLoginWeb = true
+                            urlLoginWeb = st.authUrl
+                            estadoLoginWeb = st
+                        } else {
+                            vinculacionTailscalePendiente = null
+                            throw IllegalStateException(
+                                st.ultimoError.ifBlank {
+                                    "Tailscale no pudo iniciar sesión. Intenta conectar tu cuenta Tailscale arriba."
+                                }
+                            )
+                        }
                     }
-                    runOnUiThread {
-                        if (!isFinishing && !isDestroyed) {
-                            btnConectarServidorDirecto.text = "Vinculando por Tailscale…"
+                    if (!esperandoLoginWeb) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                btnConectarServidorDirecto.text = "Vinculando por Tailscale…"
+                            }
                         }
                     }
                 }
-                val srv = ClienteSigilo.vincularConServidorViaTailscale(
-                    context = applicationContext,
-                    hostTailscale = hostTailscale,
-                    puerto = puerto,
-                    codigo6Digitos = codigo
-                )
-                Result.success(srv)
+                if (esperandoLoginWeb) {
+                    Result.success(null)
+                } else {
+                    val srv = ClienteSigilo.vincularConServidorViaTailscale(
+                        context = applicationContext,
+                        hostTailscale = hostTailscale,
+                        puerto = puerto,
+                        codigo6Digitos = codigo
+                    )
+                    Result.success(srv)
+                }
             } catch (e: Exception) {
                 Result.failure(e)
             }
             runOnUiThread {
+                completandoVinculacionPendiente = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 btnConectarServidorDirecto.isEnabled = true
                 btnConectarServidorDirecto.text = "Vincular con Servidor"
+                if (esperandoLoginWeb && urlLoginWeb.isNotBlank()) {
+                    estadoLoginWeb?.let { pintarEstadoTailscaleCliente(it) }
+                    Toast.makeText(
+                        this,
+                        "Inicia sesión en Tailscale en el navegador; al volver se completará la vinculación automáticamente.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    SesionBloqueo.iniciarFlujoExterno()
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlLoginWeb)))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Pulsa el botón verde para abrir el login de Tailscale.", Toast.LENGTH_LONG).show()
+                    }
+                    return@runOnUiThread
+                }
                 resultado.onSuccess { srv ->
+                    if (srv == null) return@onSuccess
+                    vinculacionTailscalePendiente = null
                     edtCodigoVinculacionCliente.setText("")
                     Toast.makeText(
                         this,

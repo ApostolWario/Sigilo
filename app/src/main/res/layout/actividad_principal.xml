@@ -939,10 +939,44 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="12dp"
-                                android:text="OAuth Client Tailscale (sin caducidad · QR automático y borrado de hosts):"
+                                android:text="OAuth Client Tailscale (1 sola vez · sin caducidad · QR automático):"
                                 android:textColor="@color/tinta"
                                 android:textSize="12.5sp"
                                 android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <Button
+                                    android:id="@+id/btnAbrirConsolaOAuthTailscale"
+                                    android:layout_width="0dp"
+                                    android:layout_height="36dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_boton_secundario_verde"
+                                    android:text="Abrir Tailscale Admin (OAuth)"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="11.5sp"
+                                    android:textStyle="bold" />
+
+                                <Button
+                                    android:id="@+id/btnCopiarTagAclTailscale"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="36dp"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/fondo_boton_secundario_verde"
+                                    android:paddingStart="10dp"
+                                    android:paddingEnd="10dp"
+                                    android:text="Copiar ACL tag"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="11.5sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
 
                             <EditText
                                 android:id="@+id/edtTailscaleOAuthClientIdServidor"
@@ -997,10 +1031,10 @@
                                     android:layout_width="0dp"
                                     android:layout_height="38dp"
                                     android:layout_weight="1"
-                                    android:background="@drawable/fondo_boton_secundario_verde"
-                                    android:text="Guardar y comprobar OAuth"
+                                    android:background="@drawable/fondo_boton_verde"
+                                    android:text="Guardar y conectar OAuth"
                                     android:textAllCaps="false"
-                                    android:textColor="@color/verde_servidor"
+                                    android:textColor="@color/blanco"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
 
@@ -1025,7 +1059,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
-                                android:text="Crea un OAuth Client en Tailscale Admin → Settings → OAuth clients con permisos devices:core (Write) + auth_keys (Write) y el tag tag:sigilo (no caduca nunca)."
+                                android:text="Configúralo una vez (permisos devices:core + auth_keys en Write y tag tag:sigilo): el Servidor se conecta solo y cada QR autentica al Cliente en 1 paso."
                                 android:textColor="@color/tinta_suave"
                                 android:textSize="11.5sp" />
                         </LinearLayout>
