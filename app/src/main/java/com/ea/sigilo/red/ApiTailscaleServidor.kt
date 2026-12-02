@@ -236,9 +236,25 @@ object ApiTailscaleServidor {
         require(token.isNotEmpty()) { "Introduce un API Token de Tailscale válido." }
         return solicitarAuthKeyEfimera(
             bearerToken = token,
-            descripcion = "Sigilo (${hostname.take(32)})",
+            descripcion = "Sigilo ${hostname.take(32)}",
             tags = emptyList()
         )
+    }
+
+    private fun sanitizarDescripcionClave(raw: String): String {
+        val sb = StringBuilder()
+        for (c in raw) {
+            if ((c in 'a'..'z') || (c in 'A'..'Z') || (c in '0'..'9') || c == ' ' || c == '-') {
+                sb.append(c)
+            } else {
+                sb.append(' ')
+            }
+        }
+        return sb.toString()
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(48)
+            .ifEmpty { "Sigilo" }
     }
 
     private fun solicitarAuthKeyEfimera(
@@ -262,7 +278,7 @@ object ApiTailscaleServidor {
         val body = JSONObject()
             .put("capabilities", capabilitiesObj)
             .put("expirySeconds", 600)
-            .put("description", descripcion.take(48))
+            .put("description", sanitizarDescripcionClave(descripcion))
             .toString()
 
         val (codigo, cuerpo) = ejecutarHttp(

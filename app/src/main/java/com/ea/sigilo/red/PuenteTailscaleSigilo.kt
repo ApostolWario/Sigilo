@@ -119,7 +119,7 @@ object PuenteTailscaleSigilo {
                 try {
                     ApiTailscaleServidor.generarAuthKeyDesdeOAuth(
                         prefs = prefs,
-                        descripcion = "Sigilo Servidor (${prefs.tailscaleHostname})"
+                        descripcion = "Sigilo Servidor ${prefs.tailscaleHostname}"
                     )
                 } catch (e: Exception) {
                     val err = e.message ?: "No se pudo autenticar el Servidor con OAuth Tailscale."

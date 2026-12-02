@@ -1985,7 +1985,7 @@ class ActividadPrincipal : Activity() {
                     Result.success(
                         ApiTailscaleServidor.generarAuthKeyDesdeOAuth(
                             prefs = prefs,
-                            descripcion = "Sigilo QR ($codigo)"
+                            descripcion = "Sigilo QR $codigo"
                         )
                     )
                 } catch (e: Exception) {
