@@ -62,6 +62,8 @@ class CanalDatosAdjunto(
  */
 object ServidorSigilo {
 
+    const val CARPETA_RAIZ_SERVIDOR = "Sigilo Server"
+
     private const val TIMEOUT_SO_NORMAL_MS = 90_000
     private const val TIMEOUT_SO_TUNEL_MS = 65_000
     private const val TIMEOUT_CANAL_DATOS_MS = 25_000L
@@ -174,6 +176,12 @@ object ServidorSigilo {
             }
         }
 
+        if (prefs.uriCarpetaRecepcion.isBlank()) {
+            try {
+                obtenerRaizRecepcionPorDefecto(appCtx)
+            } catch (_: Exception) {
+            }
+        }
         BaseDatosSync.obtener(appCtx).registrarEvento(
             "RED",
             "Servidor Sigilo escuchando en el puerto TCP $puertoActivo (Internet y red local)."
@@ -850,10 +858,16 @@ object ServidorSigilo {
         if (GestorPermisosAlmacenamiento.tienePermisoCompleto(context)) {
             val externo = Environment.getExternalStorageDirectory()
             if (externo != null && (externo.exists() || externo.mkdirs())) {
-                return externo
+                val raizSigilo = File(externo, CARPETA_RAIZ_SERVIDOR)
+                if (raizSigilo.exists() || raizSigilo.mkdirs()) {
+                    return raizSigilo
+                }
             }
         }
-        return context.getExternalFilesDir("Recibidos") ?: File(context.filesDir, "Recibidos")
+        val privada = context.getExternalFilesDir(CARPETA_RAIZ_SERVIDOR)
+            ?: File(context.filesDir, CARPETA_RAIZ_SERVIDOR)
+        if (!privada.exists()) privada.mkdirs()
+        return privada
     }
 
     fun asegurarCarpetaRecepcionCliente(context: Context, nombreCliente: String): File? {

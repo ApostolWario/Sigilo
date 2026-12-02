@@ -625,7 +625,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Concédelo para guardar descargas y archivos recibidos directamente en /storage/emulated/0/&lt;nombre_cliente&gt;/."
+                        android:text="Concédelo para guardar descargas y archivos recibidos directamente en /storage/emulated/0/Sigilo Server/&lt;nombre_cliente&gt;/."
                         android:textColor="@color/tinta_suave"
                         android:textSize="12sp" />
 
@@ -928,7 +928,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:text="Carpeta de recepción: /storage/emulated/0/&lt;nombre_cliente&gt;/"
+                            android:text="Carpeta de recepción: /storage/emulated/0/Sigilo Server/&lt;nombre_cliente&gt;/"
                             android:textColor="@color/tinta_suave"
                             android:textSize="12sp" />
 

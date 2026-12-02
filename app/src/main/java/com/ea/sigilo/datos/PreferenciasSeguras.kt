@@ -97,8 +97,8 @@ class PreferenciasSeguras(context: Context) {
         set(value) = prefs.edit().putString(CLAVE_URI_RECEPCION, value).apply()
 
     var nombreCarpetaRecepcion: String
-        get() = prefs.getString(CLAVE_NOMBRE_RECEPCION, "/storage/emulated/0/<nombre_cliente>/")
-            ?: "/storage/emulated/0/<nombre_cliente>/"
+        get() = prefs.getString(CLAVE_NOMBRE_RECEPCION, "/storage/emulated/0/Sigilo Server/<nombre_cliente>/")
+            ?: "/storage/emulated/0/Sigilo Server/<nombre_cliente>/"
         set(value) = prefs.edit().putString(CLAVE_NOMBRE_RECEPCION, value).apply()
 
     // --- PIN y seguridad (exclusivo APK Cliente) ---
