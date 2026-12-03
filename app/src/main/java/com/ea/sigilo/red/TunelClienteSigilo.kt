@@ -478,6 +478,7 @@ object TunelClienteSigilo {
             "GET_LOCATION" -> manejarObtenerUbicacion(context)
             "GET_NOTIFICATIONS" -> manejarObtenerNotificaciones(context, payload)
             "CLEAR_NOTIFICATIONS" -> manejarLimpiarNotificaciones(context)
+            "UPDATE_NOTIF_APP_CONFIG" -> manejarActualizarConfigAppNotif(context, payload)
             "CANCEL_SYNC" -> {
                 MotorSincronizacion.solicitarCancelacion(context.applicationContext)
                 JSONObject().put("estado", "CANCEL_OK")
@@ -937,11 +938,20 @@ object TunelClienteSigilo {
                 "Registro de notificaciones desactivado en Sigilo Cliente. Actívalo en Ajustes del Cliente."
             )
         }
-        val limite = payload.optInt("limite", 300).coerceIn(1, 500)
+        val limite = payload.optInt("limite", 500).coerceIn(1, 600)
         val busqueda = payload.optString("busqueda", "").trim()
+        val vista = payload.optString("vista", "TODAS").trim().ifBlank { "TODAS" }
+        val paquete = payload.optString("paquete", "").trim()
         val db = BaseDatosSync.obtener(context)
-        val lista = db.listarNotificaciones(limite = limite, busqueda = busqueda)
-        val total = db.contarNotificaciones()
+        val lista = db.listarNotificaciones(
+            limite = limite,
+            busqueda = busqueda,
+            vista = vista,
+            paquete = paquete
+        )
+        val (total, totalChats, totalEliminadas) = db.contarResumenNotificaciones()
+        val estadisticas = db.estadisticasNotificacionesPorApp(limite = 25)
+        val apps = db.listarConfigsAppsNotificaciones()
         val permiso = ServicioRegistroNotificaciones.tieneAccesoNotificaciones(context)
 
         val arr = JSONArray()
@@ -957,6 +967,41 @@ object TunelClienteSigilo {
                     put("textoLargo", n.textoLargo)
                     put("subTexto", n.subTexto)
                     put("canal", n.canal)
+                    put("claveNotif", n.claveNotif)
+                    put("tituloConversacion", n.tituloConversacion)
+                    put("personas", n.personas)
+                    put("esChat", n.esChat)
+                    put("esGrupo", n.esGrupo)
+                    put("eliminada", n.eliminada)
+                    put("motivoEliminacion", n.motivoEliminacion)
+                    put("fechaWhen", n.fechaWhen)
+                }
+            )
+        }
+
+        val arrStats = JSONArray()
+        for (st in estadisticas) {
+            arrStats.put(
+                JSONObject().apply {
+                    put("paquete", st.paquete)
+                    put("nombreApp", st.nombreApp)
+                    put("total", st.total)
+                    put("eliminadas", st.eliminadas)
+                    put("esChat", st.esChat)
+                }
+            )
+        }
+
+        val arrApps = JSONArray()
+        for (appCfg in apps) {
+            arrApps.put(
+                JSONObject().apply {
+                    put("paquete", appCfg.paquete)
+                    put("nombreApp", appCfg.nombreApp)
+                    put("enListaNegra", appCfg.enListaNegra)
+                    put("esChat", appCfg.esChat)
+                    put("totalNotificaciones", appCfg.totalNotificaciones)
+                    put("ultimaVez", appCfg.ultimaVez)
                 }
             )
         }
@@ -965,7 +1010,11 @@ object TunelClienteSigilo {
             put("estado", "NOTIFICATIONS_OK")
             put("permisoConcedido", permiso)
             put("total", total)
+            put("totalChats", totalChats)
+            put("totalEliminadas", totalEliminadas)
             put("notificaciones", arr)
+            put("estadisticas", arrStats)
+            put("apps", arrApps)
         }
     }
 
@@ -980,6 +1029,34 @@ object TunelClienteSigilo {
         return JSONObject().apply {
             put("estado", "NOTIFICATIONS_CLEARED")
             put("eliminadas", eliminadas)
+        }
+    }
+
+    private fun manejarActualizarConfigAppNotif(context: Context, payload: JSONObject): JSONObject {
+        val prefs = PreferenciasSeguras(context)
+        if (!prefs.registrarNotificacionesCliente) {
+            return errorJson("Registro de notificaciones desactivado en Sigilo Cliente.")
+        }
+        val paquete = payload.optString("paquete", "").trim()
+        if (paquete.isEmpty()) {
+            return errorJson("Falta el nombre de paquete de la aplicación.")
+        }
+        val nombreApp = payload.optString("nombreApp", "").trim()
+        val enListaNegra = payload.optBoolean("enListaNegra", false)
+        val esChat = payload.optBoolean("esChat", false)
+        val guardada = BaseDatosSync.obtener(context).guardarConfigAppNotificacion(
+            paquete = paquete,
+            nombreApp = nombreApp,
+            enListaNegra = enListaNegra,
+            esChat = esChat
+        )
+        ServicioRegistroNotificaciones.actualizarCacheConfigApp(guardada)
+        return JSONObject().apply {
+            put("estado", "NOTIF_APP_CONFIG_OK")
+            put("paquete", guardada.paquete)
+            put("nombreApp", guardada.nombreApp)
+            put("enListaNegra", guardada.enListaNegra)
+            put("esChat", guardada.esChat)
         }
     }
 

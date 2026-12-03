@@ -228,7 +228,39 @@ data class RegistroNotificacion(
     val texto: String,
     val textoLargo: String = "",
     val subTexto: String = "",
-    val canal: String = ""
+    val canal: String = "",
+    val claveNotif: String = "",
+    val tituloConversacion: String = "",
+    val personas: String = "",
+    val esChat: Boolean = false,
+    val esGrupo: Boolean = false,
+    val eliminada: Boolean = false,
+    val motivoEliminacion: String = "",
+    val fechaWhen: Long = 0L
+)
+
+/**
+ * Configuración por aplicación en el registro de notificaciones del Cliente
+ * (controlable remotamente desde Sigilo Servidor).
+ */
+data class ConfigAppNotificacion(
+    val paquete: String,
+    val nombreApp: String,
+    val enListaNegra: Boolean = false,
+    val esChat: Boolean = false,
+    val totalNotificaciones: Int = 0,
+    val ultimaVez: Long = 0L
+)
+
+/**
+ * Estadística agregada de notificaciones por aplicación.
+ */
+data class EstadisticaAppNotificacion(
+    val paquete: String,
+    val nombreApp: String,
+    val total: Int,
+    val eliminadas: Int = 0,
+    val esChat: Boolean = false
 )
 
 /**
@@ -237,7 +269,11 @@ data class RegistroNotificacion(
 data class ResultadoNotificacionesRemotas(
     val permisoConcedido: Boolean,
     val total: Int,
-    val notificaciones: List<RegistroNotificacion>
+    val totalChats: Int = 0,
+    val totalEliminadas: Int = 0,
+    val notificaciones: List<RegistroNotificacion>,
+    val estadisticas: List<EstadisticaAppNotificacion> = emptyList(),
+    val apps: List<ConfigAppNotificacion> = emptyList()
 )
 
 /**

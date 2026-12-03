@@ -5,9 +5,11 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaRemotaCliente
+import com.ea.sigilo.datos.ConfigAppNotificacion
 import com.ea.sigilo.datos.DireccionSync
 import com.ea.sigilo.datos.DispositivoConfianza
 import com.ea.sigilo.datos.EntradaRemota
+import com.ea.sigilo.datos.EstadisticaAppNotificacion
 import com.ea.sigilo.datos.ModoConexion
 import com.ea.sigilo.datos.PreferenciasSeguras
 import com.ea.sigilo.datos.RegistroNotificacion
@@ -1133,11 +1135,15 @@ object ClienteSigilo {
     fun obtenerNotificacionesCliente(
         context: Context,
         cliente: DispositivoConfianza,
-        limite: Int = 300,
-        busqueda: String = ""
+        limite: Int = 500,
+        busqueda: String = "",
+        vista: String = "TODAS",
+        paquete: String = ""
     ): ResultadoNotificacionesRemotas {
         val payload = JSONObject().apply {
-            put("limite", limite.coerceIn(1, 500))
+            put("limite", limite.coerceIn(1, 600))
+            put("vista", vista.trim().ifBlank { "TODAS" })
+            if (paquete.isNotBlank()) put("paquete", paquete.trim())
             if (busqueda.isNotBlank()) put("busqueda", busqueda.trim())
         }
         val resp = ServidorSigilo.enviarSolicitudPorTunel(
@@ -1165,7 +1171,48 @@ object ClienteSigilo {
                         texto = obj.optString("texto", ""),
                         textoLargo = obj.optString("textoLargo", ""),
                         subTexto = obj.optString("subTexto", ""),
-                        canal = obj.optString("canal", "")
+                        canal = obj.optString("canal", ""),
+                        claveNotif = obj.optString("claveNotif", ""),
+                        tituloConversacion = obj.optString("tituloConversacion", ""),
+                        personas = obj.optString("personas", ""),
+                        esChat = obj.optBoolean("esChat", false),
+                        esGrupo = obj.optBoolean("esGrupo", false),
+                        eliminada = obj.optBoolean("eliminada", false),
+                        motivoEliminacion = obj.optString("motivoEliminacion", ""),
+                        fechaWhen = obj.optLong("fechaWhen", 0L)
+                    )
+                )
+            }
+        }
+        val arrStats = resp.optJSONArray("estadisticas")
+        val stats = mutableListOf<EstadisticaAppNotificacion>()
+        if (arrStats != null) {
+            for (i in 0 until arrStats.length()) {
+                val obj = arrStats.optJSONObject(i) ?: continue
+                stats.add(
+                    EstadisticaAppNotificacion(
+                        paquete = obj.optString("paquete", ""),
+                        nombreApp = obj.optString("nombreApp", ""),
+                        total = obj.optInt("total", 0),
+                        eliminadas = obj.optInt("eliminadas", 0),
+                        esChat = obj.optBoolean("esChat", false)
+                    )
+                )
+            }
+        }
+        val arrApps = resp.optJSONArray("apps")
+        val apps = mutableListOf<ConfigAppNotificacion>()
+        if (arrApps != null) {
+            for (i in 0 until arrApps.length()) {
+                val obj = arrApps.optJSONObject(i) ?: continue
+                apps.add(
+                    ConfigAppNotificacion(
+                        paquete = obj.optString("paquete", ""),
+                        nombreApp = obj.optString("nombreApp", ""),
+                        enListaNegra = obj.optBoolean("enListaNegra", false),
+                        esChat = obj.optBoolean("esChat", false),
+                        totalNotificaciones = obj.optInt("totalNotificaciones", 0),
+                        ultimaVez = obj.optLong("ultimaVez", 0L)
                     )
                 )
             }
@@ -1173,7 +1220,11 @@ object ClienteSigilo {
         return ResultadoNotificacionesRemotas(
             permisoConcedido = resp.optBoolean("permisoConcedido", false),
             total = resp.optInt("total", lista.size),
-            notificaciones = lista
+            totalChats = resp.optInt("totalChats", lista.count { it.esChat }),
+            totalEliminadas = resp.optInt("totalEliminadas", lista.count { it.eliminada }),
+            notificaciones = lista,
+            estadisticas = stats,
+            apps = apps
         )
     }
 
@@ -1191,6 +1242,38 @@ object ClienteSigilo {
             )
         }
         return resp.optInt("eliminadas", 0)
+    }
+
+    fun actualizarConfigAppNotificacionCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        paquete: String,
+        nombreApp: String,
+        enListaNegra: Boolean,
+        esChat: Boolean
+    ): ConfigAppNotificacion {
+        val payload = JSONObject().apply {
+            put("paquete", paquete.trim())
+            put("nombreApp", nombreApp.trim())
+            put("enListaNegra", enListaNegra)
+            put("esChat", esChat)
+        }
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "UPDATE_NOTIF_APP_CONFIG",
+            payload
+        )
+        if (resp.optString("estado") != "NOTIF_APP_CONFIG_OK") {
+            throw IllegalStateException(
+                resp.optString("mensaje", "No se pudo actualizar la configuración de la app en el Cliente.")
+            )
+        }
+        return ConfigAppNotificacion(
+            paquete = resp.optString("paquete", paquete),
+            nombreApp = resp.optString("nombreApp", nombreApp),
+            enListaNegra = resp.optBoolean("enListaNegra", enListaNegra),
+            esChat = resp.optBoolean("esChat", esChat)
+        )
     }
 
     private fun ejecutarPingDirectoAServidor(

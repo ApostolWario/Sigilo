@@ -1931,10 +1931,12 @@ class ActividadPrincipal : Activity() {
         btnAlternarNotificacionesCliente.setOnClickListener {
             if (prefs.registrarNotificacionesCliente) {
                 prefs.registrarNotificacionesCliente = false
+                ServicioRegistroNotificaciones.invalidarCacheConfigApps()
                 actualizarEstadoNotificacionesCliente()
                 Toast.makeText(this, "Registro de notificaciones desactivado.", Toast.LENGTH_SHORT).show()
             } else {
                 prefs.registrarNotificacionesCliente = true
+                ServicioRegistroNotificaciones.invalidarCacheConfigApps()
                 actualizarEstadoNotificacionesCliente()
                 if (!ServicioRegistroNotificaciones.tieneAccesoNotificaciones(this)) {
                     abrirAjustesAccesoNotificaciones()
@@ -1945,18 +1947,14 @@ class ActividadPrincipal : Activity() {
         }
 
         btnLimpiarNotificacionesCliente.setOnClickListener {
-            val total = db.contarNotificaciones()
-            if (total == 0) {
-                Toast.makeText(this, "No hay notificaciones guardadas.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
             AlertDialog.Builder(this)
                 .setTitle("Vaciar registro local")
-                .setMessage("¿Eliminar las $total notificaciones guardadas en este dispositivo?")
+                .setMessage("¿Eliminar el registro local de notificaciones de este dispositivo?")
                 .setPositiveButton("Vaciar") { _, _ ->
                     db.limpiarNotificaciones()
+                    ServicioRegistroNotificaciones.invalidarCacheConfigApps()
                     actualizarEstadoNotificacionesCliente()
-                    Toast.makeText(this, "Registro de notificaciones vaciado.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Registro local vaciado.", Toast.LENGTH_SHORT).show()
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
@@ -2271,14 +2269,9 @@ class ActividadPrincipal : Activity() {
         }
         val activo = prefs.registrarNotificacionesCliente
         val permiso = ServicioRegistroNotificaciones.tieneAccesoNotificaciones(this)
-        val guardadas = db.contarNotificaciones()
 
         tarjetaPermisoNotificaciones.visibility = if (activo && !permiso) View.VISIBLE else View.GONE
-        btnLimpiarNotificacionesCliente.text = if (guardadas > 0) {
-            "Vaciar notificaciones guardadas ($guardadas)"
-        } else {
-            "Vaciar notificaciones guardadas"
-        }
+        btnLimpiarNotificacionesCliente.text = "Vaciar registro local"
 
         if (!activo) {
             txtEstadoNotificacionesCliente.text =
@@ -2297,13 +2290,13 @@ class ActividadPrincipal : Activity() {
 
         if (!permiso) {
             txtEstadoNotificacionesCliente.text =
-                "Activo · Pendiente de conceder «Acceso a notificaciones» en Android ($guardadas guardadas)."
+                "Activo · Pendiente de conceder «Acceso a notificaciones» en Android."
             btnConcederAccesoNotificaciones.visibility = View.VISIBLE
             btnAjustesRestringidosNotificaciones.visibility =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) View.VISIBLE else View.GONE
         } else {
             txtEstadoNotificacionesCliente.text =
-                "Activo ✓ · Registrando notificaciones ($guardadas guardadas, consultables desde el Servidor)."
+                "Activo ✓ · Consultable únicamente desde Sigilo Servidor."
             btnConcederAccesoNotificaciones.visibility = View.GONE
             btnAjustesRestringidosNotificaciones.visibility = View.GONE
         }

@@ -95,6 +95,27 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 5) {
             crearTablaNotificaciones(db)
         }
+        if (oldVersion < 6) {
+            val migracionesV6 = listOf(
+                "ALTER TABLE registro_notificaciones ADD COLUMN clave_notif TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE registro_notificaciones ADD COLUMN titulo_conversacion TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE registro_notificaciones ADD COLUMN personas TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE registro_notificaciones ADD COLUMN es_chat INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE registro_notificaciones ADD COLUMN es_grupo INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE registro_notificaciones ADD COLUMN eliminada INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE registro_notificaciones ADD COLUMN motivo_eliminacion TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE registro_notificaciones ADD COLUMN fecha_when INTEGER NOT NULL DEFAULT 0"
+            )
+            for (sql in migracionesV6) {
+                try {
+                    db.execSQL(sql)
+                } catch (_: Exception) {
+                }
+            }
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_notif_clave ON registro_notificaciones(clave_notif)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_notif_paquete ON registro_notificaciones(paquete, timestamp DESC)")
+            crearTablaAppsNotif(db)
+        }
     }
 
     private fun crearTablaNotificaciones(db: SQLiteDatabase) {
@@ -109,11 +130,36 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
                 texto TEXT NOT NULL,
                 texto_largo TEXT NOT NULL DEFAULT '',
                 sub_texto TEXT NOT NULL DEFAULT '',
-                canal TEXT NOT NULL DEFAULT ''
+                canal TEXT NOT NULL DEFAULT '',
+                clave_notif TEXT NOT NULL DEFAULT '',
+                titulo_conversacion TEXT NOT NULL DEFAULT '',
+                personas TEXT NOT NULL DEFAULT '',
+                es_chat INTEGER NOT NULL DEFAULT 0,
+                es_grupo INTEGER NOT NULL DEFAULT 0,
+                eliminada INTEGER NOT NULL DEFAULT 0,
+                motivo_eliminacion TEXT NOT NULL DEFAULT '',
+                fecha_when INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_notif_fecha ON registro_notificaciones(timestamp DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_notif_clave ON registro_notificaciones(clave_notif)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_notif_paquete ON registro_notificaciones(paquete, timestamp DESC)")
+        crearTablaAppsNotif(db)
+    }
+
+    private fun crearTablaAppsNotif(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS notif_apps_config (
+                paquete TEXT PRIMARY KEY,
+                nombre_app TEXT NOT NULL,
+                en_lista_negra INTEGER NOT NULL DEFAULT 0,
+                es_chat INTEGER NOT NULL DEFAULT 0,
+                ultima_vez INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
     }
 
     private fun crearTablaDispositivos(db: SQLiteDatabase) {
@@ -626,7 +672,15 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         textoLargo: String = "",
         subTexto: String = "",
         canal: String = "",
-        timestamp: Long = System.currentTimeMillis()
+        timestamp: Long = System.currentTimeMillis(),
+        claveNotif: String = "",
+        tituloConversacion: String = "",
+        personas: String = "",
+        esChat: Boolean = false,
+        esGrupo: Boolean = false,
+        eliminada: Boolean = false,
+        motivoEliminacion: String = "",
+        fechaWhen: Long = timestamp
     ): Boolean {
         val db = writableDatabase
         val paq = paquete.trim().take(160)
@@ -636,14 +690,18 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         val largo = textoLargo.trim().take(3000)
         val sub = subTexto.trim().take(300)
         val can = canal.trim().take(120)
+        val clave = claveNotif.trim().take(240)
+        val conv = tituloConversacion.trim().take(240)
+        val pers = personas.trim().take(400)
+        val mot = motivoEliminacion.trim().take(160)
 
-        // Evita duplicados inmediatos emitidos en ráfaga por apps de mensajería (ventana de 10 s).
-        val ventanaMin = timestamp - 10_000L
+        // Evita duplicados inmediatos emitidos en ráfaga (ventana de 30 s por conversación/título/texto).
+        val ventanaMin = timestamp - 30_000L
         db.query(
             "registro_notificaciones",
             arrayOf("id"),
-            "paquete = ? AND titulo = ? AND texto = ? AND texto_largo = ? AND timestamp >= ?",
-            arrayOf(paq, tit, txt, largo, ventanaMin.toString()),
+            "paquete = ? AND titulo_conversacion = ? AND titulo = ? AND texto = ? AND texto_largo = ? AND timestamp >= ?",
+            arrayOf(paq, conv, tit, txt, largo, ventanaMin.toString()),
             null,
             null,
             "timestamp DESC",
@@ -661,51 +719,225 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
             put("texto_largo", largo)
             put("sub_texto", sub)
             put("canal", can)
+            put("clave_notif", clave)
+            put("titulo_conversacion", conv)
+            put("personas", pers)
+            put("es_chat", if (esChat) 1 else 0)
+            put("es_grupo", if (esGrupo) 1 else 0)
+            put("eliminada", if (eliminada) 1 else 0)
+            put("motivo_eliminacion", mot)
+            put("fecha_when", fechaWhen)
         }
         db.insert("registro_notificaciones", null, cv)
 
-        // Poda automática: conserva últimos 14 días y máximo 1000 registros.
-        val corte14d = timestamp - (14L * 24L * 60L * 60L * 1000L)
+        registrarOActualizarAppNotif(db, paq, app, esChat, timestamp)
+
+        // Poda automática: conserva últimos 30 días y máximo 3000 registros.
+        val corte30d = timestamp - (30L * 24L * 60L * 60L * 1000L)
         db.execSQL(
             """
             DELETE FROM registro_notificaciones
             WHERE timestamp < ?
                OR id NOT IN (
-                   SELECT id FROM registro_notificaciones ORDER BY timestamp DESC LIMIT 1000
+                   SELECT id FROM registro_notificaciones ORDER BY timestamp DESC LIMIT 3000
                )
             """.trimIndent(),
-            arrayOf(corte14d)
+            arrayOf(corte30d)
         )
         return true
     }
 
+    private fun registrarOActualizarAppNotif(
+        db: SQLiteDatabase,
+        paquete: String,
+        nombreApp: String,
+        esChatDetectado: Boolean,
+        ahora: Long
+    ) {
+        val existe = db.query(
+            "notif_apps_config",
+            arrayOf("es_chat"),
+            "paquete = ?",
+            arrayOf(paquete),
+            null,
+            null,
+            null,
+            "1"
+        ).use { c ->
+            if (c.moveToFirst()) c.getInt(0) == 1 else null
+        }
+        if (existe == null) {
+            val cv = ContentValues().apply {
+                put("paquete", paquete)
+                put("nombre_app", nombreApp)
+                put("en_lista_negra", 0)
+                put("es_chat", if (esChatDetectado) 1 else 0)
+                put("ultima_vez", ahora)
+            }
+            db.insertWithOnConflict("notif_apps_config", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+        } else {
+            val cv = ContentValues().apply {
+                put("nombre_app", nombreApp)
+                put("ultima_vez", ahora)
+                if (esChatDetectado && !existe) {
+                    put("es_chat", 1)
+                }
+            }
+            db.update("notif_apps_config", cv, "paquete = ?", arrayOf(paquete))
+        }
+    }
+
+    /**
+     * Marca una notificación ya registrada como eliminada conservando su texto original.
+     * Busca primero por clave exacta de StatusBarNotification, luego por (paquete, fechaWhen, titulo)
+     * y por último por coincidencia reciente de (paquete, titulo, texto).
+     */
+    fun marcarNotificacionEliminada(
+        paquete: String,
+        claveNotif: String,
+        titulo: String,
+        textoNuevo: String,
+        fechaWhen: Long,
+        motivo: String,
+        soloSiTextoDistinto: Boolean = false
+    ): Boolean {
+        val db = writableDatabase
+        val paq = paquete.trim()
+        val clave = claveNotif.trim()
+        val tit = titulo.trim()
+        val txt = textoNuevo.trim()
+        val corte24h = System.currentTimeMillis() - (24L * 60L * 60L * 1000L)
+
+        var idObjetivo: Long? = null
+
+        // 1. Coincidencia por fecha_when + paquete + título (patrón clásico de reemplazo "mensaje eliminado")
+        if (fechaWhen > 0L && tit.isNotEmpty()) {
+            val sql = if (soloSiTextoDistinto) {
+                "paquete = ? AND fecha_when = ? AND titulo = ? AND texto != ? AND eliminada = 0"
+            } else {
+                "paquete = ? AND fecha_when = ? AND titulo = ? AND eliminada = 0"
+            }
+            val args = if (soloSiTextoDistinto) {
+                arrayOf(paq, fechaWhen.toString(), tit, txt)
+            } else {
+                arrayOf(paq, fechaWhen.toString(), tit)
+            }
+            db.query("registro_notificaciones", arrayOf("id"), sql, args, null, null, "timestamp DESC", "1").use { c ->
+                if (c.moveToFirst()) idObjetivo = c.getLong(0)
+            }
+        }
+
+        // 2. Coincidencia por clave_notif (misma notificación actualizada o retirada por la app)
+        if (idObjetivo == null && clave.isNotEmpty()) {
+            val sql = if (soloSiTextoDistinto) {
+                "clave_notif = ? AND paquete = ? AND texto != ? AND timestamp >= ? AND eliminada = 0"
+            } else {
+                "clave_notif = ? AND paquete = ? AND timestamp >= ? AND eliminada = 0"
+            }
+            val args = if (soloSiTextoDistinto) {
+                arrayOf(clave, paq, txt, corte24h.toString())
+            } else {
+                arrayOf(clave, paq, corte24h.toString())
+            }
+            db.query("registro_notificaciones", arrayOf("id"), sql, args, null, null, "timestamp DESC", "1").use { c ->
+                if (c.moveToFirst()) idObjetivo = c.getLong(0)
+            }
+        }
+
+        // 3. Coincidencia reciente por paquete + título (si es borrado por texto de reemplazo)
+        if (idObjetivo == null && tit.isNotEmpty() && soloSiTextoDistinto) {
+            val corte2h = System.currentTimeMillis() - (2L * 60L * 60L * 1000L)
+            db.query(
+                "registro_notificaciones",
+                arrayOf("id"),
+                "paquete = ? AND titulo = ? AND texto != ? AND timestamp >= ? AND eliminada = 0",
+                arrayOf(paq, tit, txt, corte2h.toString()),
+                null,
+                null,
+                "timestamp DESC",
+                "1"
+            ).use { c ->
+                if (c.moveToFirst()) idObjetivo = c.getLong(0)
+            }
+        }
+
+        val id = idObjetivo ?: return false
+        val cv = ContentValues().apply {
+            put("eliminada", 1)
+            put("motivo_eliminacion", motivo.trim().take(160))
+        }
+        return db.update("registro_notificaciones", cv, "id = ?", arrayOf(id.toString())) > 0
+    }
+
+    fun existeNotificacionExacta(paquete: String, titulo: String, texto: String, fechaWhen: Long): Boolean {
+        val args = arrayOf(paquete.trim(), titulo.trim(), texto.trim(), fechaWhen.toString())
+        readableDatabase.query(
+            "registro_notificaciones",
+            arrayOf("id"),
+            "paquete = ? AND titulo = ? AND texto = ? AND fecha_when = ?",
+            args,
+            null,
+            null,
+            null,
+            "1"
+        ).use { c ->
+            return c.moveToFirst()
+        }
+    }
+
     fun listarNotificaciones(
-        limite: Int = 300,
-        busqueda: String = ""
+        limite: Int = 400,
+        busqueda: String = "",
+        vista: String = "TODAS",
+        paquete: String = ""
     ): List<RegistroNotificacion> {
         val lista = mutableListOf<RegistroNotificacion>()
-        val lim = limite.coerceIn(1, 500)
-        val q = busqueda.trim()
-        val seleccion: String?
-        val args: Array<String>?
-        if (q.isEmpty()) {
-            seleccion = null
-            args = null
-        } else {
-            val patron = "%$q%"
-            seleccion = "nombre_app LIKE ? OR paquete LIKE ? OR titulo LIKE ? OR texto LIKE ? OR texto_largo LIKE ?"
-            args = arrayOf(patron, patron, patron, patron, patron)
+        val lim = limite.coerceIn(1, 600)
+        val clausulas = mutableListOf<String>()
+        val args = mutableListOf<String>()
+
+        when (vista.uppercase()) {
+            "CHATS" -> clausulas.add("es_chat = 1")
+            "GRUPOS" -> clausulas.add("es_grupo = 1")
+            "ELIMINADAS" -> clausulas.add("eliminada = 1")
         }
+
+        val paq = paquete.trim()
+        if (paq.isNotEmpty()) {
+            clausulas.add("paquete = ?")
+            args.add(paq)
+        }
+
+        val q = busqueda.trim()
+        if (q.isNotEmpty()) {
+            val patron = "%$q%"
+            clausulas.add(
+                "(nombre_app LIKE ? OR paquete LIKE ? OR titulo LIKE ? OR titulo_conversacion LIKE ? OR texto LIKE ? OR texto_largo LIKE ? OR personas LIKE ?)"
+            )
+            repeat(7) { args.add(patron) }
+        }
+
+        val seleccion = if (clausulas.isEmpty()) null else clausulas.joinToString(" AND ")
+        val argsArr = if (args.isEmpty()) null else args.toTypedArray()
+
         readableDatabase.query(
             "registro_notificaciones",
             null,
             seleccion,
-            args,
+            argsArr,
             null,
             null,
             "timestamp DESC",
             lim.toString()
         ).use { c ->
+            val idxClave = c.getColumnIndex("clave_notif")
+            val idxConv = c.getColumnIndex("titulo_conversacion")
+            val idxPers = c.getColumnIndex("personas")
+            val idxChat = c.getColumnIndex("es_chat")
+            val idxGrupo = c.getColumnIndex("es_grupo")
+            val idxElim = c.getColumnIndex("eliminada")
+            val idxMot = c.getColumnIndex("motivo_eliminacion")
+            val idxWhen = c.getColumnIndex("fecha_when")
             while (c.moveToNext()) {
                 lista.add(
                     RegistroNotificacion(
@@ -717,7 +949,15 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
                         texto = c.getString(c.getColumnIndexOrThrow("texto")),
                         textoLargo = c.getString(c.getColumnIndexOrThrow("texto_largo")),
                         subTexto = c.getString(c.getColumnIndexOrThrow("sub_texto")),
-                        canal = c.getString(c.getColumnIndexOrThrow("canal"))
+                        canal = c.getString(c.getColumnIndexOrThrow("canal")),
+                        claveNotif = if (idxClave >= 0) c.getString(idxClave).orEmpty() else "",
+                        tituloConversacion = if (idxConv >= 0) c.getString(idxConv).orEmpty() else "",
+                        personas = if (idxPers >= 0) c.getString(idxPers).orEmpty() else "",
+                        esChat = idxChat >= 0 && c.getInt(idxChat) == 1,
+                        esGrupo = idxGrupo >= 0 && c.getInt(idxGrupo) == 1,
+                        eliminada = idxElim >= 0 && c.getInt(idxElim) == 1,
+                        motivoEliminacion = if (idxMot >= 0) c.getString(idxMot).orEmpty() else "",
+                        fechaWhen = if (idxWhen >= 0) c.getLong(idxWhen) else 0L
                     )
                 )
             }
@@ -729,6 +969,145 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         readableDatabase.rawQuery("SELECT COUNT(*) FROM registro_notificaciones", null).use { c ->
             return if (c.moveToFirst()) c.getInt(0) else 0
         }
+    }
+
+    fun contarResumenNotificaciones(): Triple<Int, Int, Int> {
+        readableDatabase.rawQuery(
+            "SELECT COUNT(*), SUM(CASE WHEN es_chat = 1 THEN 1 ELSE 0 END), SUM(CASE WHEN eliminada = 1 THEN 1 ELSE 0 END) FROM registro_notificaciones",
+            null
+        ).use { c ->
+            if (c.moveToFirst()) {
+                return Triple(c.getInt(0), c.getInt(1), c.getInt(2))
+            }
+        }
+        return Triple(0, 0, 0)
+    }
+
+    fun estadisticasNotificacionesPorApp(limite: Int = 25): List<EstadisticaAppNotificacion> {
+        val lista = mutableListOf<EstadisticaAppNotificacion>()
+        readableDatabase.rawQuery(
+            """
+            SELECT paquete,
+                   MAX(nombre_app) AS nombre_app,
+                   COUNT(*) AS total,
+                   SUM(CASE WHEN eliminada = 1 THEN 1 ELSE 0 END) AS eliminadas,
+                   MAX(es_chat) AS es_chat
+            FROM registro_notificaciones
+            GROUP BY paquete
+            ORDER BY total DESC
+            LIMIT ?
+            """.trimIndent(),
+            arrayOf(limite.coerceIn(1, 100).toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                lista.add(
+                    EstadisticaAppNotificacion(
+                        paquete = c.getString(0),
+                        nombreApp = c.getString(1).orEmpty().ifBlank { c.getString(0) },
+                        total = c.getInt(2),
+                        eliminadas = c.getInt(3),
+                        esChat = c.getInt(4) == 1
+                    )
+                )
+            }
+        }
+        return lista
+    }
+
+    fun listarConfigsAppsNotificaciones(): List<ConfigAppNotificacion> {
+        val lista = mutableListOf<ConfigAppNotificacion>()
+        readableDatabase.rawQuery(
+            """
+            SELECT a.paquete,
+                   a.nombre_app,
+                   a.en_lista_negra,
+                   a.es_chat,
+                   a.ultima_vez,
+                   COALESCE(n.total, 0) AS total
+            FROM notif_apps_config a
+            LEFT JOIN (
+                SELECT paquete, COUNT(*) AS total
+                FROM registro_notificaciones
+                GROUP BY paquete
+            ) n ON n.paquete = a.paquete
+            ORDER BY total DESC, a.ultima_vez DESC
+            LIMIT 100
+            """.trimIndent(),
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                lista.add(
+                    ConfigAppNotificacion(
+                        paquete = c.getString(0),
+                        nombreApp = c.getString(1).orEmpty().ifBlank { c.getString(0) },
+                        enListaNegra = c.getInt(2) == 1,
+                        esChat = c.getInt(3) == 1,
+                        ultimaVez = c.getLong(4),
+                        totalNotificaciones = c.getInt(5)
+                    )
+                )
+            }
+        }
+        return lista
+    }
+
+    fun obtenerConfigAppNotificacion(paquete: String): ConfigAppNotificacion? {
+        readableDatabase.query(
+            "notif_apps_config",
+            null,
+            "paquete = ?",
+            arrayOf(paquete.trim()),
+            null,
+            null,
+            null,
+            "1"
+        ).use { c ->
+            if (c.moveToFirst()) {
+                return ConfigAppNotificacion(
+                    paquete = c.getString(c.getColumnIndexOrThrow("paquete")),
+                    nombreApp = c.getString(c.getColumnIndexOrThrow("nombre_app")),
+                    enListaNegra = c.getInt(c.getColumnIndexOrThrow("en_lista_negra")) == 1,
+                    esChat = c.getInt(c.getColumnIndexOrThrow("es_chat")) == 1,
+                    ultimaVez = c.getLong(c.getColumnIndexOrThrow("ultima_vez"))
+                )
+            }
+        }
+        return null
+    }
+
+    fun guardarConfigAppNotificacion(
+        paquete: String,
+        nombreApp: String = "",
+        enListaNegra: Boolean,
+        esChat: Boolean
+    ): ConfigAppNotificacion {
+        val db = writableDatabase
+        val paq = paquete.trim().take(160)
+        val existente = obtenerConfigAppNotificacion(paq)
+        val nombreFinal = nombreApp.trim().ifBlank { existente?.nombreApp ?: paq }.take(120)
+        val ahora = System.currentTimeMillis()
+        val cv = ContentValues().apply {
+            put("paquete", paq)
+            put("nombre_app", nombreFinal)
+            put("en_lista_negra", if (enListaNegra) 1 else 0)
+            put("es_chat", if (esChat) 1 else 0)
+            put("ultima_vez", ahora)
+        }
+        db.insertWithOnConflict("notif_apps_config", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+
+        // Propaga el ajuste de app de chat a las entradas ya existentes de ese paquete.
+        val cvNotif = ContentValues().apply {
+            put("es_chat", if (esChat) 1 else 0)
+        }
+        db.update("registro_notificaciones", cvNotif, "paquete = ?", arrayOf(paq))
+
+        return ConfigAppNotificacion(
+            paquete = paq,
+            nombreApp = nombreFinal,
+            enListaNegra = enListaNegra,
+            esChat = esChat,
+            ultimaVez = ahora
+        )
     }
 
     fun limpiarNotificaciones(): Int {
@@ -795,7 +1174,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val NOMBRE_BD = "sigilo.db"
-        private const val VERSION_BD = 5
+        private const val VERSION_BD = 6
 
         @Volatile
         private var instancia: BaseDatosSync? = null
