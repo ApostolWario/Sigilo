@@ -1884,90 +1884,97 @@
                         </LinearLayout>
                     </LinearLayout>
 
-                    <EditText
-                        android:id="@+id/edtIpPublicaServidor"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/fondo_input"
-                        android:hint="IP Tailscale del Servidor (100.x.y.z)"
-                        android:inputType="textUri"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="@color/tinta"
-                        android:textSize="14sp" />
-
                     <LinearLayout
+                        android:id="@+id/bloqueFormularioVinculacionCliente"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
+                        android:orientation="vertical">
 
                         <EditText
-                            android:id="@+id/edtPuertoRemotoServidor"
-                            android:layout_width="0dp"
+                            android:id="@+id/edtIpPublicaServidor"
+                            android:layout_width="match_parent"
                             android:layout_height="44dp"
-                            android:layout_marginEnd="8dp"
-                            android:layout_weight="1"
+                            android:layout_marginTop="12dp"
                             android:background="@drawable/fondo_input"
-                            android:hint="Puerto (ej. 45920)"
-                            android:inputType="number"
-                            android:paddingStart="14dp"
-                            android:paddingEnd="14dp"
-                            android:text="45920"
-                            android:textColor="@color/tinta"
-                            android:textSize="14sp" />
-
-                        <EditText
-                            android:id="@+id/edtCodigoVinculacionCliente"
-                            android:layout_width="0dp"
-                            android:layout_height="44dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/fondo_input"
-                            android:hint="Código 6 dígitos"
-                            android:inputType="number"
-                            android:maxLength="6"
+                            android:hint="IP Tailscale del Servidor (100.x.y.z)"
+                            android:inputType="textUri"
                             android:paddingStart="14dp"
                             android:paddingEnd="14dp"
                             android:textColor="@color/tinta"
                             android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/edtPuertoRemotoServidor"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_input"
+                                android:hint="Puerto (ej. 45920)"
+                                android:inputType="number"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                android:text="45920"
+                                android:textColor="@color/tinta"
+                                android:textSize="14sp" />
+
+                            <EditText
+                                android:id="@+id/edtCodigoVinculacionCliente"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/fondo_input"
+                                android:hint="Código 6 dígitos"
+                                android:inputType="number"
+                                android:maxLength="6"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                android:textColor="@color/tinta"
+                                android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnConectarServidorDirecto"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/fondo_boton"
+                            android:text="Vincular con Servidor"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnEscanearQr"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_boton_secundario"
+                            android:text="Escanear QR del Servidor"
+                            android:textAllCaps="false"
+                            android:textColor="@color/violeta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnPegarEnlaceDespliegueCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_boton_secundario"
+                            android:text="Pegar enlace de despliegue (1 uso)"
+                            android:textAllCaps="false"
+                            android:textColor="@color/violeta"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnConectarServidorDirecto"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/fondo_boton"
-                        android:text="Vincular con Servidor"
-                        android:textAllCaps="false"
-                        android:textColor="@color/blanco"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <Button
-                        android:id="@+id/btnEscanearQr"
-                        android:layout_width="match_parent"
-                        android:layout_height="42dp"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/fondo_boton_secundario"
-                        android:text="Escanear QR del Servidor"
-                        android:textAllCaps="false"
-                        android:textColor="@color/violeta"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <Button
-                        android:id="@+id/btnPegarEnlaceDespliegueCliente"
-                        android:layout_width="match_parent"
-                        android:layout_height="42dp"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/fondo_boton_secundario"
-                        android:text="Pegar enlace de despliegue (1 uso)"
-                        android:textAllCaps="false"
-                        android:textColor="@color/violeta"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <!-- Sección 3: Dispositivos vinculados -->

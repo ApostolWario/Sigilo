@@ -248,6 +248,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var btnAbrirLoginTailscaleCliente: Button
     private lateinit var txtEstadoPeersTailscale: TextView
     private lateinit var contenedorPeersTailscale: LinearLayout
+    private lateinit var bloqueFormularioVinculacionCliente: View
     private lateinit var edtIpPublicaServidor: EditText
     private lateinit var edtPuertoRemotoServidor: EditText
     private lateinit var edtCodigoVinculacionCliente: EditText
@@ -861,6 +862,7 @@ class ActividadPrincipal : Activity() {
         btnAbrirLoginTailscaleCliente = findViewById(R.id.btnAbrirLoginTailscaleCliente)
         txtEstadoPeersTailscale = findViewById(R.id.txtEstadoPeersTailscale)
         contenedorPeersTailscale = findViewById(R.id.contenedorPeersTailscale)
+        bloqueFormularioVinculacionCliente = findViewById(R.id.bloqueFormularioVinculacionCliente)
         edtIpPublicaServidor = findViewById(R.id.edtIpPublicaServidor)
         edtPuertoRemotoServidor = findViewById(R.id.edtPuertoRemotoServidor)
         edtCodigoVinculacionCliente = findViewById(R.id.edtCodigoVinculacionCliente)
@@ -2328,10 +2330,29 @@ class ActividadPrincipal : Activity() {
                 ModoConexion.TAILSCALE -> "IP Tailscale del Servidor (100.x.y.z)"
                 ModoConexion.LOCAL -> "IP local del Servidor (o selecciónalo arriba)"
             }
-            bloqueDescubrimientoLocalCliente.visibility = if (modo == ModoConexion.LOCAL) View.VISIBLE else View.GONE
             bloqueTailscaleCliente.visibility = if (modo == ModoConexion.TAILSCALE) View.VISIBLE else View.GONE
-            edtIpPublicaServidor.visibility = View.VISIBLE
-            edtPuertoRemotoServidor.visibility = View.VISIBLE
+            actualizarVisibilidadVinculacionCliente()
+        }
+    }
+
+    private fun actualizarVisibilidadVinculacionCliente() {
+        if (esServidor) return
+        val servidores = db.listarServidoresActivos()
+        val vinculado = servidores.isNotEmpty()
+        bloqueFormularioVinculacionCliente.visibility = if (vinculado) View.GONE else View.VISIBLE
+        bloqueDescubrimientoLocalCliente.visibility =
+            if (!vinculado && prefs.modoConexion == ModoConexion.LOCAL) View.VISIBLE else View.GONE
+
+        if (vinculado) {
+            val nombres = servidores.joinToString(", ") { it.nombre }
+            txtEstadoTunelCliente.text = "Vinculado con: $nombres."
+        } else if (vinculacionTailscalePendiente == null) {
+            txtEstadoTunelCliente.text = when (prefs.modoConexion) {
+                ModoConexion.TAILSCALE ->
+                    "Escanea el QR, pega un enlace de despliegue (1 uso) o selecciona tu Servidor Tailscale e introduce el código de 6 dígitos."
+                ModoConexion.LOCAL ->
+                    "Escanea el QR, pega un enlace de despliegue o selecciona tu Servidor en Wi-Fi local e introduce el código de 6 dígitos."
+            }
         }
     }
 
@@ -2885,30 +2906,66 @@ class ActividadPrincipal : Activity() {
         ejecutarVinculacionTailscale(pendiente.hostTailscale, pendiente.puerto, pendiente.codigo)
     }
 
+    private fun coincidePeerConServidor(peer: PeerTailscale, srv: DispositivoConfianza): Boolean {
+        if (peer.ip.isNotBlank() && (srv.ipTailscale == peer.ip || srv.ultimaIp == peer.ip)) {
+            return true
+        }
+        val nombreSrvSanitizado = PreferenciasSeguras.sanitizarHostnameTailscale(srv.nombre)
+        val nombrePeerSanitizado = PreferenciasSeguras.sanitizarHostnameTailscale(peer.nombre)
+        return nombreSrvSanitizado.isNotBlank() &&
+            nombreSrvSanitizado.equals(nombrePeerSanitizado, ignoreCase = true)
+    }
+
+    private fun esPeerServidorDisponible(peer: PeerTailscale): Boolean {
+        val nombre = peer.nombre.lowercase()
+        val dns = peer.dnsName.substringBefore('.').lowercase()
+        return nombre.contains("servidor") ||
+            nombre.contains("server") ||
+            nombre.contains("sigilo-srv") ||
+            dns.contains("servidor") ||
+            dns.contains("server") ||
+            dns.contains("sigilo-srv")
+    }
+
     private fun pintarPeersTailscale(st: EstadoTailscale) {
         contenedorPeersTailscale.removeAllViews()
         if (!st.estaConectado) {
             txtEstadoPeersTailscale.text =
-                "Cuando inicies sesión en tu cuenta Tailscale aparecerán aquí tus dispositivos."
+                "Cuando inicies sesión en tu cuenta Tailscale aparecerá aquí tu Servidor."
             return
         }
-        if (st.peers.isEmpty()) {
-            txtEstadoPeersTailscale.text =
-                "Sin otros dispositivos visibles en tu tailnet. Conecta tu cuenta Tailscale en Sigilo Servidor."
+        val servidoresVinculados = db.listarServidoresActivos()
+        val peersFiltrados = if (servidoresVinculados.isNotEmpty()) {
+            st.peers.filter { peer ->
+                servidoresVinculados.any { srv -> coincidePeerConServidor(peer, srv) }
+            }
+        } else {
+            st.peers.filter { peer -> esPeerServidorDisponible(peer) }
+        }
+
+        if (peersFiltrados.isEmpty()) {
+            txtEstadoPeersTailscale.text = if (servidoresVinculados.isNotEmpty()) {
+                "Servidor de control vinculado no visible todavía en tu red Tailscale."
+            } else {
+                "No se detectaron Servidores disponibles por nombre en Tailscale. Usa el QR, el enlace de 1 uso o escribe la IP Tailscale."
+            }
             return
         }
-        txtEstadoPeersTailscale.text =
-            "${st.peers.size} dispositivo(s) en tu red Tailscale · Toca tu Servidor:"
+
+        txtEstadoPeersTailscale.text = if (servidoresVinculados.isNotEmpty()) {
+            "Servidor de control en Tailscale:"
+        } else {
+            "${peersFiltrados.size} Servidor(es) disponible(s) en Tailscale · Toca para seleccionar:"
+        }
 
         val density = resources.displayMetrics.density
         val padH = (12 * density).toInt()
         val padV = (9 * density).toInt()
         val marginTop = (6 * density).toInt()
-        val servidoresVinculados = db.listarServidoresActivos()
 
-        for (peer in st.peers) {
-            val srvCoincide = servidoresVinculados.firstOrNull {
-                it.ipTailscale == peer.ip || it.ultimaIp == peer.ip
+        for (peer in peersFiltrados) {
+            val srvCoincide = servidoresVinculados.firstOrNull { srv ->
+                coincidePeerConServidor(peer, srv)
             }
             val conectadoATunel = srvCoincide != null &&
                 TunelClienteSigilo.estaConectadoAServidor(srvCoincide.idDispositivo)
@@ -2974,27 +3031,7 @@ class ActividadPrincipal : Activity() {
                     ejecutor.execute { TunelClienteSigilo.reconectarAhora(applicationContext) }
                     Toast.makeText(this, "Conectando por Tailscale con ${srvCoincide.nombre} (${peer.ip})…", Toast.LENGTH_SHORT).show()
                     refrescarListaConfianza()
-                } else if (servidoresVinculados.isNotEmpty()) {
-                    val srvExistente = servidoresVinculados.first()
-                    AlertDialog.Builder(this)
-                        .setTitle("${peer.nombre} (${peer.ip})")
-                        .setMessage("¿Quieres asignar esta IP Tailscale al Servidor ya vinculado «${srvExistente.nombre}» o usarla para una nueva vinculación?")
-                        .setPositiveButton("Asignar a ${srvExistente.nombre}") { _, _ ->
-                            db.actualizarIpTailscaleDispositivo(srvExistente.idDispositivo, peer.ip)
-                            ejecutor.execute { TunelClienteSigilo.reconectarAhora(applicationContext) }
-                            Toast.makeText(this, "IP Tailscale guardada para ${srvExistente.nombre}. Reconectando…", Toast.LENGTH_SHORT).show()
-                            refrescarTodaLaInterfaz()
-                        }
-                        .setNeutralButton("Vincular nuevo") { _, _ ->
-                            edtIpPublicaServidor.setText(peer.ip)
-                            if (edtPuertoRemotoServidor.text.toString().isBlank()) {
-                                edtPuertoRemotoServidor.setText(PreferenciasSeguras.PUERTO_DEFECTO_WAN.toString())
-                            }
-                            edtCodigoVinculacionCliente.requestFocus()
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
-                } else {
+                } else if (servidoresVinculados.isEmpty()) {
                     edtIpPublicaServidor.setText(peer.ip)
                     if (edtPuertoRemotoServidor.text.toString().isBlank()) {
                         edtPuertoRemotoServidor.setText(PreferenciasSeguras.PUERTO_DEFECTO_WAN.toString())
@@ -3299,6 +3336,9 @@ class ActividadPrincipal : Activity() {
     private fun refrescarListaConfianza() {
         val todos = db.listarDispositivosConfianza().filter { peer ->
             if (esServidor) peer.rolRemoto == RolRemoto.CLIENTE else peer.rolRemoto == RolRemoto.SERVIDOR
+        }
+        if (!esServidor) {
+            actualizarVisibilidadVinculacionCliente()
         }
         txtContadorConfianza.text = todos.size.toString()
         txtSinConfianza.visibility = if (todos.isEmpty()) View.VISIBLE else View.GONE
