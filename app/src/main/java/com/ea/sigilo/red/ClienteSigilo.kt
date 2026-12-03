@@ -70,6 +70,15 @@ data class EstadoSyncRemota(
     val ultimoCancelado: Boolean
 )
 
+data class UbicacionRemotaCliente(
+    val latitud: Double,
+    val longitud: Double,
+    val precisionMetros: Float,
+    val altitud: Double,
+    val proveedor: String,
+    val timestampUbicacion: Long
+)
+
 /**
  * Fachada de red WAN para Sigilo:
  * - En el APK Cliente: conecta de forma directa y saliente a la IP pública (o dominio) y puerto del Servidor
@@ -1097,6 +1106,26 @@ object ClienteSigilo {
             }
             return CriptoWan.recibirFlujoCifrado(ch.entrada, destino, claveBytes)
         }
+    }
+
+    fun obtenerUbicacionCliente(
+        context: Context,
+        cliente: DispositivoConfianza
+    ): UbicacionRemotaCliente {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(cliente.idDispositivo, "GET_LOCATION")
+        if (resp.optString("estado") != "LOCATION_OK") {
+            throw IllegalStateException(
+                resp.optString("mensaje", "No se pudo obtener la ubicación del Cliente.")
+            )
+        }
+        return UbicacionRemotaCliente(
+            latitud = resp.getDouble("latitud"),
+            longitud = resp.getDouble("longitud"),
+            precisionMetros = resp.optDouble("precisionMetros", 0.0).toFloat(),
+            altitud = resp.optDouble("altitud", 0.0),
+            proveedor = resp.optString("proveedor", "GPS"),
+            timestampUbicacion = resp.optLong("timestampUbicacion", System.currentTimeMillis())
+        )
     }
 
     private fun ejecutarPingDirectoAServidor(

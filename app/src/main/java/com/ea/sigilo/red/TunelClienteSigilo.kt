@@ -1,11 +1,16 @@
 package com.ea.sigilo.red
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.location.Location
+import android.location.LocationManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import com.ea.sigilo.BuildConfig
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
@@ -32,11 +37,13 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Túnel inverso saliente y persistente (exclusivo del APK Cliente).
@@ -467,6 +474,7 @@ object TunelClienteSigilo {
             "RENAME_FILE" -> manejarRenombrarArchivo(context, payload)
             "TRIGGER_SYNC" -> manejarDispararSync(context, servidor)
             "GET_SYNC_STATUS" -> manejarEstadoSync()
+            "GET_LOCATION" -> manejarObtenerUbicacion(context)
             "CANCEL_SYNC" -> {
                 MotorSincronizacion.solicitarCancelacion(context.applicationContext)
                 JSONObject().put("estado", "CANCEL_OK")
@@ -812,6 +820,110 @@ object TunelClienteSigilo {
             put("rutaAbsoluta", dir.absolutePath)
             put("estaSincronizadaActual", rutaRelativa.isNotEmpty() && rutasSync.contains(rutaRelativa.lowercase()))
             put("entradas", array)
+        }
+    }
+
+    @Suppress("MissingPermission")
+    private fun manejarObtenerUbicacion(context: Context): JSONObject {
+        val prefs = PreferenciasSeguras(context)
+        if (!prefs.compartirUbicacionConServidor) {
+            return errorJson(
+                "Ubicación desactivada en Sigilo Cliente. Activa «Permitir localizar este dispositivo» en Ajustes del Cliente."
+            )
+        }
+        val tieneFine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val tieneCoarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!tieneFine && !tieneCoarse) {
+            return errorJson("Sigilo Cliente no tiene concedido el permiso de ubicación en Android.")
+        }
+
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return errorJson("Servicio de ubicación no disponible en este dispositivo.")
+
+        val proveedoresPreferidos = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            proveedoresPreferidos.add(LocationManager.FUSED_PROVIDER)
+        }
+        if (tieneFine) {
+            proveedoresPreferidos.add(LocationManager.GPS_PROVIDER)
+        }
+        proveedoresPreferidos.add(LocationManager.NETWORK_PROVIDER)
+
+        var ubicacion: Location? = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            for (prov in proveedoresPreferidos) {
+                val habilitado = try {
+                    lm.isProviderEnabled(prov)
+                } catch (_: Exception) {
+                    false
+                }
+                if (!habilitado) continue
+                val ref = AtomicReference<Location?>(null)
+                val latch = CountDownLatch(1)
+                val cancel = CancellationSignal()
+                try {
+                    lm.getCurrentLocation(prov, cancel, context.mainExecutor) { loc ->
+                        ref.set(loc)
+                        latch.countDown()
+                    }
+                    latch.await(6, TimeUnit.SECONDS)
+                } catch (_: Exception) {
+                } finally {
+                    try {
+                        cancel.cancel()
+                    } catch (_: Exception) {
+                    }
+                }
+                val obtenida = ref.get()
+                if (obtenida != null) {
+                    ubicacion = obtenida
+                    break
+                }
+            }
+        }
+
+        if (ubicacion == null) {
+            val candidatos = mutableListOf<Location>()
+            val todosProveedores = try {
+                lm.getProviders(true)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            for (prov in (proveedoresPreferidos + todosProveedores).distinct()) {
+                try {
+                    lm.getLastKnownLocation(prov)?.let { candidatos.add(it) }
+                } catch (_: Exception) {
+                }
+            }
+            ubicacion = candidatos.maxByOrNull { it.time }
+        }
+
+        val loc = ubicacion
+            ?: return errorJson(
+                "No se obtuvo lectura GPS/red todavía. Comprueba que la Ubicación del teléfono esté encendida y con señal."
+            )
+
+        val proveedorLegible = when (loc.provider?.lowercase()) {
+            "gps" -> "GPS"
+            "network" -> "Red / Wi-Fi"
+            "fused" -> "Combinado (GPS + Red)"
+            "passive" -> "Última lectura del sistema"
+            else -> loc.provider ?: "Desconocido"
+        }
+
+        BaseDatosSync.obtener(context).registrarEvento(
+            "UBICACION",
+            "Ubicación consultada desde el Servidor ($proveedorLegible, ±${loc.accuracy.toInt()} m)."
+        )
+
+        return JSONObject().apply {
+            put("estado", "LOCATION_OK")
+            put("latitud", loc.latitude)
+            put("longitud", loc.longitude)
+            put("precisionMetros", loc.accuracy.toDouble())
+            put("altitud", if (loc.hasAltitude()) loc.altitude else 0.0)
+            put("proveedor", proveedorLegible)
+            put("timestampUbicacion", if (loc.time > 0L) loc.time else System.currentTimeMillis())
         }
     }
 

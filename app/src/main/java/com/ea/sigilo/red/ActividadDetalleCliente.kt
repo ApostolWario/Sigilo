@@ -57,6 +57,7 @@ class ActividadDetalleCliente : Activity() {
     private lateinit var btnExplorar: Button
     private lateinit var btnSubirArchivo: Button
     private lateinit var btnSincronizar: Button
+    private lateinit var btnUbicarMapa: Button
     private lateinit var txtEstadoSubida: TextView
     private lateinit var txtTituloCarpetas: TextView
     private lateinit var txtResumenGobernanza: TextView
@@ -146,6 +147,7 @@ class ActividadDetalleCliente : Activity() {
         btnExplorar = findViewById(R.id.btnExplorarDetalleCliente)
         btnSubirArchivo = findViewById(R.id.btnSubirArchivoDetalleCliente)
         btnSincronizar = findViewById(R.id.btnSincronizarDetalleCliente)
+        btnUbicarMapa = findViewById(R.id.btnUbicarDetalleCliente)
         txtEstadoSubida = findViewById(R.id.txtEstadoSubidaDetalle)
         txtTituloCarpetas = findViewById(R.id.txtTituloCarpetasDetalle)
         txtResumenGobernanza = findViewById(R.id.txtResumenGobernanzaDetalle)
@@ -222,6 +224,13 @@ class ActividadDetalleCliente : Activity() {
                     cargarCarpetasAutorizadas()
                 }
             }
+        }
+
+        btnUbicarMapa.setOnClickListener {
+            val i = Intent(this, ActividadMapaCliente::class.java).apply {
+                putExtra(ActividadMapaCliente.EXTRA_ID_CLIENTE, cliente.idDispositivo)
+            }
+            startActivity(i)
         }
 
         findViewById<TextView>(R.id.btnAgregarCarpetaDetalle).setOnClickListener {

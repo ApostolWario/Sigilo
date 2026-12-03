@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <!-- Ubicación opcional del Cliente (desactivada por defecto; solo si el usuario la activa en Ajustes) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
     <!-- Cámara exclusiva del Cliente para escanear el QR de vinculación del Servidor -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature

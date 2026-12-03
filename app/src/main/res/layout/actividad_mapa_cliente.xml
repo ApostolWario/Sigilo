@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raizMapaCliente"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fondo_pantalla_clara_servidor"
+    android:orientation="vertical">
+
+    <!-- Cabecera -->
+    <LinearLayout
+        android:id="@+id/cabeceraMapaCliente"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/blanco"
+        android:elevation="3dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="14dp">
+
+        <Button
+            android:id="@+id/btnVolverMapaCliente"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/fondo_boton_secundario_verde"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="← Volver"
+            android:textAllCaps="false"
+            android:textColor="@color/verde_servidor"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtTituloMapaCliente"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Ubicación del dispositivo"
+                android:textColor="@color/tinta"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtSubtituloMapaCliente"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Mapa interactivo · OpenStreetMap"
+                android:textColor="@color/tinta_suave"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/progresoMapaCliente"
+        style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:indeterminate="true"
+        android:indeterminateTint="@color/verde_servidor"
+        android:visibility="gone" />
+
+    <!-- Contenedor del mapa interactivo -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/webMapaCliente"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Controles flotantes de zoom y centrado -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="14dp"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/btnZoomMasMapa"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/fondo_tarjeta"
+                android:elevation="4dp"
+                android:text="+"
+                android:textColor="@color/verde_servidor"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnZoomMenosMapa"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/fondo_tarjeta"
+                android:elevation="4dp"
+                android:text="−"
+                android:textColor="@color/verde_servidor"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnCentrarMapa"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/fondo_tarjeta"
+                android:elevation="4dp"
+                android:text="◎"
+                android:textColor="@color/verde_servidor"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtEstadoMapaCliente"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_margin="24dp"
+            android:background="@drawable/fondo_tarjeta"
+            android:elevation="5dp"
+            android:gravity="center"
+            android:padding="18dp"
+            android:text="Consultando ubicación del dispositivo…"
+            android:textColor="@color/tinta"
+            android:textSize="13.5sp" />
+    </FrameLayout>
+
+    <!-- Panel inferior de datos y acciones -->
+    <LinearLayout
+        android:id="@+id/panelInfoMapaCliente"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/blanco"
+        android:elevation="6dp"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/txtCoordenadasMapa"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Coordenadas: pendientes"
+            android:textColor="@color/tinta"
+            android:textIsSelectable="true"
+            android:textSize="13.5sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/txtDetalleUbicacionMapa"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Pulsa «Actualizar ubicación» para solicitar una lectura al Cliente."
+            android:textColor="@color/tinta_suave"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnActualizarUbicacionMapa"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_boton_verde"
+                android:text="Actualizar ubicación"
+                android:textAllCaps="false"
+                android:textColor="@color/blanco"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnAbrirEnMapsExterno"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/fondo_boton_secundario_verde"
+                android:enabled="false"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="Abrir en Maps"
+                android:textAllCaps="false"
+                android:textColor="@color/verde_servidor"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

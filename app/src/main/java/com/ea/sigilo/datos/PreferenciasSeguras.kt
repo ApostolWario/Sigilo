@@ -307,6 +307,10 @@ class PreferenciasSeguras(context: Context) {
         get() = prefs.getBoolean(CLAVE_INICIAR_SISTEMA, true)
         set(value) = prefs.edit().putBoolean(CLAVE_INICIAR_SISTEMA, value).apply()
 
+    var compartirUbicacionConServidor: Boolean
+        get() = !esApkServidor && prefs.getBoolean(CLAVE_COMPARTIR_UBICACION, true)
+        set(value) = prefs.edit().putBoolean(CLAVE_COMPARTIR_UBICACION, value).apply()
+
     var ultimaSyncGlobal: Long
         get() = prefs.getLong(CLAVE_ULTIMA_SYNC_GLOBAL, 0L)
         set(value) = prefs.edit().putLong(CLAVE_ULTIMA_SYNC_GLOBAL, value).apply()
@@ -438,6 +442,7 @@ class PreferenciasSeguras(context: Context) {
 
         private const val CLAVE_SOLO_WIFI = "solo_wifi"
         private const val CLAVE_INICIAR_SISTEMA = "iniciar_con_sistema"
+        private const val CLAVE_COMPARTIR_UBICACION = "compartir_ubicacion_servidor"
         private const val CLAVE_ULTIMA_SYNC_GLOBAL = "ultima_sync_global"
         private const val CLAVE_ULTIMO_RESUMEN = "ultimo_resumen_global"
 

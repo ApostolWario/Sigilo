@@ -446,6 +446,91 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
+                <!-- Aviso de permiso de ubicación para el mapa del Servidor -->
+                <LinearLayout
+                    android:id="@+id/tarjetaPermisoUbicacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="@drawable/fondo_chip_lavanda">
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Ubicación"
+                                android:src="@drawable/ic_nube_discreta"
+                                android:tint="@color/violeta" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:text="Permiso de ubicación para el mapa del Servidor"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="La localización está activa por defecto para ubicar este dispositivo desde tu Servidor. Concede el permiso o desactívala si no la necesitas."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnConcederPermisoUbicacion"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton"
+                            android:text="Conceder permiso"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnDesactivarUbicacionInicio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/fondo_boton_peligro"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="Desactivar"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rojo_alerta"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -2477,6 +2562,49 @@
                         android:textAllCaps="false"
                         android:textColor="@color/violeta"
                         android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="Localización del dispositivo"
+                        android:textColor="@color/tinta"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtEstadoUbicacionCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Activa por defecto · Tu Servidor vinculado puede consultar la ubicación."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnPermisoUbicacionFondo"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Conceder permiso de ubicación"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/btnAlternarUbicacionCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/fondo_boton_peligro"
+                        android:text="Desactivar localización"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rojo_alerta"
+                        android:textSize="12.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 

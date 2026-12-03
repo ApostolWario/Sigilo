@@ -148,6 +148,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var btnAnadirCarpeta: Button
     private lateinit var tarjetaPermisoAlmacenamiento: View
     private lateinit var tarjetaBateriaSinRestricciones: View
+    private lateinit var tarjetaPermisoUbicacion: View
     private lateinit var txtContadorCarpetas: TextView
     private lateinit var txtSinCarpetas: TextView
     private lateinit var contenedorCarpetas: LinearLayout
@@ -283,6 +284,9 @@ class ActividadPrincipal : Activity() {
     private lateinit var swIniciarSistema: Switch
     private lateinit var txtEstadoInicioAuto: TextView
     private lateinit var btnAjustesInicioAutoFabricante: Button
+    private lateinit var btnAlternarUbicacionCliente: Button
+    private lateinit var txtEstadoUbicacionCliente: TextView
+    private lateinit var btnPermisoUbicacionFondo: Button
     private lateinit var swBloquearCapturas: Switch
     private lateinit var btnExportarHistorial: TextView
     private lateinit var btnLimpiarHistorial: TextView
@@ -688,6 +692,23 @@ class ActividadPrincipal : Activity() {
             } else {
                 Toast.makeText(this, "Se necesita permiso de cámara para escanear el QR.", Toast.LENGTH_LONG).show()
             }
+        } else if (requestCode == REQ_PERMISO_UBICACION) {
+            val concedido = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            if (concedido) {
+                prefs.compartirUbicacionConServidor = true
+                Toast.makeText(
+                    this,
+                    "Permiso de ubicación concedido. Para localizar con la app cerrada, elige «Permitir todo el tiempo» en Ajustes.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Permiso de ubicación no concedido. Puedes reintentar o pulsar «Desactivar localización».",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            actualizarEstadoUbicacionCliente()
         } else if (requestCode == GestorPermisosAlmacenamiento.REQ_PERMISOS_ALMACENAMIENTO) {
             refrescarTodaLaInterfaz()
         }
@@ -730,6 +751,7 @@ class ActividadPrincipal : Activity() {
         btnAnadirCarpeta = findViewById(R.id.btnAnadirCarpeta)
         tarjetaPermisoAlmacenamiento = findViewById(R.id.tarjetaPermisoAlmacenamiento)
         tarjetaBateriaSinRestricciones = findViewById(R.id.tarjetaBateriaSinRestricciones)
+        tarjetaPermisoUbicacion = findViewById(R.id.tarjetaPermisoUbicacion)
         txtContadorCarpetas = findViewById(R.id.txtContadorCarpetas)
         txtSinCarpetas = findViewById(R.id.txtSinCarpetas)
         contenedorCarpetas = findViewById(R.id.contenedorCarpetas)
@@ -865,6 +887,9 @@ class ActividadPrincipal : Activity() {
         swIniciarSistema = findViewById(R.id.swIniciarSistema)
         txtEstadoInicioAuto = findViewById(R.id.txtEstadoInicioAuto)
         btnAjustesInicioAutoFabricante = findViewById(R.id.btnAjustesInicioAutoFabricante)
+        btnAlternarUbicacionCliente = findViewById(R.id.btnAlternarUbicacionCliente)
+        txtEstadoUbicacionCliente = findViewById(R.id.txtEstadoUbicacionCliente)
+        btnPermisoUbicacionFondo = findViewById(R.id.btnPermisoUbicacionFondo)
         swBloquearCapturas = findViewById(R.id.swBloquearCapturas)
         btnExportarHistorial = findViewById(R.id.btnExportarHistorial)
         btnLimpiarHistorial = findViewById(R.id.btnLimpiarHistorial)
@@ -1745,6 +1770,44 @@ class ActividadPrincipal : Activity() {
             Toast.makeText(this, aviso, Toast.LENGTH_LONG).show()
         }
 
+        findViewById<Button>(R.id.btnConcederPermisoUbicacion).setOnClickListener {
+            solicitarPermisoUbicacionBasico()
+        }
+
+        findViewById<Button>(R.id.btnDesactivarUbicacionInicio).setOnClickListener {
+            prefs.compartirUbicacionConServidor = false
+            actualizarEstadoUbicacionCliente()
+            Toast.makeText(this, "Localización desactivada.", Toast.LENGTH_SHORT).show()
+        }
+
+        btnAlternarUbicacionCliente.setOnClickListener {
+            if (prefs.compartirUbicacionConServidor) {
+                prefs.compartirUbicacionConServidor = false
+                actualizarEstadoUbicacionCliente()
+                Toast.makeText(this, "Localización desde el Servidor desactivada.", Toast.LENGTH_SHORT).show()
+            } else {
+                prefs.compartirUbicacionConServidor = true
+                val tieneFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val tieneCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (!tieneFine && !tieneCoarse) {
+                    solicitarPermisoUbicacionBasico()
+                } else {
+                    Toast.makeText(this, "Localización desde el Servidor activada.", Toast.LENGTH_SHORT).show()
+                }
+                actualizarEstadoUbicacionCliente()
+            }
+        }
+
+        btnPermisoUbicacionFondo.setOnClickListener {
+            val tieneFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val tieneCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!tieneFine && !tieneCoarse) {
+                solicitarPermisoUbicacionBasico()
+            } else {
+                abrirAjustesPermisoUbicacion()
+            }
+        }
+
         swBloquearCapturas.setOnCheckedChangeListener { _, isChecked ->
             if (ignorandoSwitches) return@setOnCheckedChangeListener
             prefs.bloquearCapturas = isChecked
@@ -1941,6 +2004,7 @@ class ActividadPrincipal : Activity() {
         btnValidarBateriaRed.visibility = if (bateriaOk) View.GONE else View.VISIBLE
         if (!esServidor) {
             actualizarEstadoInicioAutomatico()
+            actualizarEstadoUbicacionCliente()
         }
     }
 
@@ -1956,6 +2020,77 @@ class ActividadPrincipal : Activity() {
                 } else {
                     "Ajustes de segundo plano de la app"
                 }
+        }
+    }
+
+    private fun solicitarPermisoUbicacionBasico() {
+        requestPermissions(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ),
+            REQ_PERMISO_UBICACION
+        )
+    }
+
+    private fun abrirAjustesPermisoUbicacion() {
+        SesionBloqueo.iniciarFlujoExterno()
+        try {
+            val i = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            }
+            startActivity(i)
+            Toast.makeText(
+                this,
+                "En «Permisos → Ubicación» selecciona «Permitir todo el tiempo».",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Abre Ajustes → Aplicaciones → Sigilo → Permisos → Ubicación.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun actualizarEstadoUbicacionCliente() {
+        val activo = prefs.compartirUbicacionConServidor
+        val tieneFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val tieneCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val tieneUbicacion = tieneFine || tieneCoarse
+        val tieneFondo = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+        tarjetaPermisoUbicacion.visibility =
+            if (!esServidor && activo && !tieneUbicacion) View.VISIBLE else View.GONE
+
+        if (!activo) {
+            txtEstadoUbicacionCliente.text =
+                "Desactivada · El Servidor no puede consultar la ubicación de este teléfono."
+            btnPermisoUbicacionFondo.visibility = View.GONE
+            btnAlternarUbicacionCliente.text = "Activar localización"
+            btnAlternarUbicacionCliente.setBackgroundResource(R.drawable.fondo_boton)
+            btnAlternarUbicacionCliente.setTextColor(getColor(R.color.blanco))
+            return
+        }
+
+        btnAlternarUbicacionCliente.text = "Desactivar localización"
+        btnAlternarUbicacionCliente.setBackgroundResource(R.drawable.fondo_boton_peligro)
+        btnAlternarUbicacionCliente.setTextColor(getColor(R.color.rojo_alerta))
+
+        if (!tieneUbicacion) {
+            txtEstadoUbicacionCliente.text =
+                "Activa · Pendiente de conceder el permiso de ubicación en Android."
+            btnPermisoUbicacionFondo.text = "Conceder permiso de ubicación"
+            btnPermisoUbicacionFondo.visibility = View.VISIBLE
+            return
+        }
+        if (!tieneFondo) {
+            txtEstadoUbicacionCliente.text =
+                "Activa con la app abierta · Concede «Permitir todo el tiempo» para localizar en segundo plano."
+            btnPermisoUbicacionFondo.text = "Permitir ubicación en segundo plano (Ajustes)"
+            btnPermisoUbicacionFondo.visibility = View.VISIBLE
+        } else {
+            txtEstadoUbicacionCliente.text =
+                "Activa ✓ · Tu Servidor vinculado puede consultar la ubicación (cada consulta queda en Actividad reciente)."
+            btnPermisoUbicacionFondo.visibility = View.GONE
         }
     }
 
@@ -3894,5 +4029,6 @@ class ActividadPrincipal : Activity() {
         private const val REQ_EXPORTAR_LOG = 2005
         private const val REQ_EXPORTAR_RESPALDO_SERVIDOR = 2006
         private const val REQ_IMPORTAR_RESPALDO_SERVIDOR = 2007
+        private const val REQ_PERMISO_UBICACION = 2008
     }
 }

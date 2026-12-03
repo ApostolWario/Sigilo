@@ -212,6 +212,18 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
+                <Button
+                    android:id="@+id/btnUbicarDetalleCliente"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/fondo_boton_secundario_verde"
+                    android:text="Ubicar dispositivo en mapa"
+                    android:textAllCaps="false"
+                    android:textColor="@color/verde_servidor"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
                 <TextView
                     android:id="@+id/txtEstadoSubidaDetalle"
                     android:layout_width="match_parent"
