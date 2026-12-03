@@ -294,6 +294,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtEstadoUbicacionCliente: TextView
     private lateinit var btnPermisoUbicacionFondo: Button
     private lateinit var swBloquearCapturas: Switch
+    private lateinit var tarjetaActividadReciente: View
     private lateinit var btnExportarHistorial: TextView
     private lateinit var btnLimpiarHistorial: TextView
     private lateinit var scrollHistorialEventos: android.widget.ScrollView
@@ -911,6 +912,7 @@ class ActividadPrincipal : Activity() {
         txtEstadoUbicacionCliente = findViewById(R.id.txtEstadoUbicacionCliente)
         btnPermisoUbicacionFondo = findViewById(R.id.btnPermisoUbicacionFondo)
         swBloquearCapturas = findViewById(R.id.swBloquearCapturas)
+        tarjetaActividadReciente = findViewById(R.id.tarjetaActividadReciente)
         btnExportarHistorial = findViewById(R.id.btnExportarHistorial)
         btnLimpiarHistorial = findViewById(R.id.btnLimpiarHistorial)
         scrollHistorialEventos = findViewById(R.id.scrollHistorialEventos)
@@ -962,6 +964,7 @@ class ActividadPrincipal : Activity() {
 
             tarjetaWidgetServidor.visibility = View.VISIBLE
             tarjetaRespaldoServidor.visibility = View.VISIBLE
+            tarjetaActividadReciente.visibility = View.VISIBLE
             tarjetaPinSeguridad.visibility = View.GONE
             tarjetaOcultacionWidget.visibility = View.GONE
             tarjetaPreferenciasCliente.visibility = View.GONE
@@ -974,10 +977,11 @@ class ActividadPrincipal : Activity() {
             seccionControlesServidor.visibility = View.GONE
             tarjetaConectarServidorCliente.visibility = View.VISIBLE
             txtTituloConfianza.text = "Servidores vinculados"
-            txtAyudaVinculacion.text = getString(R.string.ayuda_rol_cliente)
+            tarjetaAyudaVinculacion.visibility = View.GONE
             txtRolActualDispositivo.text = "Sigilo Cliente"
             tarjetaWidgetServidor.visibility = View.GONE
             tarjetaRespaldoServidor.visibility = View.GONE
+            tarjetaActividadReciente.visibility = View.GONE
             tarjetaPinSeguridad.visibility = View.VISIBLE
             tarjetaOcultacionWidget.visibility = View.VISIBLE
             tarjetaPreferenciasCliente.visibility = View.VISIBLE
@@ -2022,7 +2026,7 @@ class ActividadPrincipal : Activity() {
         } else {
             tarjetaConfigRed.visibility = View.VISIBLE
             tarjetaDispositivosVinculados.visibility = View.VISIBLE
-            tarjetaAyudaVinculacion.visibility = View.VISIBLE
+            tarjetaAyudaVinculacion.visibility = View.GONE
             estilizar(tabCarpetas, tab == TAB_CARPETAS)
             estilizar(tabRed, tab == TAB_RED)
             estilizar(tabSeguridad, tab == TAB_SEGURIDAD)
@@ -2039,8 +2043,8 @@ class ActividadPrincipal : Activity() {
         aplicarModoConexionUi()
         actualizarInfoDispositivoLocal()
         refrescarListaConfianza()
-        refrescarHistorial()
         if (esServidor) {
+            refrescarHistorial()
             actualizarResumenHeroServidor()
             actualizarEstadoCodigoVinculacion()
             actualizarInfoCacheStream()
@@ -2164,7 +2168,7 @@ class ActividadPrincipal : Activity() {
             btnPermisoUbicacionFondo.visibility = View.VISIBLE
         } else {
             txtEstadoUbicacionCliente.text =
-                "Activa ✓ · Tu Servidor vinculado puede consultar la ubicación (cada consulta queda en Actividad reciente)."
+                "Activa ✓ · Tu Servidor vinculado puede consultar la ubicación."
             btnPermisoUbicacionFondo.visibility = View.GONE
         }
     }
@@ -3857,6 +3861,7 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun refrescarHistorial() {
+        if (!esServidor) return
         val eventos = db.listarEventosUltimas24Horas()
         if (eventos.isEmpty()) {
             txtHistorialEventos.text = "Sin eventos en las últimas 24 h."
