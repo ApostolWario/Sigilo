@@ -57,6 +57,7 @@ import com.ea.sigilo.red.EstadoTailscale
 import com.ea.sigilo.red.GestorVinculacion
 import com.ea.sigilo.red.InfoActualizacion
 import com.ea.sigilo.red.ProtocoloWan
+import com.ea.sigilo.red.ProveedorQrServidor
 import com.ea.sigilo.red.PuenteTailscaleSigilo
 import com.ea.sigilo.red.QrVinculacion
 import com.ea.sigilo.red.ResultadoApiTailscale
@@ -220,7 +221,6 @@ class ActividadPrincipal : Activity() {
     private lateinit var filaAccionesEnlaceDespliegue: View
     private lateinit var btnCopiarEnlaceDespliegue: Button
     private lateinit var btnCompartirEnlaceDespliegue: Button
-    private lateinit var btnGenerarCodigo: Button
     private lateinit var btnGenerarEnlaceRemoto: Button
 
     // Controles Cliente (Tailscale y Wi-Fi local)
@@ -842,7 +842,6 @@ class ActividadPrincipal : Activity() {
         filaAccionesEnlaceDespliegue = findViewById(R.id.filaAccionesEnlaceDespliegue)
         btnCopiarEnlaceDespliegue = findViewById(R.id.btnCopiarEnlaceDespliegue)
         btnCompartirEnlaceDespliegue = findViewById(R.id.btnCompartirEnlaceDespliegue)
-        btnGenerarCodigo = findViewById(R.id.btnGenerarCodigo)
         btnGenerarEnlaceRemoto = findViewById(R.id.btnGenerarEnlaceRemoto)
 
         tarjetaConectarServidorCliente = findViewById(R.id.tarjetaConectarServidorCliente)
@@ -1687,25 +1686,21 @@ class ActividadPrincipal : Activity() {
             }
         }
 
-        btnGenerarCodigo.setOnClickListener {
-            generarNuevoCodigoVinculacion(GestorVinculacion.VIGENCIA_CODIGO_MS)
-        }
-
         btnGenerarEnlaceRemoto.setOnClickListener {
-            generarNuevoCodigoVinculacion(GestorVinculacion.VIGENCIA_DESPLIEGUE_REMOTO_MS)
+            generarNuevoCodigoVinculacion(GestorVinculacion.VIGENCIA_MAXIMA_MS)
         }
 
         btnCopiarEnlaceDespliegue.setOnClickListener {
             val uri = ultimoCodigoQrGenerado.trim()
             if (uri.isBlank()) {
-                Toast.makeText(this, "Genera primero un código o enlace de vinculación.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Genera primero un QR y enlace de vinculación.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cm?.setPrimaryClip(ClipData.newPlainText("Enlace de despliegue Sigilo (1 uso)", uri))
+            cm?.setPrimaryClip(ClipData.newPlainText("Enlace de vinculación Sigilo (1 uso)", uri))
             Toast.makeText(
                 this,
-                "Enlace de 1 solo uso copiado. Pégalo o ábrelo en Sigilo Cliente (no lo dejes en chats compartidos).",
+                "Enlace de 1 solo uso copiado (válido máx. 15 min). Pégalo o ábrelo en Sigilo Cliente.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -1713,19 +1708,32 @@ class ActividadPrincipal : Activity() {
         btnCompartirEnlaceDespliegue.setOnClickListener {
             val uri = ultimoCodigoQrGenerado.trim()
             if (uri.isBlank()) {
-                Toast.makeText(this, "Genera primero un código o enlace de vinculación.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Genera primero un QR y enlace de vinculación.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val tokenCompacto = QrVinculacion.codificarTokenCompacto(uri)
-            val textoCompartir = "Despliegue Sigilo (1 solo uso):\n$uri\n\nCódigo alternativo para pegar en Sigilo Cliente:\n$tokenCompacto"
+            val textoCompartir = "Vinculación Sigilo (1 solo uso · máx. 15 min):\n$uri\n\nCódigo alternativo:\n$tokenCompacto"
+            val bitmapQr = QrVinculacion.generarBitmapQr(uri, 720)
+            val uriPng = if (bitmapQr != null) {
+                ProveedorQrServidor.guardarQrTemporalYCrearUri(this, bitmapQr)
+            } else {
+                null
+            }
             SesionBloqueo.iniciarFlujoExterno()
             val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Enlace de despliegue Sigilo (1 uso)")
+                putExtra(Intent.EXTRA_SUBJECT, "QR y enlace de vinculación Sigilo (1 uso)")
                 putExtra(Intent.EXTRA_TEXT, textoCompartir)
+                if (uriPng != null) {
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uriPng)
+                    clipData = ClipData.newUri(contentResolver, "QR de vinculación Sigilo", uriPng)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } else {
+                    type = "text/plain"
+                }
             }
             try {
-                startActivity(Intent.createChooser(send, "Compartir enlace de despliegue (1 uso)"))
+                startActivity(Intent.createChooser(send, "Compartir QR y enlace (1 uso)"))
             } catch (_: Exception) {
                 Toast.makeText(this, "No se encontró ninguna app para compartir.", Toast.LENGTH_SHORT).show()
             }
@@ -2624,7 +2632,7 @@ class ActividadPrincipal : Activity() {
             "Caché de streaming: ${CacheStreamServidor.formatearTamano(res.bytesTotales)} (${res.cantidadArchivos} arch.)"
     }
 
-    private fun generarNuevoCodigoVinculacion(vigenciaMs: Long = GestorVinculacion.VIGENCIA_CODIGO_MS) {
+    private fun generarNuevoCodigoVinculacion(vigenciaMs: Long = GestorVinculacion.VIGENCIA_MAXIMA_MS) {
         if (!ServidorSigilo.estaActivo()) {
             val puerto = ServidorSigilo.iniciar(this)
             if (puerto <= 0) {
@@ -2687,6 +2695,7 @@ class ActividadPrincipal : Activity() {
             authKeyEfimeraQrActual = ""
             codigoParaAuthKeyQr = ""
             ultimoCodigoQrGenerado = ""
+            ProveedorQrServidor.limpiarQrTemporal(this)
             return
         }
         val (codigo, segs) = vigente

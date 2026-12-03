@@ -41,6 +41,13 @@
             android:name=".red.ActividadNotificacionesCliente"
             android:exported="false" />
 
+        <!-- Proveedor temporal de solo lectura para compartir la imagen PNG del QR junto al enlace -->
+        <provider
+            android:name=".red.ProveedorQrServidor"
+            android:authorities="${applicationId}.qrshare"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- Widget de hosts en línea exclusivo del APK Servidor -->
         <receiver
             android:name=".widget.WidgetServidorHosts"

@@ -202,8 +202,9 @@ object ProtocoloWan {
  */
 object GestorVinculacion {
 
-    const val VIGENCIA_CODIGO_MS = 180_000L // 3 minutos (QR presencial)
-    const val VIGENCIA_DESPLIEGUE_REMOTO_MS = 15L * 60_000L // 15 minutos (enlace 1 uso)
+    const val VIGENCIA_MAXIMA_MS = 15L * 60_000L // 15 minutos máximo (QR y enlace de 1 solo uso)
+    const val VIGENCIA_CODIGO_MS = VIGENCIA_MAXIMA_MS
+    const val VIGENCIA_DESPLIEGUE_REMOTO_MS = VIGENCIA_MAXIMA_MS
     private const val MAX_FALLOS_CODIGO = 5
     private const val MAX_FALLOS_POR_IP = 8
     private const val BLOQUEO_IP_MS = 5L * 60_000L // 5 minutos
@@ -233,8 +234,8 @@ object GestorVinculacion {
     private val abusoPorIp = ConcurrentHashMap<String, RegistroAbusoIp>()
 
     @Synchronized
-    fun generarCodigoTemporal(vigenciaMs: Long = VIGENCIA_CODIGO_MS): String {
-        val duracionSegura = vigenciaMs.coerceIn(60_000L, 60L * 60_000L)
+    fun generarCodigoTemporal(vigenciaMs: Long = VIGENCIA_MAXIMA_MS): String {
+        val duracionSegura = vigenciaMs.coerceIn(60_000L, VIGENCIA_MAXIMA_MS)
         val nuevo = CriptoWan.generarCodigo6Digitos()
         codigoActivo = nuevo
         expiraEnMs = System.currentTimeMillis() + duracionSegura

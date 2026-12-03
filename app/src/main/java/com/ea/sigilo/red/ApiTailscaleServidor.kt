@@ -277,7 +277,7 @@ object ApiTailscaleServidor {
         val capabilitiesObj = JSONObject().put("devices", devicesObj)
         val body = JSONObject()
             .put("capabilities", capabilitiesObj)
-            .put("expirySeconds", 600)
+            .put("expirySeconds", 900)
             .put("description", sanitizarDescripcionClave(descripcion))
             .toString()
 
