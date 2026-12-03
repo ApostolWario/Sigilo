@@ -740,17 +740,37 @@
                         </LinearLayout>
                     </LinearLayout>
 
-                    <Button
-                        android:id="@+id/btnSincronizarServidorGlobal"
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:background="@drawable/fondo_boton_hero"
-                        android:text="Sincronizar ahora"
-                        android:textAllCaps="false"
-                        android:textColor="@color/verde_servidor"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnSincronizarServidorGlobal"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton_hero"
+                            android:text="Sincronizar ahora"
+                            android:textAllCaps="false"
+                            android:textColor="@color/verde_servidor"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnMapaGlobalServidor"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton_hero_secundario"
+                            android:text="Mapa en vivo"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- Aviso de permiso de almacenamiento del Servidor -->

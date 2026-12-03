@@ -48,6 +48,7 @@ import com.ea.sigilo.datos.ServidorDescubiertoLocal
 import com.ea.sigilo.datos.SesionBloqueo
 import com.ea.sigilo.red.ActividadDetalleCliente
 import com.ea.sigilo.red.ActividadEscanerQr
+import com.ea.sigilo.red.ActividadMapaCliente
 import com.ea.sigilo.red.ApiTailscaleServidor
 import com.ea.sigilo.red.CacheStreamServidor
 import com.ea.sigilo.red.ClienteSigilo
@@ -162,6 +163,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtResumenServidorSync: TextView
     private lateinit var txtAnilloClientesServidor: TextView
     private lateinit var btnSincronizarServidorGlobal: Button
+    private lateinit var btnMapaGlobalServidor: Button
     private lateinit var tarjetaPermisoAlmacenamientoServidor: View
     private lateinit var tarjetaConfigRed: View
     private lateinit var tarjetaDispositivosVinculados: View
@@ -784,6 +786,7 @@ class ActividadPrincipal : Activity() {
         txtResumenServidorSync = findViewById(R.id.txtResumenServidorSync)
         txtAnilloClientesServidor = findViewById(R.id.txtAnilloClientesServidor)
         btnSincronizarServidorGlobal = findViewById(R.id.btnSincronizarServidorGlobal)
+        btnMapaGlobalServidor = findViewById(R.id.btnMapaGlobalServidor)
         tarjetaPermisoAlmacenamientoServidor = findViewById(R.id.tarjetaPermisoAlmacenamientoServidor)
         tarjetaConfigRed = findViewById(R.id.tarjetaConfigRed)
         tarjetaDispositivosVinculados = findViewById(R.id.tarjetaDispositivosVinculados)
@@ -1094,6 +1097,17 @@ class ActividadPrincipal : Activity() {
                     refrescarTodaLaInterfaz()
                 }
             }
+        }
+        btnMapaGlobalServidor.setOnClickListener {
+            val clientes = db.listarClientesActivos()
+            if (clientes.isEmpty()) {
+                Toast.makeText(this, "Vincula al menos un Cliente para abrir el mapa en vivo.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val i = Intent(this, ActividadMapaCliente::class.java).apply {
+                putExtra(ActividadMapaCliente.EXTRA_MODO_TODOS, true)
+            }
+            startActivity(i)
         }
         findViewById<Button>(R.id.btnConcederPermisoAlmacenamientoServidor).setOnClickListener {
             GestorPermisosAlmacenamiento.solicitarPermisoCompleto(this)
