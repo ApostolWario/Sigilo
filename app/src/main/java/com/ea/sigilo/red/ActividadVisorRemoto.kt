@@ -13,16 +13,18 @@ import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.MediaController
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
 import com.ea.sigilo.R
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.DispositivoConfianza
+import com.ea.sigilo.datos.EntradaRemota
 import com.ea.sigilo.datos.SesionBloqueo
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -44,8 +46,10 @@ class ActividadVisorRemoto : Activity() {
     private lateinit var txtTitulo: TextView
     private lateinit var txtContador: TextView
     private lateinit var contenedorMedia: FrameLayout
-    private lateinit var imgFoto: ImageView
+    private lateinit var imgFoto: VistaImagenZoom
     private lateinit var videoView: VideoView
+    private lateinit var scrollVisorTexto: ScrollView
+    private lateinit var txtVisorTexto: TextView
     private lateinit var progreso: ProgressBar
     private lateinit var txtError: TextView
     private lateinit var btnAnterior: Button
@@ -118,7 +122,10 @@ class ActividadVisorRemoto : Activity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (::detectorGestos.isInitialized && listaMedia.size > 1) {
+        val zoomActivo = ::imgFoto.isInitialized &&
+            imgFoto.visibility == View.VISIBLE &&
+            imgFoto.estaConZoom()
+        if (::detectorGestos.isInitialized && listaMedia.size > 1 && !zoomActivo && ev.pointerCount == 1) {
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
                 gestoEnContenedor = estaDentroDeContenedorMedia(ev)
             }
@@ -128,6 +135,8 @@ class ActividadVisorRemoto : Activity() {
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
                 gestoEnContenedor = false
             }
+        } else if (ev.pointerCount > 1 || zoomActivo) {
+            gestoEnContenedor = false
         }
         return super.dispatchTouchEvent(ev)
     }
@@ -149,6 +158,8 @@ class ActividadVisorRemoto : Activity() {
         contenedorMedia = findViewById(R.id.contenedorVisorMedia)
         imgFoto = findViewById(R.id.imgVisorFoto)
         videoView = findViewById(R.id.videoVisorStream)
+        scrollVisorTexto = findViewById(R.id.scrollVisorTexto)
+        txtVisorTexto = findViewById(R.id.txtVisorTexto)
         progreso = findViewById(R.id.progresoVisor)
         txtError = findViewById(R.id.txtErrorVisor)
         btnAnterior = findViewById(R.id.btnAnteriorVisor)
@@ -305,17 +316,67 @@ class ActividadVisorRemoto : Activity() {
         detenerReproduccionActual()
 
         imgFoto.setImageDrawable(null)
+        imgFoto.restablecerZoom()
         imgFoto.visibility = View.GONE
         videoView.visibility = View.GONE
+        scrollVisorTexto.visibility = View.GONE
+        txtVisorTexto.text = ""
+        scrollVisorTexto.scrollTo(0, 0)
         txtError.visibility = View.GONE
         progreso.visibility = View.VISIBLE
 
         actualizarBarraEstado()
 
-        if (item.mimeType.startsWith("video/")) {
-            iniciarStreamingVideo(item, gen)
-        } else {
-            cargarFotoRemota(item, gen)
+        when {
+            item.mimeType.startsWith("video/") -> iniciarStreamingVideo(item, gen)
+            EntradaRemota.esArchivoTexto(item.nombre, item.mimeType) -> cargarTextoRemoto(item, gen)
+            else -> cargarFotoRemota(item, gen)
+        }
+    }
+
+    private fun cargarTextoRemoto(item: ItemMediaRemoto, gen: Int) {
+        ejecutorCarga.execute {
+            if (gen != generacionCarga.get()) return@execute
+            try {
+                val info = ClienteSigilo.obtenerInfoArchivoRemoto(applicationContext, cliente, item.rutaRelativa)
+                if (gen != generacionCarga.get()) return@execute
+
+                val contenido = if (info.tamano <= 0L) {
+                    "(Archivo vacío)"
+                } else {
+                    val bytesLeer = minOf(info.tamano, MAX_BYTES_TEXTO)
+                    val baos = ByteArrayOutputStream(bytesLeer.toInt().coerceAtMost(262_144))
+                    ClienteSigilo.descargarRangoAFlujo(
+                        context = applicationContext,
+                        cliente = cliente,
+                        rutaRelativa = item.rutaRelativa,
+                        offset = 0L,
+                        longitud = bytesLeer,
+                        destino = baos
+                    )
+                    if (gen != generacionCarga.get()) return@execute
+                    val textoBase = baos.toByteArray().toString(Charsets.UTF_8)
+                    if (info.tamano > MAX_BYTES_TEXTO) {
+                        val totalMb = String.format("%.2f MB", info.tamano / (1024.0 * 1024.0))
+                        "$textoBase\n\n--- Vista previa limitada a 2 MB (tamaño total: $totalMb). Usa «Descargar» para obtener el archivo completo. ---"
+                    } else {
+                        textoBase
+                    }
+                }
+
+                runOnUiThread {
+                    if (gen != generacionCarga.get() || isFinishing || isDestroyed) return@runOnUiThread
+                    progreso.visibility = View.GONE
+                    txtVisorTexto.text = contenido
+                    scrollVisorTexto.visibility = View.VISIBLE
+                    scrollVisorTexto.scrollTo(0, 0)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (gen != generacionCarga.get() || isFinishing || isDestroyed) return@runOnUiThread
+                    mostrarError(e.message ?: "No se pudo leer el archivo de texto.")
+                }
+            }
         }
     }
 
@@ -369,6 +430,7 @@ class ActividadVisorRemoto : Activity() {
                     progreso.visibility = View.GONE
                     imgFoto.visibility = View.VISIBLE
                     imgFoto.setImageBitmap(bmp)
+                    imgFoto.restablecerZoom()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -559,6 +621,9 @@ class ActividadVisorRemoto : Activity() {
 
     private fun mostrarError(mensaje: String) {
         progreso.visibility = View.GONE
+        if (::scrollVisorTexto.isInitialized) {
+            scrollVisorTexto.visibility = View.GONE
+        }
         txtError.visibility = View.VISIBLE
         txtError.text = mensaje
     }
@@ -581,6 +646,7 @@ class ActividadVisorRemoto : Activity() {
         const val EXTRA_INDICE_INICIAL = "indice_inicial"
 
         private const val STATE_INDICE = "state_indice_visor"
+        private const val MAX_BYTES_TEXTO = 2L * 1024L * 1024L
 
         private val contadorSesiones = AtomicLong(1L)
         private val sesionesGaleria = ConcurrentHashMap<Long, List<ItemMediaRemoto>>()

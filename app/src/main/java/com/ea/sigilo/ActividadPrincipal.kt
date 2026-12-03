@@ -48,7 +48,6 @@ import com.ea.sigilo.datos.ServidorDescubiertoLocal
 import com.ea.sigilo.datos.SesionBloqueo
 import com.ea.sigilo.red.ActividadDetalleCliente
 import com.ea.sigilo.red.ActividadEscanerQr
-import com.ea.sigilo.red.ActividadExploradorRemoto
 import com.ea.sigilo.red.ApiTailscaleServidor
 import com.ea.sigilo.red.CacheStreamServidor
 import com.ea.sigilo.red.ClienteSigilo
@@ -226,10 +225,20 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtEstadoDescubrimientoLocal: TextView
     private lateinit var contenedorServidoresLocales: LinearLayout
     private lateinit var bloqueTailscaleCliente: View
+    private lateinit var contenedorTailscaleConectadoCliente: View
     private lateinit var txtEstadoTailscaleCliente: TextView
+    private lateinit var contenedorLoginTailscaleCliente: View
+    private lateinit var tabLoginTailscaleClienteWeb: TextView
+    private lateinit var tabLoginTailscaleClienteToken: TextView
+    private lateinit var txtIndicadorSwipeTailscaleCliente: TextView
+    private lateinit var flipperLoginTailscaleCliente: ViewFlipper
+    private lateinit var txtEstadoTailscaleLoginCliente: TextView
+    private lateinit var txtEstadoTailscaleTokenCliente: TextView
     private lateinit var edtTailscaleHostnameCliente: EditText
     private lateinit var edtTailscaleAuthKeyCliente: EditText
+    private lateinit var btnPegarAuthKeyCliente: Button
     private lateinit var btnConectarTailscaleCliente: Button
+    private lateinit var btnConectarTokenTailscaleCliente: Button
     private lateinit var btnCerrarSesionTailscaleCliente: Button
     private lateinit var btnAbrirLoginTailscaleCliente: Button
     private lateinit var txtEstadoPeersTailscale: TextView
@@ -506,16 +515,23 @@ class ActividadPrincipal : Activity() {
             }
             return true
         }
-        if (esServidor &&
-            ::contenedorLoginTailscaleServidor.isInitialized &&
-            bloqueTailscaleServidor.visibility == View.VISIBLE &&
-            contenedorLoginTailscaleServidor.visibility == View.VISIBLE
-        ) {
+        val contenedorLoginActivo: View? = when {
+            esServidor &&
+                ::contenedorLoginTailscaleServidor.isInitialized &&
+                bloqueTailscaleServidor.visibility == View.VISIBLE &&
+                contenedorLoginTailscaleServidor.visibility == View.VISIBLE -> contenedorLoginTailscaleServidor
+            !esServidor &&
+                ::contenedorLoginTailscaleCliente.isInitialized &&
+                bloqueTailscaleCliente.visibility == View.VISIBLE &&
+                contenedorLoginTailscaleCliente.visibility == View.VISIBLE -> contenedorLoginTailscaleCliente
+            else -> null
+        }
+        if (contenedorLoginActivo != null) {
             val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
             val umbralDistancia = (44f * resources.displayMetrics.density)
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    rastreandoSwipeLogin = estaDentroDeVista(contenedorLoginTailscaleServidor, ev)
+                    rastreandoSwipeLogin = estaDentroDeVista(contenedorLoginActivo, ev)
                     swipeHorizontalLoginDetectado = false
                     cambioLoginPorFling = false
                     if (rastreandoSwipeLogin) {
@@ -534,7 +550,7 @@ class ActividadPrincipal : Activity() {
                             abs(dx) > abs(dy) * 1.35f
                         ) {
                             swipeHorizontalLoginDetectado = true
-                            contenedorLoginTailscaleServidor.parent?.requestDisallowInterceptTouchEvent(true)
+                            contenedorLoginActivo.parent?.requestDisallowInterceptTouchEvent(true)
                             val cancelar = MotionEvent.obtain(ev)
                             cancelar.action = MotionEvent.ACTION_CANCEL
                             super.dispatchTouchEvent(cancelar)
@@ -552,17 +568,13 @@ class ActividadPrincipal : Activity() {
                         val dx = ev.rawX - inicioSwipeLoginX
                         rastreandoSwipeLogin = false
                         swipeHorizontalLoginDetectado = false
-                        contenedorLoginTailscaleServidor.parent?.requestDisallowInterceptTouchEvent(false)
+                        contenedorLoginActivo.parent?.requestDisallowInterceptTouchEvent(false)
                         if (fueSwipe) {
                             if (ev.actionMasked == MotionEvent.ACTION_UP &&
                                 !cambioLoginPorFling &&
                                 abs(dx) >= umbralDistancia
                             ) {
-                                if (dx < 0 && flipperLoginTailscaleServidor.displayedChild == 0) {
-                                    mostrarPaginaLoginTailscaleServidor(1, animar = true)
-                                } else if (dx > 0 && flipperLoginTailscaleServidor.displayedChild == 1) {
-                                    mostrarPaginaLoginTailscaleServidor(0, animar = true)
-                                }
+                                cambiarPaginaLoginTailscalePorSwipe(dx < 0)
                             }
                             cambioLoginPorFling = false
                             return true
@@ -792,10 +804,20 @@ class ActividadPrincipal : Activity() {
         txtEstadoDescubrimientoLocal = findViewById(R.id.txtEstadoDescubrimientoLocal)
         contenedorServidoresLocales = findViewById(R.id.contenedorServidoresLocales)
         bloqueTailscaleCliente = findViewById(R.id.bloqueTailscaleCliente)
+        contenedorTailscaleConectadoCliente = findViewById(R.id.contenedorTailscaleConectadoCliente)
         txtEstadoTailscaleCliente = findViewById(R.id.txtEstadoTailscaleCliente)
+        contenedorLoginTailscaleCliente = findViewById(R.id.contenedorLoginTailscaleCliente)
+        tabLoginTailscaleClienteWeb = findViewById(R.id.tabLoginTailscaleClienteWeb)
+        tabLoginTailscaleClienteToken = findViewById(R.id.tabLoginTailscaleClienteToken)
+        txtIndicadorSwipeTailscaleCliente = findViewById(R.id.txtIndicadorSwipeTailscaleCliente)
+        flipperLoginTailscaleCliente = findViewById(R.id.flipperLoginTailscaleCliente)
+        txtEstadoTailscaleLoginCliente = findViewById(R.id.txtEstadoTailscaleLoginCliente)
+        txtEstadoTailscaleTokenCliente = findViewById(R.id.txtEstadoTailscaleTokenCliente)
         edtTailscaleHostnameCliente = findViewById(R.id.edtTailscaleHostnameCliente)
         edtTailscaleAuthKeyCliente = findViewById(R.id.edtTailscaleAuthKeyCliente)
+        btnPegarAuthKeyCliente = findViewById(R.id.btnPegarAuthKeyCliente)
         btnConectarTailscaleCliente = findViewById(R.id.btnConectarTailscaleCliente)
+        btnConectarTokenTailscaleCliente = findViewById(R.id.btnConectarTokenTailscaleCliente)
         btnCerrarSesionTailscaleCliente = findViewById(R.id.btnCerrarSesionTailscaleCliente)
         btnAbrirLoginTailscaleCliente = findViewById(R.id.btnAbrirLoginTailscaleCliente)
         txtEstadoPeersTailscale = findViewById(R.id.txtEstadoPeersTailscale)
@@ -1095,13 +1117,8 @@ class ActividadPrincipal : Activity() {
                     val dy = e2.rawY - e1.rawY
                     val umbralFling = 36f * resources.displayMetrics.density
                     if (abs(dx) > umbralFling && abs(dx) > abs(dy) * 1.25f && abs(velocityX) > 220f) {
-                        if (dx < 0 && flipperLoginTailscaleServidor.displayedChild == 0) {
+                        if (cambiarPaginaLoginTailscalePorSwipe(dx < 0)) {
                             cambioLoginPorFling = true
-                            mostrarPaginaLoginTailscaleServidor(1, animar = true)
-                            return true
-                        } else if (dx > 0 && flipperLoginTailscaleServidor.displayedChild == 1) {
-                            cambioLoginPorFling = true
-                            mostrarPaginaLoginTailscaleServidor(0, animar = true)
                             return true
                         }
                     }
@@ -1401,17 +1418,26 @@ class ActividadPrincipal : Activity() {
             Toast.makeText(this, "Credenciales OAuth de Tailscale eliminadas.", Toast.LENGTH_SHORT).show()
         }
 
+        tabLoginTailscaleClienteWeb.setOnClickListener {
+            mostrarPaginaLoginTailscaleCliente(0, animar = true)
+        }
+
+        tabLoginTailscaleClienteToken.setOnClickListener {
+            mostrarPaginaLoginTailscaleCliente(1, animar = true)
+        }
+
+        btnPegarAuthKeyCliente.setOnClickListener {
+            pegarDesdePortapapelesEn(edtTailscaleAuthKeyCliente, "Token Tailscale")
+        }
+
         btnConectarTailscaleCliente.setOnClickListener {
             val hostname = edtTailscaleHostnameCliente.text.toString().trim()
                 .ifEmpty { prefs.hostnameTailscalePorDefecto() }
-            val tokenIngresado = edtTailscaleAuthKeyCliente.text.toString().trim()
             prefs.tailscaleHostname = hostname
             edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
-            if (tokenIngresado.isNotEmpty()) {
-                prefs.tailscaleAuthKey = tokenIngresado
-                edtTailscaleAuthKeyCliente.text?.clear()
-                actualizarPistasTokensProtegidos()
-            }
+            prefs.tailscaleAuthKey = ""
+            edtTailscaleAuthKeyCliente.text?.clear()
+            actualizarPistasTokensProtegidos()
             btnConectarTailscaleCliente.isEnabled = false
             btnConectarTailscaleCliente.text = "Conectando…"
             ejecutor.execute {
@@ -1419,7 +1445,7 @@ class ActividadPrincipal : Activity() {
                     Result.success(
                         PuenteTailscaleSigilo.iniciar(
                             context = applicationContext,
-                            authKeyOpcional = tokenIngresado,
+                            authKeyOpcional = "",
                             forzarReinicio = true
                         )
                     )
@@ -1434,16 +1460,77 @@ class ActividadPrincipal : Activity() {
                         pintarEstadoTailscaleCliente(st)
                         val msg = when {
                             st.estaConectado -> "Conectado a Tailscale (${st.ipTailscale})."
-                            st.authUrl.isNotBlank() -> "Pulsa el botón verde para iniciar sesión en tu cuenta Tailscale."
+                            st.authUrl.isNotBlank() -> "Pulsa el botón para iniciar sesión en tu cuenta Tailscale."
                             else -> "Autenticando con Tailscale…"
                         }
                         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     }.onFailure { err ->
+                        pintarEstadoTailscaleCliente(PuenteTailscaleSigilo.estadoActual)
                         Toast.makeText(
                             this,
                             err.message ?: "No se pudo iniciar Tailscale.",
                             Toast.LENGTH_LONG
                         ).show()
+                    }
+                }
+            }
+        }
+
+        btnConectarTokenTailscaleCliente.setOnClickListener {
+            val hostname = edtTailscaleHostnameCliente.text.toString().trim()
+                .ifEmpty { prefs.hostnameTailscalePorDefecto() }
+            val tokenEscrito = edtTailscaleAuthKeyCliente.text.toString().trim()
+            prefs.tailscaleHostname = hostname
+            edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
+            if (tokenEscrito.isNotEmpty()) {
+                prefs.tailscaleAuthKey = tokenEscrito
+                edtTailscaleAuthKeyCliente.text?.clear()
+                actualizarPistasTokensProtegidos()
+            }
+            val tokenEfectivo = prefs.tailscaleAuthKey
+            if (tokenEfectivo.isBlank()) {
+                txtEstadoTailscaleTokenCliente.text = "Introduce o pega una Auth Key (tskey-auth-…) de Tailscale."
+                txtEstadoTailscaleTokenCliente.setTextColor(getColor(R.color.rojo_alerta))
+                Toast.makeText(this, "Falta el Token / Auth Key de Tailscale.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            btnConectarTokenTailscaleCliente.isEnabled = false
+            btnConectarTokenTailscaleCliente.text = "Conectando…"
+            txtEstadoTailscaleTokenCliente.text = "Conectando con Token Tailscale…"
+            txtEstadoTailscaleTokenCliente.setTextColor(getColor(R.color.tinta_suave))
+            ejecutor.execute {
+                val res = try {
+                    Result.success(
+                        PuenteTailscaleSigilo.iniciar(
+                            context = applicationContext,
+                            authKeyOpcional = tokenEfectivo,
+                            forzarReinicio = true
+                        )
+                    )
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    btnConectarTokenTailscaleCliente.isEnabled = true
+                    btnConectarTokenTailscaleCliente.text = "Conectar con Token"
+                    res.onSuccess { st ->
+                        pintarEstadoTailscaleCliente(st)
+                        val msg = when {
+                            st.estaConectado -> "Conectado a Tailscale (${st.ipTailscale})."
+                            st.authUrl.isNotBlank() -> {
+                                mostrarPaginaLoginTailscaleCliente(0, animar = true)
+                                "Token rechazado o caducado; puedes iniciar sesión en el navegador."
+                            }
+                            else -> "Autenticando con Tailscale…"
+                        }
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    }.onFailure { err ->
+                        val msg = err.message ?: "No se pudo conectar con el Token."
+                        txtEstadoTailscaleTokenCliente.text = msg
+                        txtEstadoTailscaleTokenCliente.setTextColor(getColor(R.color.rojo_alerta))
+                        pintarEstadoTailscaleCliente(PuenteTailscaleSigilo.estadoActual)
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -1465,20 +1552,24 @@ class ActividadPrincipal : Activity() {
 
         btnCerrarSesionTailscaleCliente.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Cerrar sesión de Tailscale")
-                .setMessage("Se desconectará la cuenta Tailscale guardada en Sigilo Cliente. ¿Continuar?")
-                .setPositiveButton("Cerrar sesión") { _, _ ->
+                .setTitle("Desconectar Tailscale")
+                .setMessage("Se desconectará la sesión Tailscale de Sigilo Cliente y volverán a mostrarse las opciones de inicio de sesión. ¿Continuar?")
+                .setPositiveButton("Desconectar") { _, _ ->
+                    btnCerrarSesionTailscaleCliente.isEnabled = false
+                    btnCerrarSesionTailscaleCliente.text = "Desconectando…"
                     ejecutor.execute {
                         val st = PuenteTailscaleSigilo.cerrarSesion(applicationContext)
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
+                            btnCerrarSesionTailscaleCliente.isEnabled = true
+                            btnCerrarSesionTailscaleCliente.text = "Desconectar"
                             edtTailscaleAuthKeyCliente.text?.clear()
                             vinculacionTailscalePendiente = null
                             completandoVinculacionPendiente = false
                             actualizarPistasTokensProtegidos()
                             ultimaFirmaPeersTailscale = ""
                             pintarEstadoTailscaleCliente(st)
-                            Toast.makeText(this, "Sesión Tailscale cerrada.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, "Tailscale desconectado.", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -1736,6 +1827,13 @@ class ActividadPrincipal : Activity() {
             }
             edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
             edtTailscaleAuthKeyCliente.text?.clear()
+            mostrarPaginaLoginTailscaleCliente(
+                indice = if (prefs.tailscaleAuthKey.isNotBlank()) 1 else 0,
+                animar = false
+            )
+            if (!esServidor) {
+                pintarEstadoTailscaleCliente(PuenteTailscaleSigilo.estadoActual)
+            }
             actualizarPistasTokensProtegidos()
 
             swServicioRedActivo.isChecked = if (esServidor) prefs.servidorActivo else prefs.tunelClienteActivo
@@ -2414,43 +2512,134 @@ class ActividadPrincipal : Activity() {
         }
     }
 
-    private fun pintarEstadoTailscaleCliente(st: EstadoTailscale) {
-        if (esServidor) return
-        val textoEstado = when {
-            st.estaConectado -> "Conectado ✓ · IP: ${st.ipTailscale}"
-            st.necesitaLogin && st.authUrl.isNotBlank() ->
-                "Pendiente de inicio de sesión · Pulsa el botón verde para abrir Tailscale en el navegador."
-            st.necesitaLogin ->
-                "Solicitando enlace de inicio de sesión a Tailscale…"
-            st.estado == "Starting" ->
-                "Conectando con Tailscale…"
-            st.ultimoError.isNotBlank() ->
-                "Desconectado (${st.ultimoError})"
-            else ->
-                "Desconectado · Pulsa «Conectar Tailscale» para iniciar sesión."
+    private fun cambiarPaginaLoginTailscalePorSwipe(haciaDerechaEnIndice: Boolean): Boolean {
+        return if (esServidor) {
+            val actual = flipperLoginTailscaleServidor.displayedChild
+            if (haciaDerechaEnIndice && actual == 0) {
+                mostrarPaginaLoginTailscaleServidor(1, animar = true)
+                true
+            } else if (!haciaDerechaEnIndice && actual == 1) {
+                mostrarPaginaLoginTailscaleServidor(0, animar = true)
+                true
+            } else {
+                false
+            }
+        } else {
+            val actual = flipperLoginTailscaleCliente.displayedChild
+            if (haciaDerechaEnIndice && actual == 0) {
+                mostrarPaginaLoginTailscaleCliente(1, animar = true)
+                true
+            } else if (!haciaDerechaEnIndice && actual == 1) {
+                mostrarPaginaLoginTailscaleCliente(0, animar = true)
+                true
+            } else {
+                false
+            }
         }
-        txtEstadoTailscaleCliente.text = textoEstado
-        txtEstadoTailscaleCliente.setTextColor(
-            getColor(
-                when {
-                    st.estaConectado -> R.color.verde_ok
-                    st.ultimoError.isNotBlank() -> R.color.rojo_alerta
-                    else -> R.color.tinta_suave
+    }
+
+    private fun mostrarPaginaLoginTailscaleCliente(indice: Int, animar: Boolean) {
+        val destino = indice.coerceIn(0, 1)
+        val actual = flipperLoginTailscaleCliente.displayedChild
+        if (actual != destino) {
+            if (animar) {
+                if (destino > actual) {
+                    flipperLoginTailscaleCliente.inAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_entrada_der)
+                    flipperLoginTailscaleCliente.outAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_salida_izq)
+                } else {
+                    flipperLoginTailscaleCliente.inAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_entrada_izq)
+                    flipperLoginTailscaleCliente.outAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_salida_der)
                 }
-            )
+            } else {
+                flipperLoginTailscaleCliente.inAnimation = null
+                flipperLoginTailscaleCliente.outAnimation = null
+            }
+            flipperLoginTailscaleCliente.displayedChild = destino
+        }
+        val enCuenta = destino == 0
+        val colorActivo = getColor(R.color.blanco)
+        val colorInactivo = getColor(R.color.tinta_suave)
+
+        tabLoginTailscaleClienteWeb.setBackgroundResource(
+            if (enCuenta) R.drawable.fondo_tab_activa else R.drawable.fondo_tab_inactiva
+        )
+        tabLoginTailscaleClienteWeb.setTextColor(if (enCuenta) colorActivo else colorInactivo)
+        tabLoginTailscaleClienteWeb.setTypeface(
+            null,
+            if (enCuenta) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
         )
 
-        btnAbrirLoginTailscaleCliente.visibility =
-            if (!st.estaConectado && st.authUrl.isNotBlank()) View.VISIBLE else View.GONE
-        btnCerrarSesionTailscaleCliente.visibility =
-            if (st.estaConectado || prefs.tailscaleHabilitado) View.VISIBLE else View.GONE
-        btnConectarTailscaleCliente.text = if (st.estaConectado) "Reconectar" else "Conectar Tailscale"
+        tabLoginTailscaleClienteToken.setBackgroundResource(
+            if (!enCuenta) R.drawable.fondo_tab_activa else R.drawable.fondo_tab_inactiva
+        )
+        tabLoginTailscaleClienteToken.setTextColor(if (!enCuenta) colorActivo else colorInactivo)
+        tabLoginTailscaleClienteToken.setTypeface(
+            null,
+            if (!enCuenta) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+        )
 
-        if (!st.estaConectado && vinculacionTailscalePendiente != null) {
-            txtEstadoTunelCliente.text =
-                "Esperando inicio de sesión en Tailscale… Al volver se completará la vinculación automáticamente."
-        } else if (st.estaConectado) {
+        txtIndicadorSwipeTailscaleCliente.text = if (enCuenta) {
+            "● ○  Desliza a la izquierda para Token / Auth Key"
+        } else {
+            "○ ●  Desliza a la derecha para Cuenta Tailscale"
+        }
+    }
+
+    private fun pintarEstadoTailscaleCliente(st: EstadoTailscale) {
+        if (esServidor) return
+        val conectado = st.estaConectado
+
+        contenedorTailscaleConectadoCliente.visibility = if (conectado) View.VISIBLE else View.GONE
+        contenedorLoginTailscaleCliente.visibility = if (conectado) View.GONE else View.VISIBLE
+
+        if (conectado) {
+            txtEstadoTailscaleCliente.text = "Conectado ✓ · IP: ${st.ipTailscale}"
+            txtEstadoTailscaleCliente.setTextColor(getColor(R.color.verde_ok))
+            btnCerrarSesionTailscaleCliente.visibility = View.VISIBLE
             intentarCompletarVinculacionTailscalePendiente(st)
+        } else {
+            val textoLogin = when {
+                st.necesitaLogin && st.authUrl.isNotBlank() ->
+                    "Pendiente de inicio de sesión · Pulsa el botón de abajo para abrir Tailscale en el navegador."
+                st.necesitaLogin ->
+                    "Solicitando enlace de inicio de sesión a Tailscale…"
+                st.estado == "Starting" ->
+                    "Conectando con Tailscale…"
+                st.ultimoError.isNotBlank() ->
+                    "Desconectado (${st.ultimoError})"
+                else ->
+                    "Desconectado · Pulsa «Conectar Tailscale» para iniciar sesión."
+            }
+            txtEstadoTailscaleLoginCliente.text = textoLogin
+            txtEstadoTailscaleLoginCliente.setTextColor(
+                getColor(if (st.ultimoError.isNotBlank()) R.color.rojo_alerta else R.color.tinta_suave)
+            )
+            btnAbrirLoginTailscaleCliente.visibility =
+                if (st.authUrl.isNotBlank()) View.VISIBLE else View.GONE
+            btnConectarTailscaleCliente.text = "Conectar Tailscale"
+
+            if (st.ultimoError.isNotBlank()) {
+                txtEstadoTailscaleTokenCliente.text = "Error: ${st.ultimoError}"
+                txtEstadoTailscaleTokenCliente.setTextColor(getColor(R.color.rojo_alerta))
+            } else if (st.estado == "Starting") {
+                txtEstadoTailscaleTokenCliente.text = "Conectando con Tailscale…"
+                txtEstadoTailscaleTokenCliente.setTextColor(getColor(R.color.tinta_suave))
+            } else if (prefs.tailscaleAuthKey.isNotBlank()) {
+                txtEstadoTailscaleTokenCliente.text = "Token guardado (cifrado). Pulsa «Conectar con Token» o pega uno nuevo."
+                txtEstadoTailscaleTokenCliente.setTextColor(getColor(R.color.tinta_suave))
+            } else {
+                txtEstadoTailscaleTokenCliente.text = "Pega una Auth Key (tskey-auth-…) para conectar sin abrir el navegador."
+                txtEstadoTailscaleTokenCliente.setTextColor(getColor(R.color.tinta_suave))
+            }
+
+            if (vinculacionTailscalePendiente != null) {
+                txtEstadoTunelCliente.text =
+                    "Esperando inicio de sesión en Tailscale… Al volver se completará la vinculación automáticamente."
+            }
         }
 
         val firmaServidores = db.listarServidoresActivos().joinToString(",") {
@@ -2922,7 +3111,6 @@ class ActividadPrincipal : Activity() {
             val swActivo = item.findViewById<Switch>(R.id.swDispositivoActivo)
             val filaAcciones = item.findViewById<View>(R.id.filaAccionesCliente)
             val btnAbrirDetalle = item.findViewById<Button>(R.id.btnAbrirDetalleCliente)
-            val btnExplorarCli = item.findViewById<Button>(R.id.btnExplorarCliente)
             val btnProbar = item.findViewById<Button>(R.id.btnProbarDispositivo)
             val btnRevocar = item.findViewById<Button>(R.id.btnRevocarDispositivo)
 
@@ -2942,7 +3130,6 @@ class ActividadPrincipal : Activity() {
 
                 filaAcciones.visibility = View.VISIBLE
                 btnAbrirDetalle.visibility = View.VISIBLE
-                btnExplorarCli.visibility = View.VISIBLE
                 btnProbar.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
                 btnProbar.setTextColor(verde)
 
@@ -2954,13 +3141,6 @@ class ActividadPrincipal : Activity() {
                 }
                 item.setOnClickListener(abrirPanelCliente)
                 btnAbrirDetalle.setOnClickListener(abrirPanelCliente)
-
-                btnExplorarCli.setOnClickListener {
-                    val i = Intent(this, ActividadExploradorRemoto::class.java).apply {
-                        putExtra(ActividadExploradorRemoto.EXTRA_ID_CLIENTE, peer.idDispositivo)
-                    }
-                    startActivity(i)
-                }
 
                 swActivo.visibility = View.VISIBLE
                 btnRevocar.visibility = View.VISIBLE
@@ -3160,7 +3340,7 @@ class ActividadPrincipal : Activity() {
         edtTailscaleAuthKeyCliente.hint = if (prefs.tailscaleAuthKey.isNotBlank()) {
             "Token guardado (protegido) · escribe otro para reemplazar"
         } else {
-            "Token opcional (tskey-api-… o tskey-auth-…); vacío = login web"
+            "Token Tailscale (tskey-auth-…)"
         }
         edtTailscaleAuthKeyServidor.hint = when {
             prefs.tailscaleAuthKey.isNotBlank() ->

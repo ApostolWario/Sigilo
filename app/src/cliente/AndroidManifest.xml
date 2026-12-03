@@ -4,7 +4,6 @@
     <!-- Servicio en segundo plano y recuperación automática exclusivos del Cliente -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Cámara exclusiva del Cliente para escanear el QR de vinculación del Servidor -->
     <uses-permission android:name="android.permission.CAMERA" />

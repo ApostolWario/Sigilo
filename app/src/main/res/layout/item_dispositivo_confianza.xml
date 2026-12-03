@@ -121,27 +121,12 @@
 
         <Button
             android:id="@+id/btnAbrirDetalleCliente"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="40dp"
-            android:layout_weight="1"
             android:background="@drawable/fondo_boton_verde"
-            android:text="Abrir panel"
+            android:text="Panel de control"
             android:textAllCaps="false"
             android:textColor="@color/blanco"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btnExplorarCliente"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/fondo_boton_secundario_verde"
-            android:text="Archivos"
-            android:textAllCaps="false"
-            android:textColor="@color/verde_servidor"
             android:textSize="13sp"
             android:textStyle="bold"
             android:visibility="gone" />

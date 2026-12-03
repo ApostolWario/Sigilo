@@ -9,14 +9,20 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.LruCache
+import android.view.GestureDetector
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.GridView
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -29,7 +35,9 @@ import com.ea.sigilo.datos.DispositivoConfianza
 import com.ea.sigilo.datos.EntradaRemota
 import com.ea.sigilo.datos.SesionBloqueo
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
+import java.util.ArrayDeque
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * Pantalla exclusiva del APK Servidor para explorar únicamente las carpetas autorizadas
@@ -40,12 +48,14 @@ class ActividadExploradorRemoto : Activity() {
 
     private lateinit var cliente: DispositivoConfianza
     private lateinit var txtTitulo: TextView
+    private lateinit var txtResumen: TextView
+    private lateinit var btnIrRaiz: ImageButton
+    private lateinit var scrollRutaAbsoluta: HorizontalScrollView
     private lateinit var txtRutaActual: TextView
-    private lateinit var btnSubirNivel: Button
-    private lateinit var btnSubirArchivoAqui: Button
-    private lateinit var btnGestionarCarpetas: Button
-    private lateinit var btnAlternarSyncCarpeta: Button
-    private lateinit var btnNuevaCarpeta: Button
+    private lateinit var contenedorFabs: View
+    private lateinit var fabSincronizar: ImageButton
+    private lateinit var fabSubirArchivo: ImageButton
+    private lateinit var fabNuevaCarpeta: ImageButton
     private lateinit var progreso: ProgressBar
     private lateinit var txtEstado: TextView
     private lateinit var grid: GridView
@@ -57,9 +67,20 @@ class ActividadExploradorRemoto : Activity() {
     private var generacionCacheVista: Long = 0L
 
     private var rutaActual: String = ""
+    private var rutaAbsolutaActual: String = ""
     private var estaSincronizadaActual: Boolean = false
     private var entradasActuales: List<EntradaRemota> = emptyList()
+    private val pilaAdelante = ArrayDeque<String>()
     private lateinit var adaptador: AdaptadorEntradas
+
+    // Navegación por gestos horizontales dentro del explorador
+    private lateinit var detectorGestosNavegacion: GestureDetector
+    private var rastreandoGestoGrid: Boolean = false
+    private var gestoHorizontalDetectado: Boolean = false
+    private var navegacionPorFling: Boolean = false
+    private var inicioGestoX: Float = 0f
+    private var inicioGestoY: Float = 0f
+    private val ubicacionTmp = IntArray(2)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Tema_Servidor)
@@ -102,11 +123,74 @@ class ActividadExploradorRemoto : Activity() {
     @Deprecated("Navegación estándar de Activity")
     override fun onBackPressed() {
         if (rutaActual.isNotEmpty()) {
-            subirNivel()
+            subirNivel(guardarEnAdelante = true)
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
         }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::detectorGestosNavegacion.isInitialized && ::grid.isInitialized) {
+            val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+            val umbralDistancia = 56f * resources.displayMetrics.density
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val enGrid = estaDentroDeVista(grid, ev) &&
+                        !estaDentroDeVista(contenedorFabs, ev) &&
+                        !estaDentroDeVista(scrollRutaAbsoluta, ev)
+                    rastreandoGestoGrid = enGrid
+                    gestoHorizontalDetectado = false
+                    navegacionPorFling = false
+                    if (rastreandoGestoGrid) {
+                        inicioGestoX = ev.rawX
+                        inicioGestoY = ev.rawY
+                        detectorGestosNavegacion.onTouchEvent(ev)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (rastreandoGestoGrid) {
+                        detectorGestosNavegacion.onTouchEvent(ev)
+                        val dx = ev.rawX - inicioGestoX
+                        val dy = ev.rawY - inicioGestoY
+                        if (!gestoHorizontalDetectado &&
+                            abs(dx) > touchSlop &&
+                            abs(dx) > abs(dy) * 1.4f
+                        ) {
+                            gestoHorizontalDetectado = true
+                            val cancelar = MotionEvent.obtain(ev)
+                            cancelar.action = MotionEvent.ACTION_CANCEL
+                            super.dispatchTouchEvent(cancelar)
+                            cancelar.recycle()
+                        }
+                        if (gestoHorizontalDetectado) {
+                            return true
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (rastreandoGestoGrid) {
+                        detectorGestosNavegacion.onTouchEvent(ev)
+                        val fueGesto = gestoHorizontalDetectado
+                        val dx = ev.rawX - inicioGestoX
+                        rastreandoGestoGrid = false
+                        gestoHorizontalDetectado = false
+                        if (fueGesto) {
+                            if (ev.actionMasked == MotionEvent.ACTION_UP &&
+                                !navegacionPorFling &&
+                                abs(dx) >= umbralDistancia
+                            ) {
+                                ejecutarGestoNavegacion(haciaAtras = dx > 0f)
+                            }
+                            navegacionPorFling = false
+                            return true
+                        }
+                        navegacionPorFling = false
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     @Deprecated("Resultado estándar de Activity")
@@ -130,12 +214,14 @@ class ActividadExploradorRemoto : Activity() {
 
     private fun enlazarVistas() {
         txtTitulo = findViewById(R.id.txtTituloExplorador)
+        txtResumen = findViewById(R.id.txtResumenExplorador)
+        btnIrRaiz = findViewById(R.id.btnIrRaizExplorador)
+        scrollRutaAbsoluta = findViewById(R.id.scrollRutaAbsoluta)
         txtRutaActual = findViewById(R.id.txtRutaActual)
-        btnSubirNivel = findViewById(R.id.btnSubirNivel)
-        btnSubirArchivoAqui = findViewById(R.id.btnSubirArchivoAqui)
-        btnGestionarCarpetas = findViewById(R.id.btnGestionarCarpetasCliente)
-        btnAlternarSyncCarpeta = findViewById(R.id.btnAlternarSyncCarpetaActual)
-        btnNuevaCarpeta = findViewById(R.id.btnNuevaCarpetaRemota)
+        contenedorFabs = findViewById(R.id.contenedorFabsExplorador)
+        fabSincronizar = findViewById(R.id.fabSincronizarExplorador)
+        fabSubirArchivo = findViewById(R.id.fabSubirArchivoExplorador)
+        fabNuevaCarpeta = findViewById(R.id.fabNuevaCarpetaExplorador)
         progreso = findViewById(R.id.progresoExplorador)
         txtEstado = findViewById(R.id.txtEstadoExplorador)
         grid = findViewById(R.id.gridExplorador)
@@ -148,6 +234,8 @@ class ActividadExploradorRemoto : Activity() {
         val cabecera = findViewById<View>(R.id.cabeceraExplorador)
         val padTopBase = cabecera.paddingTop
         val padBottomGridBase = grid.paddingBottom
+        val lpFabsBase = contenedorFabs.layoutParams as? FrameLayout.LayoutParams
+        val marginBottomFabsBase = lpFabsBase?.bottomMargin ?: 0
         raiz.setOnApplyWindowInsetsListener { _, insets ->
             val top: Int
             val bottom: Int
@@ -163,6 +251,11 @@ class ActividadExploradorRemoto : Activity() {
             }
             cabecera.setPadding(cabecera.paddingLeft, padTopBase + top, cabecera.paddingRight, cabecera.paddingBottom)
             grid.setPadding(grid.paddingLeft, grid.paddingTop, grid.paddingRight, padBottomGridBase + bottom)
+            val lpFabs = contenedorFabs.layoutParams as? FrameLayout.LayoutParams
+            if (lpFabs != null) {
+                lpFabs.bottomMargin = marginBottomFabsBase + bottom
+                contenedorFabs.layoutParams = lpFabs
+            }
             insets
         }
         raiz.requestApplyInsets()
@@ -170,9 +263,17 @@ class ActividadExploradorRemoto : Activity() {
 
     private fun configurarEventos() {
         findViewById<Button>(R.id.btnCerrarExplorador).setOnClickListener { finish() }
-        btnSubirNivel.setOnClickListener { subirNivel() }
 
-        btnSubirArchivoAqui.setOnClickListener {
+        btnIrRaiz.setOnClickListener {
+            pilaAdelante.clear()
+            cargarDirectorio("")
+        }
+
+        fabNuevaCarpeta.setOnClickListener {
+            mostrarDialogoCrearCarpeta()
+        }
+
+        fabSubirArchivo.setOnClickListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
@@ -181,28 +282,39 @@ class ActividadExploradorRemoto : Activity() {
             startActivityForResult(intent, REQ_SUBIR_ARCHIVO)
         }
 
-        btnGestionarCarpetas.setOnClickListener {
-            abrirGestorCarpetasAutorizadas()
+        fabSincronizar.setOnClickListener {
+            mostrarMenuSincronizacion()
         }
 
-        btnAlternarSyncCarpeta.setOnClickListener {
-            if (rutaActual.isEmpty()) return@setOnClickListener
-            if (estaSincronizadaActual) {
-                confirmarQuitarCarpetaSync(rutaActual)
-            } else {
-                mostrarDialogoSeleccionarCarpetaSync(rutaActual)
+        val umbralFling = 42f * resources.displayMetrics.density
+        detectorGestosNavegacion = GestureDetector(
+            this,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onFling(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    velocityX: Float,
+                    velocityY: Float
+                ): Boolean {
+                    val inicio = e1 ?: return false
+                    val dx = e2.rawX - inicio.rawX
+                    val dy = e2.rawY - inicio.rawY
+                    if (abs(dx) > umbralFling && abs(dx) > abs(dy) * 1.35f && abs(velocityX) > 220f) {
+                        navegacionPorFling = true
+                        ejecutarGestoNavegacion(haciaAtras = dx > 0f)
+                        return true
+                    }
+                    return false
+                }
             }
-        }
-
-        btnNuevaCarpeta.setOnClickListener {
-            mostrarDialogoCrearCarpeta()
-        }
+        )
 
         grid.setOnItemClickListener { _, _, position, _ ->
             val entrada = entradasActuales.getOrNull(position) ?: return@setOnItemClickListener
             if (entrada.esDirectorio) {
+                pilaAdelante.clear()
                 cargarDirectorio(entrada.rutaRelativa)
-            } else if (entrada.esMultimedia) {
+            } else if (entrada.esVisualizable) {
                 abrirEnVisor(entrada)
             } else {
                 mostrarMenuArchivo(entrada)
@@ -218,6 +330,75 @@ class ActividadExploradorRemoto : Activity() {
             }
             true
         }
+    }
+
+    private fun estaDentroDeVista(vista: View, ev: MotionEvent): Boolean {
+        if (vista.visibility != View.VISIBLE || vista.width <= 0 || vista.height <= 0) return false
+        vista.getLocationOnScreen(ubicacionTmp)
+        val x = ev.rawX
+        val y = ev.rawY
+        val left = ubicacionTmp[0].toFloat()
+        val top = ubicacionTmp[1].toFloat()
+        return x in left..(left + vista.width) && y in top..(top + vista.height)
+    }
+
+    private fun ejecutarGestoNavegacion(haciaAtras: Boolean) {
+        if (haciaAtras) {
+            if (rutaActual.isNotEmpty()) {
+                subirNivel(guardarEnAdelante = true)
+            } else {
+                Toast.makeText(this, "Ya estás en el directorio raíz.", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            val siguiente = pilaAdelante.pollFirst()
+            if (!siguiente.isNullOrBlank()) {
+                cargarDirectorio(siguiente)
+            }
+        }
+    }
+
+    private fun mostrarMenuSincronizacion() {
+        val opciones = mutableListOf<String>()
+        if (rutaActual.isNotEmpty()) {
+            opciones.add(
+                if (estaSincronizadaActual) "Quitar sincronización de esta carpeta"
+                else "Sincronizar esta carpeta"
+            )
+        }
+        opciones.add("Sincronizar ahora")
+        opciones.add("Gestionar carpetas sincronizadas")
+
+        val titulo = if (rutaActual.isEmpty()) {
+            "Sincronización · ${cliente.nombre}"
+        } else {
+            "Sincronización · /$rutaActual"
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(titulo)
+            .setItems(opciones.toTypedArray()) { _, which ->
+                when (opciones[which]) {
+                    "Quitar sincronización de esta carpeta" -> confirmarQuitarCarpetaSync(rutaActual)
+                    "Sincronizar esta carpeta" -> mostrarDialogoSeleccionarCarpetaSync(rutaActual)
+                    "Sincronizar ahora" -> {
+                        progreso.visibility = View.VISIBLE
+                        ejecutorAcciones.execute {
+                            val res = MotorSincronizacion.sincronizarClienteDesdeServidor(
+                                applicationContext,
+                                cliente,
+                                "Servidor"
+                            )
+                            runOnUiThread {
+                                progreso.visibility = View.GONE
+                                Toast.makeText(this, res.mensaje, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                    "Gestionar carpetas sincronizadas" -> abrirGestorCarpetasAutorizadas()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun subirArchivoARutaActual(uriLocal: Uri) {
@@ -266,8 +447,12 @@ class ActividadExploradorRemoto : Activity() {
     }
 
     private fun abrirEnVisor(entrada: EntradaRemota) {
-        val multimedia = entradasActuales.filter { !it.esDirectorio && it.esMultimedia }
-        val listaGaleria = multimedia.map {
+        val filtrados = if (entrada.esTexto) {
+            entradasActuales.filter { !it.esDirectorio && it.esTexto }
+        } else {
+            entradasActuales.filter { !it.esDirectorio && it.esMultimedia }
+        }
+        val listaGaleria = filtrados.map {
             ItemMediaRemoto(
                 rutaRelativa = it.rutaRelativa,
                 nombre = it.nombre,
@@ -293,6 +478,8 @@ class ActividadExploradorRemoto : Activity() {
         val opciones = mutableListOf<String>()
         if (entrada.esMultimedia) {
             opciones.add("Ver / Reproducir")
+        } else if (entrada.esTexto) {
+            opciones.add("Ver texto")
         }
         opciones.add("Descargar a este dispositivo")
         opciones.add("Renombrar en ${cliente.nombre}")
@@ -302,7 +489,7 @@ class ActividadExploradorRemoto : Activity() {
             .setTitle("${entrada.nombre} (${formatearTamano(entrada.tamano)})")
             .setItems(opciones.toTypedArray()) { _, which ->
                 when (opciones[which]) {
-                    "Ver / Reproducir" -> abrirEnVisor(entrada)
+                    "Ver / Reproducir", "Ver texto" -> abrirEnVisor(entrada)
                     "Descargar a este dispositivo" -> descargarEntrada(entrada)
                     "Renombrar en ${cliente.nombre}" -> mostrarDialogoRenombrar(entrada)
                     "Eliminar en ${cliente.nombre}" -> confirmarEliminarEntrada(entrada)
@@ -557,8 +744,11 @@ class ActividadExploradorRemoto : Activity() {
             .show()
     }
 
-    private fun subirNivel() {
+    private fun subirNivel(guardarEnAdelante: Boolean = false) {
         if (rutaActual.isEmpty()) return
+        if (guardarEnAdelante) {
+            pilaAdelante.addFirst(rutaActual)
+        }
         val padre = if (rutaActual.contains('/')) {
             rutaActual.substringBeforeLast('/')
         } else {
@@ -576,6 +766,7 @@ class ActividadExploradorRemoto : Activity() {
                 runOnUiThread {
                     progreso.visibility = View.GONE
                     rutaActual = resp.rutaActual
+                    rutaAbsolutaActual = resp.rutaAbsoluta
                     estaSincronizadaActual = resp.estaSincronizadaActual
                     entradasActuales = resp.entradas
                     actualizarCabeceraRuta()
@@ -602,26 +793,19 @@ class ActividadExploradorRemoto : Activity() {
     private fun actualizarCabeceraRuta() {
         val carpetas = entradasActuales.count { it.esDirectorio }
         val archivos = entradasActuales.size - carpetas
-        val base = if (rutaActual.isEmpty()) "/ (Almacenamiento)" else "/$rutaActual"
-        txtRutaActual.text = "$base · $carpetas carp., $archivos arch."
-        btnSubirNivel.isEnabled = rutaActual.isNotEmpty()
-        btnSubirNivel.alpha = if (rutaActual.isNotEmpty()) 1f else 0.45f
-        btnSubirArchivoAqui.visibility = View.VISIBLE
+        val sufijoSync = if (estaSincronizadaActual) " · ✓ Sincronizada" else ""
+        txtResumen.text = "$carpetas carp., $archivos arch.$sufijoSync"
 
-        if (rutaActual.isEmpty()) {
-            btnAlternarSyncCarpeta.visibility = View.GONE
-        } else {
-            btnAlternarSyncCarpeta.visibility = View.VISIBLE
-            if (estaSincronizadaActual) {
-                btnAlternarSyncCarpeta.text = "✓ Sincronizada (Quitar)"
-                btnAlternarSyncCarpeta.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
-                btnAlternarSyncCarpeta.setTextColor(getColor(R.color.verde_servidor))
-            } else {
-                btnAlternarSyncCarpeta.text = "+ Sincronizar esta carpeta"
-                btnAlternarSyncCarpeta.setBackgroundResource(R.drawable.fondo_boton_verde)
-                btnAlternarSyncCarpeta.setTextColor(getColor(R.color.blanco))
-            }
+        val rutaMostrar = rutaAbsolutaActual.ifBlank {
+            if (rutaActual.isEmpty()) "/storage/emulated/0" else "/storage/emulated/0/$rutaActual"
         }
+        txtRutaActual.text = rutaMostrar
+        scrollRutaAbsoluta.post {
+            scrollRutaAbsoluta.fullScroll(View.FOCUS_RIGHT)
+        }
+
+        btnIrRaiz.alpha = if (rutaActual.isEmpty()) 0.6f else 1f
+        fabSincronizar.alpha = if (estaSincronizadaActual) 1f else 0.92f
     }
 
     private fun abrirGestorCarpetasAutorizadas() {

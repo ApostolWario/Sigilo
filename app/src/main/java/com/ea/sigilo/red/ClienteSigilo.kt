@@ -33,7 +33,8 @@ data class InfoArchivoRemoto(
 data class RespuestaDirectorioRemoto(
     val rutaActual: String,
     val estaSincronizadaActual: Boolean,
-    val entradas: List<EntradaRemota>
+    val entradas: List<EntradaRemota>,
+    val rutaAbsoluta: String = ""
 )
 
 data class ResultadoRenombradoRemoto(
@@ -749,7 +750,8 @@ object ClienteSigilo {
         return RespuestaDirectorioRemoto(
             rutaActual = resp.optString("rutaActual", rutaRelativa),
             estaSincronizadaActual = resp.optBoolean("estaSincronizadaActual", false),
-            entradas = lista
+            entradas = lista,
+            rutaAbsoluta = resp.optString("rutaAbsoluta", "")
         )
     }
 

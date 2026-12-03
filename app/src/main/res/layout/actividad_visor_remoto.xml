@@ -66,12 +66,11 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <ImageView
+        <com.ea.sigilo.red.VistaImagenZoom
             android:id="@+id/imgVisorFoto"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:contentDescription="Vista previa"
-            android:scaleType="fitCenter"
             android:visibility="gone" />
 
         <VideoView
@@ -80,6 +79,25 @@
             android:layout_height="match_parent"
             android:layout_gravity="center"
             android:visibility="gone" />
+
+        <ScrollView
+            android:id="@+id/scrollVisorTexto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/txtVisorTexto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="3dp"
+                android:textColor="@color/blanco"
+                android:textIsSelectable="true"
+                android:textSize="13sp"
+                android:typeface="monospace" />
+        </ScrollView>
 
         <ProgressBar
             android:id="@+id/progresoVisor"

@@ -809,6 +809,7 @@ object TunelClienteSigilo {
         return JSONObject().apply {
             put("estado", "DIR_OK")
             put("rutaActual", rutaRelativa)
+            put("rutaAbsoluta", dir.absolutePath)
             put("estaSincronizadaActual", rutaRelativa.isNotEmpty() && rutasSync.contains(rutaRelativa.lowercase()))
             put("entradas", array)
         }

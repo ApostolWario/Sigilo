@@ -145,6 +145,32 @@ data class EntradaRemota(
     val esImagen: Boolean get() = !esDirectorio && mimeType.startsWith("image/")
     val esVideo: Boolean get() = !esDirectorio && mimeType.startsWith("video/")
     val esMultimedia: Boolean get() = esImagen || esVideo
+    val esTexto: Boolean get() = !esDirectorio && esArchivoTexto(nombre, mimeType)
+    val esVisualizable: Boolean get() = esMultimedia || esTexto
+
+    companion object {
+        private val EXTENSIONES_TEXTO = setOf(
+            "txt", "md", "markdown", "log", "json", "xml", "csv", "tsv",
+            "ini", "cfg", "conf", "yml", "yaml", "toml", "properties", "env",
+            "kt", "kts", "java", "py", "js", "ts", "jsx", "tsx", "html", "htm",
+            "css", "scss", "sh", "bash", "bat", "sql", "c", "cpp", "h", "hpp",
+            "go", "rs", "rb", "php", "gradle", "gitignore"
+        )
+
+        fun esArchivoTexto(nombre: String, mimeType: String): Boolean {
+            val mime = mimeType.lowercase()
+            if (mime.startsWith("text/") ||
+                mime == "application/json" ||
+                mime == "application/xml" ||
+                mime == "application/javascript" ||
+                mime == "application/x-sh"
+            ) {
+                return true
+            }
+            val ext = nombre.substringAfterLast('.', "").lowercase()
+            return ext.isNotEmpty() && EXTENSIONES_TEXTO.contains(ext)
+        }
+    }
 }
 
 /**
