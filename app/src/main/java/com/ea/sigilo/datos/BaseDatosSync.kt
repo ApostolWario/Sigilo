@@ -58,6 +58,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         )
 
         db.execSQL("CREATE INDEX idx_eventos_fecha ON historial_eventos(timestamp DESC)")
+        crearTablaNotificaciones(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -91,6 +92,28 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
             } catch (_: Exception) {
             }
         }
+        if (oldVersion < 5) {
+            crearTablaNotificaciones(db)
+        }
+    }
+
+    private fun crearTablaNotificaciones(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS registro_notificaciones (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp INTEGER NOT NULL,
+                paquete TEXT NOT NULL,
+                nombre_app TEXT NOT NULL,
+                titulo TEXT NOT NULL,
+                texto TEXT NOT NULL,
+                texto_largo TEXT NOT NULL DEFAULT '',
+                sub_texto TEXT NOT NULL DEFAULT '',
+                canal TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_notif_fecha ON registro_notificaciones(timestamp DESC)")
     }
 
     private fun crearTablaDispositivos(db: SQLiteDatabase) {
@@ -593,6 +616,125 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
         writableDatabase.delete("historial_eventos", null, null)
     }
 
+    // --- Registro de notificaciones (Sigilo Cliente) ---
+
+    fun insertarNotificacion(
+        paquete: String,
+        nombreApp: String,
+        titulo: String,
+        texto: String,
+        textoLargo: String = "",
+        subTexto: String = "",
+        canal: String = "",
+        timestamp: Long = System.currentTimeMillis()
+    ): Boolean {
+        val db = writableDatabase
+        val paq = paquete.trim().take(160)
+        val app = nombreApp.trim().ifBlank { paq }.take(120)
+        val tit = titulo.trim().take(300)
+        val txt = texto.trim().take(1500)
+        val largo = textoLargo.trim().take(3000)
+        val sub = subTexto.trim().take(300)
+        val can = canal.trim().take(120)
+
+        // Evita duplicados inmediatos emitidos en ráfaga por apps de mensajería (ventana de 10 s).
+        val ventanaMin = timestamp - 10_000L
+        db.query(
+            "registro_notificaciones",
+            arrayOf("id"),
+            "paquete = ? AND titulo = ? AND texto = ? AND texto_largo = ? AND timestamp >= ?",
+            arrayOf(paq, tit, txt, largo, ventanaMin.toString()),
+            null,
+            null,
+            "timestamp DESC",
+            "1"
+        ).use { c ->
+            if (c.moveToFirst()) return false
+        }
+
+        val cv = ContentValues().apply {
+            put("timestamp", timestamp)
+            put("paquete", paq)
+            put("nombre_app", app)
+            put("titulo", tit)
+            put("texto", txt)
+            put("texto_largo", largo)
+            put("sub_texto", sub)
+            put("canal", can)
+        }
+        db.insert("registro_notificaciones", null, cv)
+
+        // Poda automática: conserva últimos 14 días y máximo 1000 registros.
+        val corte14d = timestamp - (14L * 24L * 60L * 60L * 1000L)
+        db.execSQL(
+            """
+            DELETE FROM registro_notificaciones
+            WHERE timestamp < ?
+               OR id NOT IN (
+                   SELECT id FROM registro_notificaciones ORDER BY timestamp DESC LIMIT 1000
+               )
+            """.trimIndent(),
+            arrayOf(corte14d)
+        )
+        return true
+    }
+
+    fun listarNotificaciones(
+        limite: Int = 300,
+        busqueda: String = ""
+    ): List<RegistroNotificacion> {
+        val lista = mutableListOf<RegistroNotificacion>()
+        val lim = limite.coerceIn(1, 500)
+        val q = busqueda.trim()
+        val seleccion: String?
+        val args: Array<String>?
+        if (q.isEmpty()) {
+            seleccion = null
+            args = null
+        } else {
+            val patron = "%$q%"
+            seleccion = "nombre_app LIKE ? OR paquete LIKE ? OR titulo LIKE ? OR texto LIKE ? OR texto_largo LIKE ?"
+            args = arrayOf(patron, patron, patron, patron, patron)
+        }
+        readableDatabase.query(
+            "registro_notificaciones",
+            null,
+            seleccion,
+            args,
+            null,
+            null,
+            "timestamp DESC",
+            lim.toString()
+        ).use { c ->
+            while (c.moveToNext()) {
+                lista.add(
+                    RegistroNotificacion(
+                        id = c.getLong(c.getColumnIndexOrThrow("id")),
+                        timestamp = c.getLong(c.getColumnIndexOrThrow("timestamp")),
+                        paquete = c.getString(c.getColumnIndexOrThrow("paquete")),
+                        nombreApp = c.getString(c.getColumnIndexOrThrow("nombre_app")),
+                        titulo = c.getString(c.getColumnIndexOrThrow("titulo")),
+                        texto = c.getString(c.getColumnIndexOrThrow("texto")),
+                        textoLargo = c.getString(c.getColumnIndexOrThrow("texto_largo")),
+                        subTexto = c.getString(c.getColumnIndexOrThrow("sub_texto")),
+                        canal = c.getString(c.getColumnIndexOrThrow("canal"))
+                    )
+                )
+            }
+        }
+        return lista
+    }
+
+    fun contarNotificaciones(): Int {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM registro_notificaciones", null).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    fun limpiarNotificaciones(): Int {
+        return writableDatabase.delete("registro_notificaciones", null, null)
+    }
+
     private fun leerDispositivo(c: android.database.Cursor): DispositivoConfianza {
         val claveDescifrada = prefs.descifrarSecreto(c.getString(c.getColumnIndexOrThrow("clave_cifrada"))) ?: ""
         val idxRol = c.getColumnIndex("rol_remoto")
@@ -653,7 +795,7 @@ class BaseDatosSync(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val NOMBRE_BD = "sigilo.db"
-        private const val VERSION_BD = 4
+        private const val VERSION_BD = 5
 
         @Volatile
         private var instancia: BaseDatosSync? = null

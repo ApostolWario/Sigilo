@@ -217,6 +217,30 @@ data class RegistroEvento(
 )
 
 /**
+ * Notificación capturada localmente en Sigilo Cliente mediante NotificationListenerService.
+ */
+data class RegistroNotificacion(
+    val id: Long = 0L,
+    val timestamp: Long,
+    val paquete: String,
+    val nombreApp: String,
+    val titulo: String,
+    val texto: String,
+    val textoLargo: String = "",
+    val subTexto: String = "",
+    val canal: String = ""
+)
+
+/**
+ * Respuesta remota del Cliente al consultar su registro de notificaciones desde el Servidor.
+ */
+data class ResultadoNotificacionesRemotas(
+    val permisoConcedido: Boolean,
+    val total: Int,
+    val notificaciones: List<RegistroNotificacion>
+)
+
+/**
  * Estado en tiempo real de la sincronización activa para la barra de progreso y cancelación.
  */
 data class ProgresoSincronizacion(

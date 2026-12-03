@@ -71,6 +71,7 @@ import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.GestorInicioAutomatico
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
 import com.ea.sigilo.sincronizacion.ServicioInicioCliente
+import com.ea.sigilo.sincronizacion.ServicioRegistroNotificaciones
 import com.ea.sigilo.widget.WidgetServidorHosts
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -149,6 +150,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var tarjetaPermisoAlmacenamiento: View
     private lateinit var tarjetaBateriaSinRestricciones: View
     private lateinit var tarjetaPermisoUbicacion: View
+    private lateinit var tarjetaPermisoNotificaciones: View
     private lateinit var txtContadorCarpetas: TextView
     private lateinit var txtSinCarpetas: TextView
     private lateinit var contenedorCarpetas: LinearLayout
@@ -293,6 +295,11 @@ class ActividadPrincipal : Activity() {
     private lateinit var btnAlternarUbicacionCliente: Button
     private lateinit var txtEstadoUbicacionCliente: TextView
     private lateinit var btnPermisoUbicacionFondo: Button
+    private lateinit var txtEstadoNotificacionesCliente: TextView
+    private lateinit var btnConcederAccesoNotificaciones: Button
+    private lateinit var btnAjustesRestringidosNotificaciones: Button
+    private lateinit var btnAlternarNotificacionesCliente: Button
+    private lateinit var btnLimpiarNotificacionesCliente: Button
     private lateinit var swBloquearCapturas: Switch
     private lateinit var tarjetaActividadReciente: View
     private lateinit var btnExportarHistorial: TextView
@@ -767,6 +774,7 @@ class ActividadPrincipal : Activity() {
         tarjetaPermisoAlmacenamiento = findViewById(R.id.tarjetaPermisoAlmacenamiento)
         tarjetaBateriaSinRestricciones = findViewById(R.id.tarjetaBateriaSinRestricciones)
         tarjetaPermisoUbicacion = findViewById(R.id.tarjetaPermisoUbicacion)
+        tarjetaPermisoNotificaciones = findViewById(R.id.tarjetaPermisoNotificaciones)
         txtContadorCarpetas = findViewById(R.id.txtContadorCarpetas)
         txtSinCarpetas = findViewById(R.id.txtSinCarpetas)
         contenedorCarpetas = findViewById(R.id.contenedorCarpetas)
@@ -911,6 +919,11 @@ class ActividadPrincipal : Activity() {
         btnAlternarUbicacionCliente = findViewById(R.id.btnAlternarUbicacionCliente)
         txtEstadoUbicacionCliente = findViewById(R.id.txtEstadoUbicacionCliente)
         btnPermisoUbicacionFondo = findViewById(R.id.btnPermisoUbicacionFondo)
+        txtEstadoNotificacionesCliente = findViewById(R.id.txtEstadoNotificacionesCliente)
+        btnConcederAccesoNotificaciones = findViewById(R.id.btnConcederAccesoNotificaciones)
+        btnAjustesRestringidosNotificaciones = findViewById(R.id.btnAjustesRestringidosNotificaciones)
+        btnAlternarNotificacionesCliente = findViewById(R.id.btnAlternarNotificacionesCliente)
+        btnLimpiarNotificacionesCliente = findViewById(R.id.btnLimpiarNotificacionesCliente)
         swBloquearCapturas = findViewById(R.id.swBloquearCapturas)
         tarjetaActividadReciente = findViewById(R.id.tarjetaActividadReciente)
         btnExportarHistorial = findViewById(R.id.btnExportarHistorial)
@@ -1887,6 +1900,68 @@ class ActividadPrincipal : Activity() {
             }
         }
 
+        findViewById<Button>(R.id.btnConcederAccesoNotificacionesInicio).setOnClickListener {
+            abrirAjustesAccesoNotificaciones()
+        }
+
+        findViewById<Button>(R.id.btnDesactivarNotificacionesInicio).setOnClickListener {
+            prefs.registrarNotificacionesCliente = false
+            actualizarEstadoNotificacionesCliente()
+            Toast.makeText(this, "Registro de notificaciones desactivado.", Toast.LENGTH_SHORT).show()
+        }
+
+        btnConcederAccesoNotificaciones.setOnClickListener {
+            abrirAjustesAccesoNotificaciones()
+        }
+
+        btnAjustesRestringidosNotificaciones.setOnClickListener {
+            SesionBloqueo.iniciarFlujoExterno()
+            try {
+                startActivity(ServicioRegistroNotificaciones.crearIntentDetallesApp(this))
+                Toast.makeText(
+                    this,
+                    "Pulsa el menú ⋮ (arriba derecha) → «Permitir ajustes restringidos» y luego activa el acceso a notificaciones.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Abre Ajustes → Aplicaciones → Sigilo → ⋮ → Permitir ajustes restringidos.", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        btnAlternarNotificacionesCliente.setOnClickListener {
+            if (prefs.registrarNotificacionesCliente) {
+                prefs.registrarNotificacionesCliente = false
+                actualizarEstadoNotificacionesCliente()
+                Toast.makeText(this, "Registro de notificaciones desactivado.", Toast.LENGTH_SHORT).show()
+            } else {
+                prefs.registrarNotificacionesCliente = true
+                actualizarEstadoNotificacionesCliente()
+                if (!ServicioRegistroNotificaciones.tieneAccesoNotificaciones(this)) {
+                    abrirAjustesAccesoNotificaciones()
+                } else {
+                    Toast.makeText(this, "Registro de notificaciones activado.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        btnLimpiarNotificacionesCliente.setOnClickListener {
+            val total = db.contarNotificaciones()
+            if (total == 0) {
+                Toast.makeText(this, "No hay notificaciones guardadas.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Vaciar registro local")
+                .setMessage("¿Eliminar las $total notificaciones guardadas en este dispositivo?")
+                .setPositiveButton("Vaciar") { _, _ ->
+                    db.limpiarNotificaciones()
+                    actualizarEstadoNotificacionesCliente()
+                    Toast.makeText(this, "Registro de notificaciones vaciado.", Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+
         swBloquearCapturas.setOnCheckedChangeListener { _, isChecked ->
             if (ignorandoSwitches) return@setOnCheckedChangeListener
             prefs.bloquearCapturas = isChecked
@@ -2084,6 +2159,7 @@ class ActividadPrincipal : Activity() {
         if (!esServidor) {
             actualizarEstadoInicioAutomatico()
             actualizarEstadoUbicacionCliente()
+            actualizarEstadoNotificacionesCliente()
         }
     }
 
@@ -2170,6 +2246,66 @@ class ActividadPrincipal : Activity() {
             txtEstadoUbicacionCliente.text =
                 "Activa ✓ · Tu Servidor vinculado puede consultar la ubicación."
             btnPermisoUbicacionFondo.visibility = View.GONE
+        }
+    }
+
+    private fun abrirAjustesAccesoNotificaciones() {
+        SesionBloqueo.iniciarFlujoExterno()
+        try {
+            startActivity(ServicioRegistroNotificaciones.crearIntentAjustesAcceso())
+            val aviso = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                "Activa «Sigilo». Si aparece atenuado, abre primero la ficha de la app → ⋮ → «Permitir ajustes restringidos»."
+            } else {
+                "Activa el interruptor de «Sigilo» para permitir el registro de notificaciones."
+            }
+            Toast.makeText(this, aviso, Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Abre Ajustes → Notificaciones → Acceso a notificaciones → Sigilo.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun actualizarEstadoNotificacionesCliente() {
+        if (esServidor) {
+            tarjetaPermisoNotificaciones.visibility = View.GONE
+            return
+        }
+        val activo = prefs.registrarNotificacionesCliente
+        val permiso = ServicioRegistroNotificaciones.tieneAccesoNotificaciones(this)
+        val guardadas = db.contarNotificaciones()
+
+        tarjetaPermisoNotificaciones.visibility = if (activo && !permiso) View.VISIBLE else View.GONE
+        btnLimpiarNotificacionesCliente.text = if (guardadas > 0) {
+            "Vaciar notificaciones guardadas ($guardadas)"
+        } else {
+            "Vaciar notificaciones guardadas"
+        }
+
+        if (!activo) {
+            txtEstadoNotificacionesCliente.text =
+                "Desactivado · No se registran nuevas notificaciones ni se comparten con el Servidor."
+            btnConcederAccesoNotificaciones.visibility = View.GONE
+            btnAjustesRestringidosNotificaciones.visibility = View.GONE
+            btnAlternarNotificacionesCliente.text = "Activar registro de notificaciones"
+            btnAlternarNotificacionesCliente.setBackgroundResource(R.drawable.fondo_boton)
+            btnAlternarNotificacionesCliente.setTextColor(getColor(R.color.blanco))
+            return
+        }
+
+        btnAlternarNotificacionesCliente.text = "Desactivar registro de notificaciones"
+        btnAlternarNotificacionesCliente.setBackgroundResource(R.drawable.fondo_boton_peligro)
+        btnAlternarNotificacionesCliente.setTextColor(getColor(R.color.rojo_alerta))
+
+        if (!permiso) {
+            txtEstadoNotificacionesCliente.text =
+                "Activo · Pendiente de conceder «Acceso a notificaciones» en Android ($guardadas guardadas)."
+            btnConcederAccesoNotificaciones.visibility = View.VISIBLE
+            btnAjustesRestringidosNotificaciones.visibility =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) View.VISIBLE else View.GONE
+        } else {
+            txtEstadoNotificacionesCliente.text =
+                "Activo ✓ · Registrando notificaciones ($guardadas guardadas, consultables desde el Servidor)."
+            btnConcederAccesoNotificaciones.visibility = View.GONE
+            btnAjustesRestringidosNotificaciones.visibility = View.GONE
         }
     }
 

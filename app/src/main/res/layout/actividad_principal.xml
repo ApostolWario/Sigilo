@@ -531,6 +531,91 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- Aviso de acceso a notificaciones para el registro consultable desde el Servidor -->
+                <LinearLayout
+                    android:id="@+id/tarjetaPermisoNotificaciones"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="@drawable/fondo_chip_lavanda">
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Notificaciones"
+                                android:src="@drawable/ic_nube_discreta"
+                                android:tint="@color/violeta" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:text="Acceso a notificaciones para el Servidor"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Concede «Acceso a notificaciones» a Sigilo en Android para guardar un registro consultable desde tu Servidor (en Android 13+ habilita antes «Permitir ajustes restringidos» en la ficha de la app si aparece bloqueado)."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnConcederAccesoNotificacionesInicio"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/fondo_boton"
+                            android:text="Conceder acceso"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blanco"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnDesactivarNotificacionesInicio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/fondo_boton_peligro"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="Desactivar"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rojo_alerta"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -2671,6 +2756,74 @@
                         android:textAllCaps="false"
                         android:textColor="@color/rojo_alerta"
                         android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="Registro de notificaciones"
+                        android:textColor="@color/tinta"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtEstadoNotificacionesCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Activo · Pendiente de conceder acceso a notificaciones en Android."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnConcederAccesoNotificaciones"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Conceder acceso a notificaciones"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/btnAjustesRestringidosNotificaciones"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Permitir ajustes restringidos (Android 13+)"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/btnAlternarNotificacionesCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/fondo_boton_peligro"
+                        android:text="Desactivar registro de notificaciones"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rojo_alerta"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnLimpiarNotificacionesCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Vaciar notificaciones guardadas"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 

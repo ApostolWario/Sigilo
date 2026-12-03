@@ -36,6 +36,11 @@
             android:name=".red.ActividadMapaCliente"
             android:exported="false" />
 
+        <!-- Registro de notificaciones del Cliente (solo si el Cliente concedió acceso a notificaciones) -->
+        <activity
+            android:name=".red.ActividadNotificacionesCliente"
+            android:exported="false" />
+
         <!-- Widget de hosts en línea exclusivo del APK Servidor -->
         <receiver
             android:name=".widget.WidgetServidorHosts"

@@ -96,6 +96,17 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Escucha opcional de notificaciones del sistema (requiere permiso explícito en Ajustes de Android) -->
+        <service
+            android:name=".sincronizacion.ServicioRegistroNotificaciones"
+            android:exported="true"
+            android:label="@string/nombre_app"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Receptor interno para recuperación rápida ante cierres desde recientes -->
         <receiver
             android:name=".sincronizacion.ReceptorRecuperacionCliente"

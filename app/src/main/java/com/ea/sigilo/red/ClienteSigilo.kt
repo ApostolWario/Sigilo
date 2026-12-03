@@ -10,6 +10,8 @@ import com.ea.sigilo.datos.DispositivoConfianza
 import com.ea.sigilo.datos.EntradaRemota
 import com.ea.sigilo.datos.ModoConexion
 import com.ea.sigilo.datos.PreferenciasSeguras
+import com.ea.sigilo.datos.RegistroNotificacion
+import com.ea.sigilo.datos.ResultadoNotificacionesRemotas
 import com.ea.sigilo.datos.RolRemoto
 import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
@@ -1126,6 +1128,69 @@ object ClienteSigilo {
             proveedor = resp.optString("proveedor", "GPS"),
             timestampUbicacion = resp.optLong("timestampUbicacion", System.currentTimeMillis())
         )
+    }
+
+    fun obtenerNotificacionesCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        limite: Int = 300,
+        busqueda: String = ""
+    ): ResultadoNotificacionesRemotas {
+        val payload = JSONObject().apply {
+            put("limite", limite.coerceIn(1, 500))
+            if (busqueda.isNotBlank()) put("busqueda", busqueda.trim())
+        }
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "GET_NOTIFICATIONS",
+            payload
+        )
+        if (resp.optString("estado") != "NOTIFICATIONS_OK") {
+            throw IllegalStateException(
+                resp.optString("mensaje", "No se pudo consultar el registro de notificaciones del Cliente.")
+            )
+        }
+        val arr = resp.optJSONArray("notificaciones")
+        val lista = mutableListOf<RegistroNotificacion>()
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                lista.add(
+                    RegistroNotificacion(
+                        id = obj.optLong("id", 0L),
+                        timestamp = obj.optLong("timestamp", 0L),
+                        paquete = obj.optString("paquete", ""),
+                        nombreApp = obj.optString("nombreApp", ""),
+                        titulo = obj.optString("titulo", ""),
+                        texto = obj.optString("texto", ""),
+                        textoLargo = obj.optString("textoLargo", ""),
+                        subTexto = obj.optString("subTexto", ""),
+                        canal = obj.optString("canal", "")
+                    )
+                )
+            }
+        }
+        return ResultadoNotificacionesRemotas(
+            permisoConcedido = resp.optBoolean("permisoConcedido", false),
+            total = resp.optInt("total", lista.size),
+            notificaciones = lista
+        )
+    }
+
+    fun limpiarNotificacionesCliente(
+        context: Context,
+        cliente: DispositivoConfianza
+    ): Int {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "CLEAR_NOTIFICATIONS"
+        )
+        if (resp.optString("estado") != "NOTIFICATIONS_CLEARED") {
+            throw IllegalStateException(
+                resp.optString("mensaje", "No se pudo vaciar el registro de notificaciones del Cliente.")
+            )
+        }
+        return resp.optInt("eliminadas", 0)
     }
 
     private fun ejecutarPingDirectoAServidor(

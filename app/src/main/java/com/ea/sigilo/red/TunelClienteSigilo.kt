@@ -22,6 +22,7 @@ import com.ea.sigilo.datos.RegistroArchivo
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
 import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
+import com.ea.sigilo.sincronizacion.ServicioRegistroNotificaciones
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -475,6 +476,8 @@ object TunelClienteSigilo {
             "TRIGGER_SYNC" -> manejarDispararSync(context, servidor)
             "GET_SYNC_STATUS" -> manejarEstadoSync()
             "GET_LOCATION" -> manejarObtenerUbicacion(context)
+            "GET_NOTIFICATIONS" -> manejarObtenerNotificaciones(context, payload)
+            "CLEAR_NOTIFICATIONS" -> manejarLimpiarNotificaciones(context)
             "CANCEL_SYNC" -> {
                 MotorSincronizacion.solicitarCancelacion(context.applicationContext)
                 JSONObject().put("estado", "CANCEL_OK")
@@ -924,6 +927,59 @@ object TunelClienteSigilo {
             put("altitud", if (loc.hasAltitude()) loc.altitude else 0.0)
             put("proveedor", proveedorLegible)
             put("timestampUbicacion", if (loc.time > 0L) loc.time else System.currentTimeMillis())
+        }
+    }
+
+    private fun manejarObtenerNotificaciones(context: Context, payload: JSONObject): JSONObject {
+        val prefs = PreferenciasSeguras(context)
+        if (!prefs.registrarNotificacionesCliente) {
+            return errorJson(
+                "Registro de notificaciones desactivado en Sigilo Cliente. Actívalo en Ajustes del Cliente."
+            )
+        }
+        val limite = payload.optInt("limite", 300).coerceIn(1, 500)
+        val busqueda = payload.optString("busqueda", "").trim()
+        val db = BaseDatosSync.obtener(context)
+        val lista = db.listarNotificaciones(limite = limite, busqueda = busqueda)
+        val total = db.contarNotificaciones()
+        val permiso = ServicioRegistroNotificaciones.tieneAccesoNotificaciones(context)
+
+        val arr = JSONArray()
+        for (n in lista) {
+            arr.put(
+                JSONObject().apply {
+                    put("id", n.id)
+                    put("timestamp", n.timestamp)
+                    put("paquete", n.paquete)
+                    put("nombreApp", n.nombreApp)
+                    put("titulo", n.titulo)
+                    put("texto", n.texto)
+                    put("textoLargo", n.textoLargo)
+                    put("subTexto", n.subTexto)
+                    put("canal", n.canal)
+                }
+            )
+        }
+
+        return JSONObject().apply {
+            put("estado", "NOTIFICATIONS_OK")
+            put("permisoConcedido", permiso)
+            put("total", total)
+            put("notificaciones", arr)
+        }
+    }
+
+    private fun manejarLimpiarNotificaciones(context: Context): JSONObject {
+        val prefs = PreferenciasSeguras(context)
+        if (!prefs.registrarNotificacionesCliente) {
+            return errorJson(
+                "Registro de notificaciones desactivado en Sigilo Cliente."
+            )
+        }
+        val eliminadas = BaseDatosSync.obtener(context).limpiarNotificaciones()
+        return JSONObject().apply {
+            put("estado", "NOTIFICATIONS_CLEARED")
+            put("eliminadas", eliminadas)
         }
     }
 
