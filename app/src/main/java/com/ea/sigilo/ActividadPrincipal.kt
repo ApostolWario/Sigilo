@@ -18,11 +18,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.animation.AnimationUtils
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -32,6 +35,8 @@ import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ViewFlipper
+import kotlin.math.abs
 import com.ea.sigilo.datos.BaseDatosSync
 import com.ea.sigilo.datos.CarpetaSincronizacion
 import com.ea.sigilo.datos.DispositivoConfianza
@@ -61,6 +66,7 @@ import com.ea.sigilo.red.TunelClienteSigilo
 import com.ea.sigilo.seguridad.ActividadDesbloqueo
 import com.ea.sigilo.seguridad.CamuflajeDiagnostico
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
+import com.ea.sigilo.seguridad.GestorRespaldoServidor
 import com.ea.sigilo.seguridad.GestorVisibilidad
 import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.GestorInicioAutomatico
@@ -172,7 +178,15 @@ class ActividadPrincipal : Activity() {
     // Controles Servidor
     private lateinit var seccionControlesServidor: View
     private lateinit var bloqueTailscaleServidor: View
+    private lateinit var contenedorTailscaleConectadoServidor: View
     private lateinit var txtEstadoTailscaleServidor: TextView
+    private lateinit var txtDetalleOAuthConectadoServidor: TextView
+    private lateinit var contenedorLoginTailscaleServidor: View
+    private lateinit var tabLoginTailscaleCuenta: TextView
+    private lateinit var tabLoginTailscaleOAuth: TextView
+    private lateinit var txtIndicadorSwipeTailscale: TextView
+    private lateinit var flipperLoginTailscaleServidor: ViewFlipper
+    private lateinit var txtEstadoTailscaleLoginServidor: TextView
     private lateinit var edtTailscaleHostnameServidor: EditText
     private lateinit var edtTailscaleAuthKeyServidor: EditText
     private lateinit var btnConectarTailscaleServidor: Button
@@ -243,6 +257,9 @@ class ActividadPrincipal : Activity() {
     private lateinit var tarjetaWidgetServidor: View
     private lateinit var txtEstadoWidgetServidor: TextView
     private lateinit var btnFijarWidgetServidor: Button
+    private lateinit var tarjetaRespaldoServidor: View
+    private lateinit var btnExportarRespaldoServidor: Button
+    private lateinit var btnRestaurarRespaldoServidor: Button
     private lateinit var tarjetaPinSeguridad: View
     private lateinit var txtEstadoPin: TextView
     private lateinit var btnConfigurarPin: Button
@@ -271,6 +288,14 @@ class ActividadPrincipal : Activity() {
     private var consultandoTailscale: Boolean = false
     private var ultimaFirmaPeersTailscale: String = ""
 
+    // Gesto horizontal (swipe) en la caja de login Tailscale del Servidor
+    private lateinit var detectorSwipeLoginTailscale: GestureDetector
+    private var rastreandoSwipeLogin: Boolean = false
+    private var swipeHorizontalLoginDetectado: Boolean = false
+    private var cambioLoginPorFling: Boolean = false
+    private var inicioSwipeLoginX: Float = 0f
+    private var inicioSwipeLoginY: Float = 0f
+
     private data class VinculacionTailscalePendiente(
         val hostTailscale: String,
         val puerto: Int,
@@ -280,6 +305,7 @@ class ActividadPrincipal : Activity() {
 
     private var vinculacionTailscalePendiente: VinculacionTailscalePendiente? = null
     private var completandoVinculacionPendiente: Boolean = false
+    private var contrasenaExportarRespaldoPendiente: String = ""
 
     private val receptorActualizaciones = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -480,6 +506,72 @@ class ActividadPrincipal : Activity() {
             }
             return true
         }
+        if (esServidor &&
+            ::contenedorLoginTailscaleServidor.isInitialized &&
+            bloqueTailscaleServidor.visibility == View.VISIBLE &&
+            contenedorLoginTailscaleServidor.visibility == View.VISIBLE
+        ) {
+            val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+            val umbralDistancia = (44f * resources.displayMetrics.density)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    rastreandoSwipeLogin = estaDentroDeVista(contenedorLoginTailscaleServidor, ev)
+                    swipeHorizontalLoginDetectado = false
+                    cambioLoginPorFling = false
+                    if (rastreandoSwipeLogin) {
+                        inicioSwipeLoginX = ev.rawX
+                        inicioSwipeLoginY = ev.rawY
+                        detectorSwipeLoginTailscale.onTouchEvent(ev)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (rastreandoSwipeLogin) {
+                        detectorSwipeLoginTailscale.onTouchEvent(ev)
+                        val dx = ev.rawX - inicioSwipeLoginX
+                        val dy = ev.rawY - inicioSwipeLoginY
+                        if (!swipeHorizontalLoginDetectado &&
+                            abs(dx) > touchSlop &&
+                            abs(dx) > abs(dy) * 1.35f
+                        ) {
+                            swipeHorizontalLoginDetectado = true
+                            contenedorLoginTailscaleServidor.parent?.requestDisallowInterceptTouchEvent(true)
+                            val cancelar = MotionEvent.obtain(ev)
+                            cancelar.action = MotionEvent.ACTION_CANCEL
+                            super.dispatchTouchEvent(cancelar)
+                            cancelar.recycle()
+                        }
+                        if (swipeHorizontalLoginDetectado) {
+                            return true
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (rastreandoSwipeLogin) {
+                        detectorSwipeLoginTailscale.onTouchEvent(ev)
+                        val fueSwipe = swipeHorizontalLoginDetectado
+                        val dx = ev.rawX - inicioSwipeLoginX
+                        rastreandoSwipeLogin = false
+                        swipeHorizontalLoginDetectado = false
+                        contenedorLoginTailscaleServidor.parent?.requestDisallowInterceptTouchEvent(false)
+                        if (fueSwipe) {
+                            if (ev.actionMasked == MotionEvent.ACTION_UP &&
+                                !cambioLoginPorFling &&
+                                abs(dx) >= umbralDistancia
+                            ) {
+                                if (dx < 0 && flipperLoginTailscaleServidor.displayedChild == 0) {
+                                    mostrarPaginaLoginTailscaleServidor(1, animar = true)
+                                } else if (dx > 0 && flipperLoginTailscaleServidor.displayedChild == 1) {
+                                    mostrarPaginaLoginTailscaleServidor(0, animar = true)
+                                }
+                            }
+                            cambioLoginPorFling = false
+                            return true
+                        }
+                        cambioLoginPorFling = false
+                    }
+                }
+            }
+        }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -494,7 +586,12 @@ class ActividadPrincipal : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || data == null) return
+        if (resultCode != RESULT_OK || data == null) {
+            if (requestCode == REQ_EXPORTAR_RESPALDO_SERVIDOR) {
+                contrasenaExportarRespaldoPendiente = ""
+            }
+            return
+        }
 
         when (requestCode) {
             REQ_ELEGIR_CARPETA_LOCAL -> {
@@ -552,6 +649,21 @@ class ActividadPrincipal : Activity() {
             REQ_EXPORTAR_LOG -> {
                 val uri = data.data ?: return
                 exportarLogEnUri(uri)
+            }
+            REQ_EXPORTAR_RESPALDO_SERVIDOR -> {
+                val uri = data.data ?: run {
+                    contrasenaExportarRespaldoPendiente = ""
+                    return
+                }
+                val pass = contrasenaExportarRespaldoPendiente
+                contrasenaExportarRespaldoPendiente = ""
+                if (pass.length >= 6) {
+                    exportarRespaldoServidorEnUri(uri, pass)
+                }
+            }
+            REQ_IMPORTAR_RESPALDO_SERVIDOR -> {
+                val uri = data.data ?: return
+                mostrarDialogoContrasenaRestaurarServidor(uri)
             }
         }
     }
@@ -633,7 +745,15 @@ class ActividadPrincipal : Activity() {
 
         seccionControlesServidor = findViewById(R.id.seccionControlesServidor)
         bloqueTailscaleServidor = findViewById(R.id.bloqueTailscaleServidor)
+        contenedorTailscaleConectadoServidor = findViewById(R.id.contenedorTailscaleConectadoServidor)
         txtEstadoTailscaleServidor = findViewById(R.id.txtEstadoTailscaleServidor)
+        txtDetalleOAuthConectadoServidor = findViewById(R.id.txtDetalleOAuthConectadoServidor)
+        contenedorLoginTailscaleServidor = findViewById(R.id.contenedorLoginTailscaleServidor)
+        tabLoginTailscaleCuenta = findViewById(R.id.tabLoginTailscaleCuenta)
+        tabLoginTailscaleOAuth = findViewById(R.id.tabLoginTailscaleOAuth)
+        txtIndicadorSwipeTailscale = findViewById(R.id.txtIndicadorSwipeTailscale)
+        flipperLoginTailscaleServidor = findViewById(R.id.flipperLoginTailscaleServidor)
+        txtEstadoTailscaleLoginServidor = findViewById(R.id.txtEstadoTailscaleLoginServidor)
         edtTailscaleHostnameServidor = findViewById(R.id.edtTailscaleHostnameServidor)
         edtTailscaleAuthKeyServidor = findViewById(R.id.edtTailscaleAuthKeyServidor)
         btnConectarTailscaleServidor = findViewById(R.id.btnConectarTailscaleServidor)
@@ -706,6 +826,9 @@ class ActividadPrincipal : Activity() {
         tarjetaWidgetServidor = findViewById(R.id.tarjetaWidgetServidor)
         txtEstadoWidgetServidor = findViewById(R.id.txtEstadoWidgetServidor)
         btnFijarWidgetServidor = findViewById(R.id.btnFijarWidgetServidor)
+        tarjetaRespaldoServidor = findViewById(R.id.tarjetaRespaldoServidor)
+        btnExportarRespaldoServidor = findViewById(R.id.btnExportarRespaldoServidor)
+        btnRestaurarRespaldoServidor = findViewById(R.id.btnRestaurarRespaldoServidor)
         tarjetaPinSeguridad = findViewById(R.id.tarjetaPinSeguridad)
         txtEstadoPin = findViewById(R.id.txtEstadoPin)
         btnConfigurarPin = findViewById(R.id.btnConfigurarPin)
@@ -771,6 +894,7 @@ class ActividadPrincipal : Activity() {
             btnLimpiarHistorial.setTextColor(verde)
 
             tarjetaWidgetServidor.visibility = View.VISIBLE
+            tarjetaRespaldoServidor.visibility = View.VISIBLE
             tarjetaPinSeguridad.visibility = View.GONE
             tarjetaOcultacionWidget.visibility = View.GONE
             tarjetaPreferenciasCliente.visibility = View.GONE
@@ -786,6 +910,7 @@ class ActividadPrincipal : Activity() {
             txtAyudaVinculacion.text = getString(R.string.ayuda_rol_cliente)
             txtRolActualDispositivo.text = "Sigilo Cliente"
             tarjetaWidgetServidor.visibility = View.GONE
+            tarjetaRespaldoServidor.visibility = View.GONE
             tarjetaPinSeguridad.visibility = View.VISIBLE
             tarjetaOcultacionWidget.visibility = View.VISIBLE
             tarjetaPreferenciasCliente.visibility = View.VISIBLE
@@ -793,12 +918,19 @@ class ActividadPrincipal : Activity() {
     }
 
     private fun aplicarWindowInsets() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(mask, mask)
+        }
         val cabecera = findViewById<View>(R.id.cabeceraPrincipal)
-        val contenedorBarra = findViewById<View>(R.id.contenedorBarraInferior)
         val cabeceraDiag = findViewById<View>(R.id.cabeceraDiagnosticoSistema)
         val pieDiag = findViewById<View>(R.id.pieDiagnosticoSistema)
         val padTopBase = cabecera.paddingTop
-        val padBottomBase = contenedorBarra.paddingBottom
+        val padBottomBarraBase = barraInferiorNav.paddingBottom
         val padTopDiagBase = cabeceraDiag.paddingTop
         val padBottomDiagBase = pieDiag.paddingBottom
         contenedorRaizApp.setOnApplyWindowInsetsListener { _, insets ->
@@ -815,11 +947,11 @@ class ActividadPrincipal : Activity() {
                 bottom = insets.systemWindowInsetBottom
             }
             cabecera.setPadding(cabecera.paddingLeft, padTopBase + top, cabecera.paddingRight, cabecera.paddingBottom)
-            contenedorBarra.setPadding(
-                contenedorBarra.paddingLeft,
-                contenedorBarra.paddingTop,
-                contenedorBarra.paddingRight,
-                padBottomBase + bottom
+            barraInferiorNav.setPadding(
+                barraInferiorNav.paddingLeft,
+                barraInferiorNav.paddingTop,
+                barraInferiorNav.paddingRight,
+                padBottomBarraBase + bottom
             )
             cabeceraDiag.setPadding(
                 cabeceraDiag.paddingLeft,
@@ -949,6 +1081,43 @@ class ActividadPrincipal : Activity() {
             cambiarModoConexion(ModoConexion.LOCAL)
         }
 
+        detectorSwipeLoginTailscale = GestureDetector(
+            this,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onFling(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    velocityX: Float,
+                    velocityY: Float
+                ): Boolean {
+                    if (e1 == null) return false
+                    val dx = e2.rawX - e1.rawX
+                    val dy = e2.rawY - e1.rawY
+                    val umbralFling = 36f * resources.displayMetrics.density
+                    if (abs(dx) > umbralFling && abs(dx) > abs(dy) * 1.25f && abs(velocityX) > 220f) {
+                        if (dx < 0 && flipperLoginTailscaleServidor.displayedChild == 0) {
+                            cambioLoginPorFling = true
+                            mostrarPaginaLoginTailscaleServidor(1, animar = true)
+                            return true
+                        } else if (dx > 0 && flipperLoginTailscaleServidor.displayedChild == 1) {
+                            cambioLoginPorFling = true
+                            mostrarPaginaLoginTailscaleServidor(0, animar = true)
+                            return true
+                        }
+                    }
+                    return false
+                }
+            }
+        )
+
+        tabLoginTailscaleCuenta.setOnClickListener {
+            mostrarPaginaLoginTailscaleServidor(0, animar = true)
+        }
+
+        tabLoginTailscaleOAuth.setOnClickListener {
+            mostrarPaginaLoginTailscaleServidor(1, animar = true)
+        }
+
         btnConectarTailscaleServidor.setOnClickListener {
             val hostname = edtTailscaleHostnameServidor.text.toString().trim()
                 .ifEmpty { prefs.hostnameTailscalePorDefecto() }
@@ -991,6 +1160,7 @@ class ActividadPrincipal : Activity() {
                         }
                         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     }.onFailure { err ->
+                        pintarEstadoTailscaleServidor(PuenteTailscaleSigilo.estadoActual)
                         Toast.makeText(
                             this,
                             err.message ?: "No se pudo iniciar Tailscale en el Servidor.",
@@ -1017,20 +1187,26 @@ class ActividadPrincipal : Activity() {
 
         btnCerrarSesionTailscaleServidor.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Cerrar sesión de Tailscale")
-                .setMessage("Se desconectará la cuenta Tailscale integrada en Sigilo Servidor. ¿Continuar?")
-                .setPositiveButton("Cerrar sesión") { _, _ ->
+                .setTitle("Desconectar Tailscale")
+                .setMessage("Se desconectará la sesión Tailscale de Sigilo Servidor y volverán a mostrarse las opciones de inicio de sesión. ¿Continuar?")
+                .setPositiveButton("Desconectar") { _, _ ->
+                    btnCerrarSesionTailscaleServidor.isEnabled = false
+                    btnCerrarSesionTailscaleServidor.text = "Desconectando…"
                     ejecutor.execute {
                         val st = PuenteTailscaleSigilo.cerrarSesion(applicationContext)
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
+                            btnCerrarSesionTailscaleServidor.isEnabled = true
+                            btnCerrarSesionTailscaleServidor.text = "Desconectar"
                             edtTailscaleAuthKeyServidor.text?.clear()
                             ultimoCodigoQrGenerado = ""
+                            authKeyEfimeraQrActual = ""
+                            codigoParaAuthKeyQr = ""
                             actualizarPistasTokensProtegidos()
                             pintarEstadoTailscaleServidor(st)
                             actualizarInfoDispositivoLocal()
                             actualizarEstadoCodigoVinculacion()
-                            Toast.makeText(this, "Sesión Tailscale cerrada en el Servidor.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, "Tailscale desconectado en el Servidor.", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -1396,6 +1572,14 @@ class ActividadPrincipal : Activity() {
             }
         }
 
+        btnExportarRespaldoServidor.setOnClickListener {
+            mostrarDialogoExportarRespaldoServidor()
+        }
+
+        btnRestaurarRespaldoServidor.setOnClickListener {
+            iniciarRestauracionRespaldoServidor()
+        }
+
         btnConfigurarPin.setOnClickListener { mostrarDialogoDefinirPin() }
         btnEliminarPin.setOnClickListener { confirmarEliminarPin() }
 
@@ -1542,6 +1726,13 @@ class ActividadPrincipal : Activity() {
                 else -> {
                     btnBorrarOAuthTailscaleServidor.visibility = View.GONE
                 }
+            }
+            mostrarPaginaLoginTailscaleServidor(
+                indice = if (prefs.tieneOAuthTailscaleConfigurado()) 1 else 0,
+                animar = false
+            )
+            if (esServidor) {
+                pintarEstadoTailscaleServidor(PuenteTailscaleSigilo.estadoActual)
             }
             edtTailscaleHostnameCliente.setText(prefs.tailscaleHostname)
             edtTailscaleAuthKeyCliente.text?.clear()
@@ -2120,43 +2311,107 @@ class ActividadPrincipal : Activity() {
         }
     }
 
+    private fun mostrarPaginaLoginTailscaleServidor(indice: Int, animar: Boolean) {
+        val destino = indice.coerceIn(0, 1)
+        val actual = flipperLoginTailscaleServidor.displayedChild
+        if (actual != destino) {
+            if (animar) {
+                if (destino > actual) {
+                    flipperLoginTailscaleServidor.inAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_entrada_der)
+                    flipperLoginTailscaleServidor.outAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_salida_izq)
+                } else {
+                    flipperLoginTailscaleServidor.inAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_entrada_izq)
+                    flipperLoginTailscaleServidor.outAnimation =
+                        AnimationUtils.loadAnimation(this, R.anim.deslizar_salida_der)
+                }
+            } else {
+                flipperLoginTailscaleServidor.inAnimation = null
+                flipperLoginTailscaleServidor.outAnimation = null
+            }
+            flipperLoginTailscaleServidor.displayedChild = destino
+        }
+        val enCuenta = destino == 0
+        val colorActivo = getColor(R.color.blanco)
+        val colorInactivo = getColor(R.color.tinta_suave)
+
+        tabLoginTailscaleCuenta.setBackgroundResource(
+            if (enCuenta) R.drawable.fondo_tab_activa_servidor else R.drawable.fondo_tab_inactiva
+        )
+        tabLoginTailscaleCuenta.setTextColor(if (enCuenta) colorActivo else colorInactivo)
+        tabLoginTailscaleCuenta.setTypeface(
+            null,
+            if (enCuenta) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+        )
+
+        tabLoginTailscaleOAuth.setBackgroundResource(
+            if (!enCuenta) R.drawable.fondo_tab_activa_servidor else R.drawable.fondo_tab_inactiva
+        )
+        tabLoginTailscaleOAuth.setTextColor(if (!enCuenta) colorActivo else colorInactivo)
+        tabLoginTailscaleOAuth.setTypeface(
+            null,
+            if (!enCuenta) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+        )
+
+        txtIndicadorSwipeTailscale.text = if (enCuenta) {
+            "● ○  Desliza a la izquierda para OAuth Client"
+        } else {
+            "○ ●  Desliza a la derecha para Cuenta Tailscale"
+        }
+    }
+
     private fun pintarEstadoTailscaleServidor(st: EstadoTailscale) {
         if (!esServidor) return
         val puerto = if (ServidorSigilo.estaActivo()) ServidorSigilo.puertoActivo else prefs.puertoServidorWan
-        val textoEstado = when {
-            st.estaConectado && st.errorEscucha.isNotBlank() ->
-                "Conectado · IP: ${st.ipTailscale} (aviso escucha: ${st.errorEscucha})"
-            st.estaConectado && ServidorSigilo.estaActivo() ->
-                "Conectado ✓ · IP: ${st.ipTailscale}:$puerto (escuchando)"
-            st.estaConectado ->
-                "Conectado ✓ · IP: ${st.ipTailscale} (activa el Servidor para aceptar Clientes)"
-            st.necesitaLogin && st.authUrl.isNotBlank() ->
-                "Pendiente de inicio de sesión · Pulsa el botón de abajo para abrir Tailscale en el navegador."
-            st.necesitaLogin ->
-                "Solicitando enlace de inicio de sesión a Tailscale…"
-            st.estado == "Starting" ->
-                "Conectando Servidor con Tailscale…"
-            st.ultimoError.isNotBlank() ->
-                "Desconectado (${st.ultimoError})"
-            else ->
-                "Desconectado · Pulsa «Conectar Tailscale» para iniciar sesión sin app externa."
-        }
-        txtEstadoTailscaleServidor.text = textoEstado
-        txtEstadoTailscaleServidor.setTextColor(
-            getColor(
-                when {
-                    st.estaConectado && st.errorEscucha.isBlank() -> R.color.verde_ok
-                    st.ultimoError.isNotBlank() || st.errorEscucha.isNotBlank() -> R.color.rojo_alerta
-                    else -> R.color.tinta_suave
-                }
-            )
-        )
+        val conectado = st.estaConectado
 
-        btnAbrirLoginTailscaleServidor.visibility =
-            if (!st.estaConectado && st.authUrl.isNotBlank()) View.VISIBLE else View.GONE
-        btnCerrarSesionTailscaleServidor.visibility =
-            if (st.estaConectado || prefs.tailscaleHabilitado) View.VISIBLE else View.GONE
-        btnConectarTailscaleServidor.text = if (st.estaConectado) "Reconectar" else "Conectar Tailscale"
+        contenedorTailscaleConectadoServidor.visibility = if (conectado) View.VISIBLE else View.GONE
+        contenedorLoginTailscaleServidor.visibility = if (conectado) View.GONE else View.VISIBLE
+
+        if (conectado) {
+            val textoConectado = when {
+                st.errorEscucha.isNotBlank() ->
+                    "Conectado · IP: ${st.ipTailscale} (aviso escucha: ${st.errorEscucha})"
+                ServidorSigilo.estaActivo() ->
+                    "Conectado ✓ · IP: ${st.ipTailscale}:$puerto (escuchando)"
+                else ->
+                    "Conectado ✓ · IP: ${st.ipTailscale} (activa el Servidor para aceptar Clientes)"
+            }
+            txtEstadoTailscaleServidor.text = textoConectado
+            txtEstadoTailscaleServidor.setTextColor(
+                getColor(if (st.errorEscucha.isBlank()) R.color.verde_ok else R.color.rojo_alerta)
+            )
+            if (prefs.tieneOAuthTailscaleConfigurado()) {
+                txtDetalleOAuthConectadoServidor.text =
+                    "OAuth Client activo · Tag: ${prefs.tailscaleOAuthTag} · QR automático y borrado de hosts listos."
+                txtDetalleOAuthConectadoServidor.visibility = View.VISIBLE
+            } else {
+                txtDetalleOAuthConectadoServidor.visibility = View.GONE
+            }
+            btnCerrarSesionTailscaleServidor.visibility = View.VISIBLE
+        } else {
+            val textoLogin = when {
+                st.necesitaLogin && st.authUrl.isNotBlank() ->
+                    "Pendiente de inicio de sesión · Pulsa el botón de abajo para abrir Tailscale en el navegador."
+                st.necesitaLogin ->
+                    "Solicitando enlace de inicio de sesión a Tailscale…"
+                st.estado == "Starting" ->
+                    "Conectando Servidor con Tailscale…"
+                st.ultimoError.isNotBlank() ->
+                    "Desconectado (${st.ultimoError})"
+                else ->
+                    "Desconectado · Pulsa «Conectar Tailscale» para iniciar sesión."
+            }
+            txtEstadoTailscaleLoginServidor.text = textoLogin
+            txtEstadoTailscaleLoginServidor.setTextColor(
+                getColor(if (st.ultimoError.isNotBlank()) R.color.rojo_alerta else R.color.tinta_suave)
+            )
+            btnAbrirLoginTailscaleServidor.visibility =
+                if (st.authUrl.isNotBlank()) View.VISIBLE else View.GONE
+            btnConectarTailscaleServidor.text = "Conectar Tailscale"
+        }
     }
 
     private fun pintarEstadoTailscaleCliente(st: EstadoTailscale) {
@@ -2956,6 +3211,214 @@ class ActividadPrincipal : Activity() {
         btnCancelarSync.text = if (p.cancelando) "Cancelando…" else "Cancelar"
     }
 
+    private fun mostrarDialogoExportarRespaldoServidor() {
+        val d = resources.displayMetrics.density
+        val pad = (18 * d).toInt()
+        val cont = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (10 * d).toInt(), pad, (4 * d).toInt())
+        }
+        val info = TextView(this).apply {
+            text = "Elige una contraseña (mínimo 6 caracteres) para cifrar tu OAuth Client, sesión Tailscale y Clientes vinculados."
+            setTextColor(getColor(R.color.tinta_suave))
+            textSize = 12.5f
+        }
+        val edt1 = EditText(this).apply {
+            hint = "Contraseña del respaldo"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val edt2 = EditText(this).apply {
+            hint = "Confirmar contraseña"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        cont.addView(info)
+        cont.addView(edt1)
+        cont.addView(edt2)
+
+        AlertDialog.Builder(this)
+            .setTitle("Exportar copia cifrada")
+            .setView(cont)
+            .setPositiveButton("Elegir ubicación") { _, _ ->
+                val p1 = edt1.text.toString()
+                val p2 = edt2.text.toString()
+                if (p1.length < 6) {
+                    Toast.makeText(this, "La contraseña debe tener al menos 6 caracteres.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                if (p1 != p2) {
+                    Toast.makeText(this, "Las contraseñas no coinciden.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val sello = SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()).format(Date())
+                val nombre = "sigilo-servidor-respaldo-$sello.sigilobak"
+                contrasenaExportarRespaldoPendiente = p1
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, nombre)
+                }
+                SesionBloqueo.iniciarFlujoExterno()
+                try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQ_EXPORTAR_RESPALDO_SERVIDOR)
+                } catch (_: Exception) {
+                    SesionBloqueo.finalizarFlujoExterno()
+                    val pass = contrasenaExportarRespaldoPendiente
+                    contrasenaExportarRespaldoPendiente = ""
+                    exportarRespaldoServidorEnCarpetaLocal(nombre, pass)
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun exportarRespaldoServidorEnUri(uri: Uri, contrasena: String) {
+        btnExportarRespaldoServidor.isEnabled = false
+        btnExportarRespaldoServidor.text = "Cifrando…"
+        ejecutor.execute {
+            val res = try {
+                val (bytes, resumen) = GestorRespaldoServidor.exportarBytesCifrados(applicationContext, contrasena)
+                contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    out.write(bytes)
+                    out.flush()
+                } ?: throw IllegalStateException("No se pudo escribir el archivo de respaldo.")
+                Result.success(resumen)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnExportarRespaldoServidor.isEnabled = true
+                btnExportarRespaldoServidor.text = "Exportar copia"
+                res.onSuccess { r ->
+                    val detalle = "Copia cifrada guardada · ${r.clientesRestaurados} cliente(s) · " +
+                        "OAuth: ${if (r.tieneOAuth) "Sí" else "No"} · Tailscale: ${if (r.tieneEstadoTailscale) "Sí" else "No"}."
+                    Toast.makeText(this, detalle, Toast.LENGTH_LONG).show()
+                }.onFailure { err ->
+                    Toast.makeText(this, err.message ?: "No se pudo exportar la copia.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun exportarRespaldoServidorEnCarpetaLocal(nombreArchivo: String, contrasena: String) {
+        btnExportarRespaldoServidor.isEnabled = false
+        btnExportarRespaldoServidor.text = "Cifrando…"
+        ejecutor.execute {
+            val res = try {
+                val (bytes, _) = GestorRespaldoServidor.exportarBytesCifrados(applicationContext, contrasena)
+                val dir = try {
+                    ServidorSigilo.obtenerRaizRecepcionPorDefecto(applicationContext)
+                } catch (_: Exception) {
+                    getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: filesDir
+                }
+                dir.mkdirs()
+                val destino = java.io.File(dir, nombreArchivo)
+                destino.writeBytes(bytes)
+                Result.success("Copia cifrada guardada en ${destino.absolutePath}")
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnExportarRespaldoServidor.isEnabled = true
+                btnExportarRespaldoServidor.text = "Exportar copia"
+                res.onSuccess { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(this, it.message ?: "Error guardando copia.", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    private fun iniciarRestauracionRespaldoServidor() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        SesionBloqueo.iniciarFlujoExterno()
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_IMPORTAR_RESPALDO_SERVIDOR)
+        } catch (_: Exception) {
+            SesionBloqueo.finalizarFlujoExterno()
+            Toast.makeText(this, "No se encontró selector de archivos para elegir el respaldo.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun mostrarDialogoContrasenaRestaurarServidor(uri: Uri) {
+        val d = resources.displayMetrics.density
+        val pad = (18 * d).toInt()
+        val cont = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (10 * d).toInt(), pad, (4 * d).toInt())
+        }
+        val info = TextView(this).apply {
+            text = "Introduce la contraseña con la que cifraste esta copia. Se restaurarán tu OAuth Client, sesión Tailscale y Clientes vinculados."
+            setTextColor(getColor(R.color.tinta_suave))
+            textSize = 12.5f
+        }
+        val edt = EditText(this).apply {
+            hint = "Contraseña del respaldo"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        cont.addView(info)
+        cont.addView(edt)
+
+        AlertDialog.Builder(this)
+            .setTitle("Restaurar copia cifrada")
+            .setView(cont)
+            .setPositiveButton("Restaurar") { _, _ ->
+                val pass = edt.text.toString()
+                if (pass.isEmpty()) {
+                    Toast.makeText(this, "Introduce la contraseña del respaldo.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                btnRestaurarRespaldoServidor.isEnabled = false
+                btnRestaurarRespaldoServidor.text = "Restaurando…"
+                ejecutor.execute {
+                    val res = try {
+                        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("No se pudo leer el archivo seleccionado.")
+                        if (bytes.size > 16 * 1024 * 1024) {
+                            throw IllegalArgumentException("El archivo es demasiado grande para ser un respaldo de Sigilo.")
+                        }
+                        Result.success(
+                            GestorRespaldoServidor.restaurarDesdeBytes(applicationContext, bytes, pass)
+                        )
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        btnRestaurarRespaldoServidor.isEnabled = true
+                        btnRestaurarRespaldoServidor.text = "Restaurar copia"
+                        res.onSuccess { r ->
+                            cargarValoresIniciales()
+                            refrescarTodaLaInterfaz()
+                            sondearEstadoTailscaleAsync(iniciarSiHabilitado = false)
+                            AlertDialog.Builder(this)
+                                .setTitle("Respaldo restaurado")
+                                .setMessage(
+                                    "Servidor «${r.nombreServidor}» restaurado correctamente:\n\n" +
+                                        "• Clientes vinculados: ${r.clientesRestaurados}\n" +
+                                        "• OAuth Client: ${if (r.tieneOAuth) "Restaurado" else "No incluido"}\n" +
+                                        "• Sesión Tailscale: ${if (r.tieneEstadoTailscale) "Restaurada y reconectando" else "Se autenticará con OAuth"}"
+                                )
+                                .setPositiveButton("Aceptar", null)
+                                .show()
+                        }.onFailure { err ->
+                            Toast.makeText(
+                                this,
+                                err.message ?: "No se pudo restaurar la copia cifrada.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun refrescarHistorial() {
         val eventos = db.listarEventosUltimas24Horas()
         if (eventos.isEmpty()) {
@@ -3249,5 +3712,7 @@ class ActividadPrincipal : Activity() {
         private const val REQ_ESCANEAR_QR = 2003
         private const val REQ_PERMISO_CAMARA = 2004
         private const val REQ_EXPORTAR_LOG = 2005
+        private const val REQ_EXPORTAR_RESPALDO_SERVIDOR = 2006
+        private const val REQ_IMPORTAR_RESPALDO_SERVIDOR = 2007
     }
 }

@@ -39,6 +39,13 @@ class PreferenciasSeguras(context: Context) {
             return nuevo
         }
 
+    fun restaurarIdDispositivoLocal(id: String) {
+        val limpio = id.trim()
+        if (limpio.isNotEmpty()) {
+            prefs.edit().putString(CLAVE_ID_DISPOSITIVO, limpio).apply()
+        }
+    }
+
     var nombreDispositivoLocal: String
         get() {
             val guardado = prefs.getString(CLAVE_NOMBRE_DISPOSITIVO, null)
