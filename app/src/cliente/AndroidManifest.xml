@@ -18,6 +18,21 @@
 
     <application android:extractNativeLibs="true">
 
+        <!-- Deep link sigilo://pair?... exclusivo del Cliente para despliegue rápido en 1 toque -->
+        <activity
+            android:name=".ActividadPrincipal"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="pair"
+                    android:scheme="sigilo" />
+            </intent-filter>
+        </activity>
+
         <!-- Actividad de entrada del launcher en el Cliente (ocultable desde Modo Stealth) -->
         <activity
             android:name=".ActividadLanzador"

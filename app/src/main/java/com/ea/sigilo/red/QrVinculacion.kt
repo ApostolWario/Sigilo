@@ -3,6 +3,7 @@ package com.ea.sigilo.red
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.util.Base64
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -42,7 +43,51 @@ object QrVinculacion {
 
     private const val ESQUEMA = "sigilo"
     private const val HOST_VINCULACION = "pair"
+    private const val PREFIJO_TOKEN_COMPACTO = "SIGILO1-"
     private const val TAMANO_DEFECTO_PX = 560
+
+    /**
+     * Codifica una URI sigilo://pair?... en un código compacto Base64URL (SIGILO1-...)
+     * fácil de copiar/pegar en cualquier mensajería sin depender de enlaces clicables.
+     */
+    fun codificarTokenCompacto(uriVinculacion: String): String {
+        val limpia = uriVinculacion.trim()
+        if (limpia.isEmpty()) return ""
+        val b64 = Base64.encodeToString(
+            limpia.toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+        )
+        return PREFIJO_TOKEN_COMPACTO + b64
+    }
+
+    /**
+     * Decodifica un código compacto SIGILO1-... a su URI sigilo://pair?... original,
+     * o extrae directamente una URI sigilo://pair?... o un token SIGILO1-... incrustado en un texto.
+     */
+    fun extraerUriDesdeTexto(texto: String?): String? {
+        val bruto = texto?.trim().orEmpty()
+        if (bruto.isEmpty()) return null
+
+        val matchUri = Regex("sigilo://pair\\?[^\\s<>\"'\\])]+", RegexOption.IGNORE_CASE).find(bruto)
+        if (matchUri != null) {
+            return matchUri.value
+        }
+
+        val matchToken = Regex("SIGILO1-[A-Za-z0-9_-]{16,}", RegexOption.IGNORE_CASE).find(bruto)
+        if (matchToken != null) {
+            val cuerpo = matchToken.value.substring(PREFIJO_TOKEN_COMPACTO.length)
+            return try {
+                val decodificado = String(
+                    Base64.decode(cuerpo, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP),
+                    Charsets.UTF_8
+                ).trim()
+                if (decodificado.startsWith("sigilo://pair?", ignoreCase = true)) decodificado else null
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return null
+    }
 
     fun construirUri(
         host: String,
@@ -128,7 +173,7 @@ object QrVinculacion {
     }
 
     fun parsearQrVinculacion(texto: String?): DatosQrVinculacion? {
-        val limpio = texto?.trim().orEmpty()
+        val limpio = extraerUriDesdeTexto(texto) ?: texto?.trim().orEmpty()
         if (limpio.isEmpty()) return null
 
         val uri = try {

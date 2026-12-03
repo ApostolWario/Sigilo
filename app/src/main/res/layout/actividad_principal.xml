@@ -1467,6 +1467,41 @@
                                 android:text="Escanea este QR desde Sigilo Cliente"
                                 android:textColor="@color/verde_servidor_suave_texto"
                                 android:textSize="11sp" />
+
+                            <LinearLayout
+                                android:id="@+id/filaAccionesEnlaceDespliegue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <Button
+                                    android:id="@+id/btnCopiarEnlaceDespliegue"
+                                    android:layout_width="0dp"
+                                    android:layout_height="38dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/fondo_boton_hero"
+                                    android:text="Copiar enlace (1 uso)"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/verde_servidor"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+
+                                <Button
+                                    android:id="@+id/btnCompartirEnlaceDespliegue"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="38dp"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/fondo_boton_hero_secundario"
+                                    android:paddingStart="14dp"
+                                    android:paddingEnd="14dp"
+                                    android:text="Compartir"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/blanco"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
                         </LinearLayout>
 
                         <Button
@@ -1475,10 +1510,22 @@
                             android:layout_height="46dp"
                             android:layout_marginTop="12dp"
                             android:background="@drawable/fondo_boton_verde"
-                            android:text="Generar código y QR de vinculación"
+                            android:text="Generar código y QR (3 min)"
                             android:textAllCaps="false"
                             android:textColor="@color/blanco"
                             android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnGenerarEnlaceRemoto"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/fondo_boton_secundario_verde"
+                            android:text="Generar enlace de despliegue (15 min · 1 uso)"
+                            android:textAllCaps="false"
+                            android:textColor="@color/verde_servidor"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
@@ -1905,6 +1952,18 @@
                         android:layout_marginTop="8dp"
                         android:background="@drawable/fondo_boton_secundario"
                         android:text="Escanear QR del Servidor"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnPegarEnlaceDespliegueCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Pegar enlace de despliegue (1 uso)"
                         android:textAllCaps="false"
                         android:textColor="@color/violeta"
                         android:textSize="13sp"

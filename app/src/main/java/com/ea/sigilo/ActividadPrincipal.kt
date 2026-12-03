@@ -215,7 +215,11 @@ class ActividadPrincipal : Activity() {
     private lateinit var contenedorQrVinculacion: View
     private lateinit var imgQrVinculacion: ImageView
     private lateinit var txtAvisoQrVinculacion: TextView
+    private lateinit var filaAccionesEnlaceDespliegue: View
+    private lateinit var btnCopiarEnlaceDespliegue: Button
+    private lateinit var btnCompartirEnlaceDespliegue: Button
     private lateinit var btnGenerarCodigo: Button
+    private lateinit var btnGenerarEnlaceRemoto: Button
 
     // Controles Cliente (Tailscale y Wi-Fi local)
     private lateinit var tarjetaConectarServidorCliente: View
@@ -249,6 +253,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var edtCodigoVinculacionCliente: EditText
     private lateinit var btnConectarServidorDirecto: Button
     private lateinit var btnEscanearQr: Button
+    private lateinit var btnPegarEnlaceDespliegueCliente: Button
 
     // Lista dispositivos vinculados y ayuda
     private lateinit var txtTituloConfianza: TextView
@@ -366,6 +371,10 @@ class ActividadPrincipal : Activity() {
         }
         actualizarExclusionRecientes()
 
+        if (!esServidor) {
+            capturarDeepLinkDespliegue(intent)
+        }
+
         if (!esServidor && prefs.tienePinConfigurado() && !SesionBloqueo.estaDesbloqueada()) {
             abrirPantallaDesbloqueo()
             return
@@ -415,15 +424,24 @@ class ActividadPrincipal : Activity() {
         }
         seleccionarPestana(tabInicial)
         refrescarTodaLaInterfaz()
+        if (!esServidor) {
+            consumirUriDesplieguePendienteSiExiste()
+        }
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (!esServidor) {
+            capturarDeepLinkDespliegue(intent)
+        }
         val tabSolicitada = intent?.getIntExtra(EXTRA_TAB_INICIAL, -1) ?: -1
         if (esServidor && (tabSolicitada == TAB_CLIENTES_SERVIDOR || tabSolicitada == TAB_RED || tabSolicitada == TAB_SEGURIDAD)) {
             seleccionarPestana(tabSolicitada)
         } else if (!esServidor && (tabSolicitada == TAB_CARPETAS || tabSolicitada == TAB_RED || tabSolicitada == TAB_SEGURIDAD)) {
             seleccionarPestana(tabSolicitada)
+        }
+        if (!esServidor && (!prefs.tienePinConfigurado() || SesionBloqueo.estaDesbloqueada())) {
+            consumirUriDesplieguePendienteSiExiste()
         }
     }
 
@@ -459,6 +477,10 @@ class ActividadPrincipal : Activity() {
         if (veniaDeFlujoExterno) {
             SesionBloqueo.finalizarFlujoExterno()
         }
+        if (!esServidor) {
+            capturarDeepLinkDespliegue(intent)
+        }
+
         if (!esServidor && prefs.tienePinConfigurado() && !SesionBloqueo.estaDesbloqueada()) {
             abrirPantallaDesbloqueo()
             return
@@ -483,8 +505,11 @@ class ActividadPrincipal : Activity() {
         }
         actualizarExclusionRecientes()
         refrescarTodaLaInterfaz()
-        if (!esServidor && vinculacionTailscalePendiente != null) {
-            sondearEstadoTailscaleAsync(iniciarSiHabilitado = false)
+        if (!esServidor) {
+            consumirUriDesplieguePendienteSiExiste()
+            if (vinculacionTailscalePendiente != null) {
+                sondearEstadoTailscaleAsync(iniciarSiHabilitado = false)
+            }
         }
         handler.removeCallbacks(refrescoPeriodico)
         handler.post(refrescoPeriodico)
@@ -640,27 +665,15 @@ class ActividadPrincipal : Activity() {
                 Toast.makeText(this, "Carpeta de recepción: $nombre", Toast.LENGTH_SHORT).show()
             }
             REQ_ESCANEAR_QR -> {
-                val host = data.getStringExtra(ActividadEscanerQr.EXTRA_HOST).orEmpty()
-                val puerto = data.getIntExtra(ActividadEscanerQr.EXTRA_PUERTO, PreferenciasSeguras.PUERTO_DEFECTO_WAN)
-                val codigo = data.getStringExtra(ActividadEscanerQr.EXTRA_CODIGO).orEmpty()
-                val ipTailscale = data.getStringExtra(ActividadEscanerQr.EXTRA_TAILSCALE_IP).orEmpty()
-                val authKeyQr = data.getStringExtra(ActividadEscanerQr.EXTRA_TAILSCALE_AUTH_KEY).orEmpty()
-
-                if (ipTailscale.isNotBlank() && puerto in 1..65535 && codigo.length == 6) {
-                    prefs.modoConexion = ModoConexion.TAILSCALE
-                    edtIpPublicaServidor.setText(ipTailscale)
-                    edtPuertoRemotoServidor.setText(puerto.toString())
-                    edtCodigoVinculacionCliente.setText(codigo)
-                    aplicarModoConexionUi()
-                    ejecutarVinculacionTailscale(ipTailscale, puerto, codigo, authKeyQr)
-                } else if (host.isNotBlank() && codigo.length == 6) {
-                    prefs.modoConexion = ModoConexion.LOCAL
-                    edtIpPublicaServidor.setText(host)
-                    edtPuertoRemotoServidor.setText(puerto.toString())
-                    edtCodigoVinculacionCliente.setText(codigo)
-                    aplicarModoConexionUi()
-                    ejecutarVinculacionDirecta(host, puerto, codigo)
-                }
+                val datos = com.ea.sigilo.red.DatosQrVinculacion(
+                    host = data.getStringExtra(ActividadEscanerQr.EXTRA_HOST).orEmpty(),
+                    puerto = data.getIntExtra(ActividadEscanerQr.EXTRA_PUERTO, PreferenciasSeguras.PUERTO_DEFECTO_WAN),
+                    codigo = data.getStringExtra(ActividadEscanerQr.EXTRA_CODIGO).orEmpty(),
+                    nombre = "Servidor Sigilo",
+                    ipTailscale = data.getStringExtra(ActividadEscanerQr.EXTRA_TAILSCALE_IP).orEmpty(),
+                    authKeyTailscale = data.getStringExtra(ActividadEscanerQr.EXTRA_TAILSCALE_AUTH_KEY).orEmpty()
+                )
+                procesarDatosVinculacion(datos)
             }
             REQ_EXPORTAR_LOG -> {
                 val uri = data.data ?: return
@@ -816,7 +829,11 @@ class ActividadPrincipal : Activity() {
         contenedorQrVinculacion = findViewById(R.id.contenedorQrVinculacion)
         imgQrVinculacion = findViewById(R.id.imgQrVinculacion)
         txtAvisoQrVinculacion = findViewById(R.id.txtAvisoQrVinculacion)
+        filaAccionesEnlaceDespliegue = findViewById(R.id.filaAccionesEnlaceDespliegue)
+        btnCopiarEnlaceDespliegue = findViewById(R.id.btnCopiarEnlaceDespliegue)
+        btnCompartirEnlaceDespliegue = findViewById(R.id.btnCompartirEnlaceDespliegue)
         btnGenerarCodigo = findViewById(R.id.btnGenerarCodigo)
+        btnGenerarEnlaceRemoto = findViewById(R.id.btnGenerarEnlaceRemoto)
 
         tarjetaConectarServidorCliente = findViewById(R.id.tarjetaConectarServidorCliente)
         txtTituloConectarCliente = findViewById(R.id.txtTituloConectarCliente)
@@ -849,6 +866,7 @@ class ActividadPrincipal : Activity() {
         edtCodigoVinculacionCliente = findViewById(R.id.edtCodigoVinculacionCliente)
         btnConectarServidorDirecto = findViewById(R.id.btnConectarServidorDirecto)
         btnEscanearQr = findViewById(R.id.btnEscanearQr)
+        btnPegarEnlaceDespliegueCliente = findViewById(R.id.btnPegarEnlaceDespliegueCliente)
 
         blindarCampoTokenSecreto(edtTailscaleAuthKeyCliente)
         blindarCampoTokenSecreto(edtTailscaleAuthKeyServidor)
@@ -1651,7 +1669,47 @@ class ActividadPrincipal : Activity() {
         }
 
         btnGenerarCodigo.setOnClickListener {
-            generarNuevoCodigoVinculacion()
+            generarNuevoCodigoVinculacion(GestorVinculacion.VIGENCIA_CODIGO_MS)
+        }
+
+        btnGenerarEnlaceRemoto.setOnClickListener {
+            generarNuevoCodigoVinculacion(GestorVinculacion.VIGENCIA_DESPLIEGUE_REMOTO_MS)
+        }
+
+        btnCopiarEnlaceDespliegue.setOnClickListener {
+            val uri = ultimoCodigoQrGenerado.trim()
+            if (uri.isBlank()) {
+                Toast.makeText(this, "Genera primero un código o enlace de vinculación.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("Enlace de despliegue Sigilo (1 uso)", uri))
+            Toast.makeText(
+                this,
+                "Enlace de 1 solo uso copiado. Pégalo o ábrelo en Sigilo Cliente (no lo dejes en chats compartidos).",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        btnCompartirEnlaceDespliegue.setOnClickListener {
+            val uri = ultimoCodigoQrGenerado.trim()
+            if (uri.isBlank()) {
+                Toast.makeText(this, "Genera primero un código o enlace de vinculación.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val tokenCompacto = QrVinculacion.codificarTokenCompacto(uri)
+            val textoCompartir = "Despliegue Sigilo (1 solo uso):\n$uri\n\nCódigo alternativo para pegar en Sigilo Cliente:\n$tokenCompacto"
+            SesionBloqueo.iniciarFlujoExterno()
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Enlace de despliegue Sigilo (1 uso)")
+                putExtra(Intent.EXTRA_TEXT, textoCompartir)
+            }
+            try {
+                startActivity(Intent.createChooser(send, "Compartir enlace de despliegue (1 uso)"))
+            } catch (_: Exception) {
+                Toast.makeText(this, "No se encontró ninguna app para compartir.", Toast.LENGTH_SHORT).show()
+            }
         }
 
         btnConectarServidorDirecto.setOnClickListener {
@@ -1670,6 +1728,21 @@ class ActividadPrincipal : Activity() {
                 abrirEscanerQr()
             } else {
                 requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_PERMISO_CAMARA)
+            }
+        }
+
+        btnPegarEnlaceDespliegueCliente.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clip = cm?.primaryClip
+            val textoClip = if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty()
+            } else {
+                ""
+            }
+            if (textoClip.isNotEmpty() && QrVinculacion.parsearQrVinculacion(textoClip) != null) {
+                procesarUriVinculacion(textoClip)
+            } else {
+                mostrarDialogoPegarEnlaceDespliegue(textoClip)
             }
         }
 
@@ -2397,7 +2470,7 @@ class ActividadPrincipal : Activity() {
             "Caché de streaming: ${CacheStreamServidor.formatearTamano(res.bytesTotales)} (${res.cantidadArchivos} arch.)"
     }
 
-    private fun generarNuevoCodigoVinculacion() {
+    private fun generarNuevoCodigoVinculacion(vigenciaMs: Long = GestorVinculacion.VIGENCIA_CODIGO_MS) {
         if (!ServidorSigilo.estaActivo()) {
             val puerto = ServidorSigilo.iniciar(this)
             if (puerto <= 0) {
@@ -2409,7 +2482,7 @@ class ActividadPrincipal : Activity() {
                 return
             }
         }
-        val codigo = GestorVinculacion.generarCodigoTemporal()
+        val codigo = GestorVinculacion.generarCodigoTemporal(vigenciaMs)
         authKeyEfimeraQrActual = ""
         codigoParaAuthKeyQr = ""
         ultimoCodigoQrGenerado = ""
@@ -2456,6 +2529,7 @@ class ActividadPrincipal : Activity() {
         val vigente = GestorVinculacion.obtenerCodigoVigente()
         if (vigente == null) {
             cajaCodigoVinculacion.visibility = View.GONE
+            filaAccionesEnlaceDespliegue.visibility = View.GONE
             authKeyEfimeraQrActual = ""
             codigoParaAuthKeyQr = ""
             ultimoCodigoQrGenerado = ""
@@ -2464,7 +2538,11 @@ class ActividadPrincipal : Activity() {
         val (codigo, segs) = vigente
         cajaCodigoVinculacion.visibility = View.VISIBLE
         txtCodigoVinculacion.text = "${codigo.substring(0, 3)} ${codigo.substring(3)}"
-        txtExpiraCodigo.text = "Expira en ${segs} s"
+        txtExpiraCodigo.text = if (segs >= 60L) {
+            "Expira en ${segs / 60L} min ${segs % 60L} s · 1 solo uso"
+        } else {
+            "Expira en ${segs} s · 1 solo uso"
+        }
 
         val modo = prefs.modoConexion
         val ipLocal = ProtocoloWan.obtenerIpLocalDispositivo()
@@ -2487,17 +2565,19 @@ class ActividadPrincipal : Activity() {
                     if (bmp != null) {
                         imgQrVinculacion.setImageBitmap(bmp)
                         contenedorQrVinculacion.visibility = View.VISIBLE
+                        filaAccionesEnlaceDespliegue.visibility = View.VISIBLE
                         txtAvisoQrVinculacion.text = if (akEfimera.isNotBlank()) {
-                            "QR Tailscale + Auth Key efímera (OAuth) listo: $ipTs:$puerto"
+                            "QR y enlace Tailscale + Auth Key efímera (OAuth) listos: $ipTs:$puerto"
                         } else {
-                            "QR Tailscale listo: $ipTs:$puerto · Escanéalo desde Sigilo Cliente"
+                            "QR y enlace Tailscale listos: $ipTs:$puerto"
                         }
                     }
                 }
             } else {
                 contenedorQrVinculacion.visibility = View.GONE
+                filaAccionesEnlaceDespliegue.visibility = View.GONE
                 txtAvisoQrVinculacion.text =
-                    "Conecta tu cuenta Tailscale arriba para obtener una IP 100.x.y.z y generar el QR."
+                    "Conecta tu cuenta Tailscale arriba para obtener una IP 100.x.y.z y generar el QR y enlace."
             }
             return
         }
@@ -2511,12 +2591,14 @@ class ActividadPrincipal : Activity() {
                 if (bmp != null) {
                     imgQrVinculacion.setImageBitmap(bmp)
                     contenedorQrVinculacion.visibility = View.VISIBLE
-                    txtAvisoQrVinculacion.text = "QR local listo: $hostAnunciado:$puerto · Misma red Wi-Fi"
+                    filaAccionesEnlaceDespliegue.visibility = View.VISIBLE
+                    txtAvisoQrVinculacion.text = "QR y enlace local listos: $hostAnunciado:$puerto · Misma red Wi-Fi"
                 }
             }
         } else {
             contenedorQrVinculacion.visibility = View.GONE
-            txtAvisoQrVinculacion.text = "Conecta este teléfono a una red Wi-Fi para generar el QR de Wi-Fi local."
+            filaAccionesEnlaceDespliegue.visibility = View.GONE
+            txtAvisoQrVinculacion.text = "Conecta este teléfono a una red Wi-Fi para generar el QR y enlace local."
         }
     }
 
@@ -4015,7 +4097,81 @@ class ActividadPrincipal : Activity() {
         finish()
     }
 
+    private fun capturarDeepLinkDespliegue(intentRecibido: Intent?) {
+        val dataStr = intentRecibido?.dataString?.trim().orEmpty()
+        if (dataStr.startsWith("sigilo://pair", ignoreCase = true)) {
+            uriDesplieguePendiente = dataStr
+            intentRecibido?.data = null
+        }
+    }
+
+    private fun consumirUriDesplieguePendienteSiExiste() {
+        val pendiente = uriDesplieguePendiente ?: return
+        uriDesplieguePendiente = null
+        seleccionarPestana(TAB_RED)
+        procesarUriVinculacion(pendiente)
+    }
+
+    private fun mostrarDialogoPegarEnlaceDespliegue(valorInicial: String = "") {
+        val campo = EditText(this).apply {
+            hint = "sigilo://pair?… o SIGILO1-…"
+            if (valorInicial.isNotBlank()) setText(valorInicial)
+            maxLines = 4
+        }
+        val pad = (18 * resources.displayMetrics.density).toInt()
+        val cont = android.widget.FrameLayout(this).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(campo)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Enlace de despliegue (1 uso)")
+            .setMessage("Pega el enlace sigilo://pair?… o el código SIGILO1-… generado en Sigilo Servidor.")
+            .setView(cont)
+            .setPositiveButton("Vincular") { _, _ ->
+                val texto = campo.text.toString().trim()
+                if (!procesarUriVinculacion(texto)) {
+                    Toast.makeText(
+                        this,
+                        "Enlace o código de despliegue no válido. Genera uno nuevo en Sigilo Servidor.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun procesarUriVinculacion(textoBruto: String): Boolean {
+        val datos = QrVinculacion.parsearQrVinculacion(textoBruto) ?: return false
+        procesarDatosVinculacion(datos)
+        return true
+    }
+
+    private fun procesarDatosVinculacion(datos: com.ea.sigilo.red.DatosQrVinculacion) {
+        if (esServidor) return
+        if (datos.ipTailscale.isNotBlank() && datos.puerto in 1..65535 && datos.codigo.length == 6) {
+            prefs.modoConexion = ModoConexion.TAILSCALE
+            edtIpPublicaServidor.setText(datos.ipTailscale)
+            edtPuertoRemotoServidor.setText(datos.puerto.toString())
+            edtCodigoVinculacionCliente.setText(datos.codigo)
+            aplicarModoConexionUi()
+            ejecutarVinculacionTailscale(datos.ipTailscale, datos.puerto, datos.codigo, datos.authKeyTailscale)
+        } else if (datos.host.isNotBlank() && datos.puerto in 1..65535 && datos.codigo.length == 6) {
+            prefs.modoConexion = ModoConexion.LOCAL
+            edtIpPublicaServidor.setText(datos.host)
+            edtPuertoRemotoServidor.setText(datos.puerto.toString())
+            edtCodigoVinculacionCliente.setText(datos.codigo)
+            aplicarModoConexionUi()
+            ejecutarVinculacionDirecta(datos.host, datos.puerto, datos.codigo)
+        } else {
+            Toast.makeText(this, "Datos de despliegue incompletos o caducados.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     companion object {
+        @Volatile
+        private var uriDesplieguePendiente: String? = null
+
         const val EXTRA_TAB_INICIAL = "extra_tab_inicial"
         const val TAB_CARPETAS = 0
         const val TAB_CLIENTES_SERVIDOR = 1
