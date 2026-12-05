@@ -161,13 +161,13 @@ h1, h2, h3 {
 .marca:hover { text-decoration: none; }
 .marca__sello {
   width: 32px; height: 32px;
-  border-radius: 9px;
-  background: var(--verde);
+  border-radius: 50%;
   display: grid;
   place-items: center;
   flex: none;
+  overflow: hidden;
 }
-.marca__sello svg { width: 18px; height: 18px; stroke: #eaf6ef; }
+.marca__sello img { width: 32px; height: 32px; display: block; }
 
 .nav { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .nav a {
