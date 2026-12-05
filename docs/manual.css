@@ -1,0 +1,405 @@
+/* Sigilo · manual
+   Extiende estilos.css. Índice lateral, pasos numerados, bloques copiables y avisos. */
+
+/* ---------- Portada del manual ---------- */
+.man__portada {
+  padding: 56px 0 28px;
+  border-bottom: 1px solid var(--linea);
+}
+.man__portada h1 {
+  font-size: clamp(2rem, 4.4vw, 2.9rem);
+  max-width: 22ch;
+}
+.man__portada .entradilla { margin-top: 18px; max-width: 62ch; }
+
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+.fichas li {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--verde);
+  background: var(--verde-claro);
+  border: 1px solid rgba(29, 92, 70, .14);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+/* ---------- Rejilla: índice + texto ---------- */
+.man {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 56px;
+  padding: 44px 0 84px;
+  align-items: start;
+}
+
+.man__indice {
+  position: sticky;
+  top: 92px;
+  font-size: .88rem;
+}
+.man__indice p {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gris-suave);
+  margin-bottom: 12px;
+}
+.man__indice ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  counter-reset: indice;
+}
+.man__indice a {
+  display: block;
+  padding: 6px 10px 6px 30px;
+  border-radius: 8px;
+  color: var(--gris);
+  position: relative;
+}
+.man__indice a::before {
+  counter-increment: indice;
+  content: counter(indice);
+  position: absolute;
+  left: 9px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--gris-suave);
+}
+.man__indice a:hover { background: rgba(18, 32, 26, .05); color: var(--tinta); text-decoration: none; }
+.man__indice a.activo { background: var(--verde-claro); color: var(--verde); font-weight: 600; }
+.man__indice a.activo::before { color: var(--verde); }
+
+/* ---------- Cuerpo ---------- */
+.man__texto { max-width: 760px; }
+.man__texto > section {
+  padding-bottom: 46px;
+  margin-bottom: 46px;
+  border-bottom: 1px solid var(--linea);
+  scroll-margin-top: 96px;
+}
+.man__texto > section:last-child { border-bottom: none; margin-bottom: 0; }
+
+.man__texto h2 {
+  font-size: clamp(1.5rem, 2.8vw, 1.95rem);
+  margin-bottom: 14px;
+}
+.man__texto h2 .man__num {
+  font-family: var(--mono);
+  font-size: .72em;
+  color: var(--verde-menta);
+  margin-right: 10px;
+  letter-spacing: .04em;
+}
+.man__texto h3 {
+  font-family: var(--sans);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.005em;
+  margin: 26px 0 8px;
+}
+.man__texto p { color: var(--tinta-2); margin-bottom: 12px; }
+.man__texto p.suave { color: var(--gris); font-size: .95rem; }
+
+.man__texto ul.lista,
+.man__texto ol.lista {
+  margin: 0 0 14px;
+  padding: 0 0 0 20px;
+  list-style: none;
+}
+.man__texto ul.lista li,
+.man__texto ol.lista li {
+  position: relative;
+  padding-left: 20px;
+  margin-bottom: 8px;
+  color: var(--tinta-2);
+  font-size: .97rem;
+}
+.man__texto ul.lista li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: .68em;
+  width: 8px;
+  height: 1px;
+  background: var(--verde-menta);
+}
+.man__texto ol.lista { counter-reset: li; padding-left: 0; }
+.man__texto ol.lista li { padding-left: 30px; }
+.man__texto ol.lista li::before {
+  counter-increment: li;
+  content: counter(li) ".";
+  position: absolute;
+  left: 0;
+  font-family: var(--mono);
+  font-size: .82rem;
+  color: var(--verde);
+  font-weight: 600;
+}
+
+.man__texto code {
+  font-family: var(--mono);
+  font-size: .86em;
+  background: var(--papel-2);
+  border: 1px solid var(--linea);
+  border-radius: 5px;
+  padding: 1px 5px;
+  color: var(--verde);
+  white-space: nowrap;
+}
+
+/* ---------- Pasos ---------- */
+.pasos {
+  display: grid;
+  gap: 16px;
+  margin: 22px 0 18px;
+  counter-reset: paso;
+}
+.paso {
+  position: relative;
+  padding: 18px 20px 18px 58px;
+  border: 1px solid var(--linea);
+  border-radius: var(--r-m);
+  background: #fff;
+  box-shadow: var(--sombra-suave);
+}
+.paso::before {
+  counter-increment: paso;
+  content: counter(paso);
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--verde);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.paso h4 {
+  margin: 0 0 6px;
+  font-family: var(--sans);
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--tinta);
+}
+.paso p { margin: 0 0 6px; font-size: .93rem; color: var(--gris); }
+.paso p:last-child { margin-bottom: 0; }
+.paso code { white-space: normal; }
+
+/* ---------- Bloques de código copiables ---------- */
+.codigo {
+  position: relative;
+  margin: 14px 0 18px;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--r-m);
+  background: var(--noche);
+  overflow: hidden;
+}
+.codigo__barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid rgba(127, 208, 169, .16);
+}
+.codigo__titulo {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: rgba(231, 240, 234, .55);
+}
+.codigo button {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--verde-menta);
+  background: rgba(127, 208, 169, .1);
+  border: 1px solid rgba(127, 208, 169, .28);
+  border-radius: 7px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+.codigo button:hover { background: rgba(127, 208, 169, .2); }
+.codigo button.hecho { color: #fff; background: rgba(127, 208, 169, .34); }
+.codigo pre {
+  margin: 0;
+  padding: 14px 16px 16px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #e7f0ea;
+  tab-size: 2;
+}
+.codigo pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  white-space: pre;
+}
+.codigo .c-clave { color: #9ad9bb; }
+.codigo .c-valor { color: #f0e6c8; }
+.codigo .c-com { color: rgba(231, 240, 234, .42); }
+
+/* ---------- Avisos ---------- */
+.nota, .ojo, .truco {
+  position: relative;
+  margin: 18px 0;
+  padding: 16px 18px 16px 46px;
+  border-radius: var(--r-m);
+  font-size: .93rem;
+  line-height: 1.6;
+}
+.nota { background: var(--verde-claro); border: 1px solid rgba(29, 92, 70, .16); color: #14402f; }
+.ojo { background: #fdf3e0; border: 1px solid #f0dcb4; color: #6b4a12; }
+.truco { background: #eef0fb; border: 1px solid #dcdef5; color: #3b3a72; }
+.nota::before, .ojo::before, .truco::before {
+  position: absolute;
+  left: 16px;
+  top: 15px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+.nota::before { content: "✓"; color: var(--verde); }
+.ojo::before { content: "!"; color: #b5771a; }
+.truco::before { content: "→"; color: #4d43a8; }
+.nota p, .ojo p, .truco p { margin: 0; color: inherit; font-size: inherit; }
+.nota p + p, .ojo p + p, .truco p + p { margin-top: 8px; }
+.nota strong, .ojo strong, .truco strong { font-weight: 700; }
+.nota code, .ojo code, .truco code {
+  background: rgba(255, 255, 255, .6);
+  border-color: rgba(18, 32, 26, .12);
+  color: inherit;
+}
+
+/* ---------- Lista de comprobación ---------- */
+.comprobar {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+.comprobar li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  font-size: .95rem;
+  color: var(--tinta-2);
+}
+.comprobar li::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  margin-top: .28em;
+  border-radius: 4px;
+  border: 1.5px solid var(--verde-menta);
+  background: rgba(127, 208, 169, .16);
+}
+
+/* ---------- Tabla de problemas ---------- */
+.tabla-envoltura {
+  margin: 18px 0;
+  overflow-x: auto;
+  border: 1px solid var(--linea);
+  border-radius: var(--r-m);
+  background: #fff;
+}
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+.tabla th, .tabla td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--linea);
+  vertical-align: top;
+}
+.tabla th {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--gris-suave);
+  background: var(--papel-2);
+}
+.tabla tr:last-child td { border-bottom: none; }
+.tabla td:first-child { width: 38%; color: var(--tinta); }
+.tabla td:last-child { color: var(--gris); }
+.tabla code { white-space: normal; }
+
+/* ---------- Glosario ---------- */
+.glosario {
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.glosario div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--linea);
+  font-size: .93rem;
+}
+.glosario div:last-child { border-bottom: none; padding-bottom: 0; }
+.glosario dt {
+  font-family: var(--mono);
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--verde);
+}
+.glosario dd { margin: 0; color: var(--gris); }
+
+/* ---------- Ajustes de pantalla ---------- */
+@media (max-width: 940px) {
+  .man { grid-template-columns: 1fr; gap: 28px; padding-top: 28px; }
+  .man__indice {
+    position: static;
+    border: 1px solid var(--linea);
+    border-radius: var(--r-m);
+    background: var(--papel-2);
+    padding: 14px 16px;
+  }
+  .man__indice ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .man__indice a { padding: 6px 10px; font-size: .84rem; }
+  .man__indice a::before { display: none; }
+}
+
+@media (max-width: 560px) {
+  .man__portada { padding-top: 34px; }
+  .man__texto > section { padding-bottom: 34px; margin-bottom: 34px; }
+  .paso { padding: 16px 16px 16px 50px; }
+  .paso::before { left: 14px; top: 14px; width: 23px; height: 23px; }
+  .codigo pre { font-size: 11.5px; }
+  .nota, .ojo, .truco { padding: 14px 14px 14px 40px; }
+  .glosario div { grid-template-columns: 1fr; gap: 2px; }
+  .tabla td:first-child { width: auto; }
+}
