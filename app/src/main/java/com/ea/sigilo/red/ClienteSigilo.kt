@@ -41,6 +41,11 @@ data class RespuestaDirectorioRemoto(
     val rutaAbsoluta: String = ""
 )
 
+/** Preferencias de interfaz que el Servidor decide para un Cliente. */
+data class ConfiguracionUiCliente(
+    val mostrarDirectorios: Boolean
+)
+
 data class ResultadoRenombradoRemoto(
     val nuevaRuta: String,
     val nuevoNombre: String,
@@ -1129,6 +1134,45 @@ object ClienteSigilo {
             altitud = resp.optDouble("altitud", 0.0),
             proveedor = resp.optString("proveedor", "GPS"),
             timestampUbicacion = resp.optLong("timestampUbicacion", System.currentTimeMillis())
+        )
+    }
+
+    fun obtenerConfiguracionUiCliente(
+        context: Context,
+        cliente: DispositivoConfianza
+    ): ConfiguracionUiCliente {
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "GET_UI_CONFIG"
+        )
+        if (resp.optString("estado") != "UI_CONFIG_OK") {
+            throw IllegalStateException(
+                resp.optString("mensaje", "No se pudo leer la configuración de vista del Cliente.")
+            )
+        }
+        return ConfiguracionUiCliente(
+            mostrarDirectorios = resp.optBoolean("mostrarDirectorios", false)
+        )
+    }
+
+    fun guardarConfiguracionUiCliente(
+        context: Context,
+        cliente: DispositivoConfianza,
+        mostrarDirectorios: Boolean
+    ): ConfiguracionUiCliente {
+        val payload = JSONObject().apply { put("mostrarDirectorios", mostrarDirectorios) }
+        val resp = ServidorSigilo.enviarSolicitudPorTunel(
+            cliente.idDispositivo,
+            "SET_UI_CONFIG",
+            payload
+        )
+        if (resp.optString("estado") != "UI_CONFIG_OK") {
+            throw IllegalStateException(
+                resp.optString("mensaje", "No se pudo cambiar la vista del Cliente.")
+            )
+        }
+        return ConfiguracionUiCliente(
+            mostrarDirectorios = resp.optBoolean("mostrarDirectorios", mostrarDirectorios)
         )
     }
 

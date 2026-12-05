@@ -479,12 +479,39 @@ object TunelClienteSigilo {
             "GET_NOTIFICATIONS" -> manejarObtenerNotificaciones(context, payload)
             "CLEAR_NOTIFICATIONS" -> manejarLimpiarNotificaciones(context)
             "UPDATE_NOTIF_APP_CONFIG" -> manejarActualizarConfigAppNotif(context, payload)
+            "GET_UI_CONFIG" -> configuracionUiJson(prefs)
+            "SET_UI_CONFIG" -> manejarConfiguracionUi(context, prefs, payload)
             "CANCEL_SYNC" -> {
                 MotorSincronizacion.solicitarCancelacion(context.applicationContext)
                 JSONObject().put("estado", "CANCEL_OK")
             }
             else -> errorJson("Acción remota no reconocida: $accion")
         }
+    }
+
+    // --- Configuración de interfaz que el Servidor decide para este Cliente ---
+
+    private fun configuracionUiJson(prefs: PreferenciasSeguras): JSONObject = JSONObject().apply {
+        put("estado", "UI_CONFIG_OK")
+        put("mostrarDirectorios", prefs.mostrarDirectoriosCliente)
+    }
+
+    private fun manejarConfiguracionUi(
+        context: Context,
+        prefs: PreferenciasSeguras,
+        payload: JSONObject
+    ): JSONObject {
+        if (payload.has("mostrarDirectorios")) {
+            val antes = prefs.mostrarDirectoriosCliente
+            prefs.mostrarDirectoriosCliente = payload.optBoolean("mostrarDirectorios", antes)
+            if (antes != prefs.mostrarDirectoriosCliente) {
+                try {
+                    MotorSincronizacion.notificarCambiosUi(context.applicationContext)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        return configuracionUiJson(prefs)
     }
 
     // --- Resolución segura sobre todo el almacenamiento compartido del Cliente ---

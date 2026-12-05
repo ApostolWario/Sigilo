@@ -282,6 +282,7 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/filaAccionesCarpetas"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
@@ -651,51 +652,60 @@
                 </LinearLayout>
                 </LinearLayout>
 
+                <!-- Sección visible solo si el Servidor la habilita (SET_UI_CONFIG) -->
                 <LinearLayout
+                    android:id="@+id/seccionDirectoriosLocales"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:layout_marginBottom="10dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Directorios locales"
-                        android:textColor="@color/tinta"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
+                        android:layout_marginTop="20dp"
+                        android:layout_marginBottom="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Directorios locales"
+                            android:textColor="@color/tinta"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txtContadorCarpetas"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/fondo_contador_lavanda"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/violeta"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/txtContadorCarpetas"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginStart="8dp"
-                        android:background="@drawable/fondo_contador_lavanda"
-                        android:gravity="center"
-                        android:text="0"
-                        android:textColor="@color/violeta"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:id="@+id/txtSinCarpetas"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/fondo_tarjeta"
+                        android:elevation="2dp"
+                        android:padding="18dp"
+                        android:text="Aún no has añadido ninguna carpeta local. Pulsa «Agregar carpeta» para elegir directorios y sincronizarlos por Internet con tu Servidor Sigilo."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:id="@+id/contenedorCarpetas"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/txtSinCarpetas"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/fondo_tarjeta"
-                    android:elevation="2dp"
-                    android:padding="18dp"
-                    android:text="Aún no has añadido ninguna carpeta local. Pulsa «Agregar carpeta» para elegir directorios y sincronizarlos por Internet con tu Servidor Sigilo."
-                    android:textColor="@color/tinta_suave"
-                    android:textSize="13sp" />
-
-                <LinearLayout
-                    android:id="@+id/contenedorCarpetas"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
             </LinearLayout>
 
             <!-- ================= PANEL 2: CONEXIÓN INTERNET ================= -->

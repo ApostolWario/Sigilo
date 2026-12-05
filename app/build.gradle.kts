@@ -22,8 +22,8 @@ android {
         applicationId = "com.ea.sigilo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.0.1"
+        versionCode = 33
+        versionName = "1.0.2"
     }
 
     signingConfigs {

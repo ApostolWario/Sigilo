@@ -66,6 +66,13 @@ class ActividadDetalleCliente : Activity() {
     private lateinit var contenedorCarpetas: LinearLayout
     private lateinit var txtInfoTailscaleHost: TextView
     private lateinit var btnEliminarHost: Button
+    private lateinit var txtEstadoMostrarDirectorios: TextView
+    private lateinit var swMostrarDirectoriosCliente: Switch
+    private lateinit var progresoVistaCliente: ProgressBar
+
+    private var actualizandoSwitchVistaCliente = false
+    private var vistaClienteEnCurso = false
+    private var clienteEstabaDesconectado = true
 
     private val ejecutor = Executors.newCachedThreadPool()
     private val handler = Handler(Looper.getMainLooper())
@@ -157,6 +164,9 @@ class ActividadDetalleCliente : Activity() {
         contenedorCarpetas = findViewById(R.id.contenedorCarpetasDetalle)
         txtInfoTailscaleHost = findViewById(R.id.txtInfoTailscaleHostDetalle)
         btnEliminarHost = findViewById(R.id.btnEliminarHostDetalle)
+        txtEstadoMostrarDirectorios = findViewById(R.id.txtEstadoMostrarDirectorios)
+        swMostrarDirectoriosCliente = findViewById(R.id.swMostrarDirectoriosCliente)
+        progresoVistaCliente = findViewById(R.id.progresoVistaCliente)
 
         val raiz = findViewById<View>(R.id.raizDetalleCliente)
         val cabecera = findViewById<View>(R.id.cabeceraDetalleCliente)
@@ -242,6 +252,11 @@ class ActividadDetalleCliente : Activity() {
             startActivity(i)
         }
 
+        swMostrarDirectoriosCliente.setOnCheckedChangeListener { _, marcado ->
+            if (actualizandoSwitchVistaCliente) return@setOnCheckedChangeListener
+            guardarVistaCliente(marcado)
+        }
+
         findViewById<TextView>(R.id.btnAgregarCarpetaDetalle).setOnClickListener {
             abrirExplorador("")
         }
@@ -252,6 +267,93 @@ class ActividadDetalleCliente : Activity() {
 
         btnEliminarHost.setOnClickListener {
             confirmarEliminarConexionHost()
+        }
+    }
+
+    // --- Vista del Cliente (directorios locales) decidida desde el Servidor ---
+
+    private fun cargarVistaCliente() {
+        val conectado = ServidorSigilo.tieneTunelActivo(cliente.idDispositivo)
+        if (!conectado) {
+            actualizandoSwitchVistaCliente = true
+            swMostrarDirectoriosCliente.isChecked = false
+            actualizandoSwitchVistaCliente = false
+            swMostrarDirectoriosCliente.isEnabled = false
+            txtEstadoMostrarDirectorios.text = "Cliente desconectado: no se puede ajustar la vista"
+            return
+        }
+        if (vistaClienteEnCurso) return
+        vistaClienteEnCurso = true
+        swMostrarDirectoriosCliente.isEnabled = false
+        progresoVistaCliente.visibility = View.VISIBLE
+        ejecutor.execute {
+            val conf = try {
+                ClienteSigilo.obtenerConfiguracionUiCliente(applicationContext, cliente)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                vistaClienteEnCurso = false
+                progresoVistaCliente.visibility = View.GONE
+                if (conf == null) {
+                    swMostrarDirectoriosCliente.isEnabled = false
+                    txtEstadoMostrarDirectorios.text = "No se pudo leer la vista del Cliente"
+                } else {
+                    aplicarVistaCliente(conf.mostrarDirectorios, habilitado = true)
+                }
+            }
+        }
+    }
+
+    private fun aplicarVistaCliente(mostrar: Boolean, habilitado: Boolean) {
+        actualizandoSwitchVistaCliente = true
+        swMostrarDirectoriosCliente.isChecked = mostrar
+        actualizandoSwitchVistaCliente = false
+        swMostrarDirectoriosCliente.isEnabled = habilitado
+        txtEstadoMostrarDirectorios.text = if (mostrar) {
+            "Directorios visibles en el Cliente"
+        } else {
+            "Directorios ocultos en el Cliente"
+        }
+    }
+
+    private fun guardarVistaCliente(mostrar: Boolean) {
+        vistaClienteEnCurso = true
+        swMostrarDirectoriosCliente.isEnabled = false
+        progresoVistaCliente.visibility = View.VISIBLE
+        txtEstadoMostrarDirectorios.text = "Guardando en el Cliente…"
+        ejecutor.execute {
+            val conf = try {
+                ClienteSigilo.guardarConfiguracionUiCliente(applicationContext, cliente, mostrar)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                vistaClienteEnCurso = false
+                progresoVistaCliente.visibility = View.GONE
+                val conectado = ServidorSigilo.tieneTunelActivo(cliente.idDispositivo)
+                if (conf == null) {
+                    aplicarVistaCliente(!mostrar, habilitado = conectado)
+                    txtEstadoMostrarDirectorios.text =
+                        "Sin cambios: no se pudo contactar con el Cliente"
+                    Toast.makeText(
+                        this,
+                        "No se pudo cambiar la vista del Cliente. Comprueba que esté en línea.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    aplicarVistaCliente(conf.mostrarDirectorios, habilitado = conectado)
+                    Toast.makeText(
+                        this,
+                        if (conf.mostrarDirectorios) {
+                            "El Cliente verá sus directorios locales"
+                        } else {
+                            "Directorios locales ocultos en el Cliente"
+                        },
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         }
     }
 
@@ -292,6 +394,22 @@ class ActividadDetalleCliente : Activity() {
                 "Nodo Tailscale $ipTs vinculado. Al eliminar este host se revocará el túnel y se cerrará su sesión Tailscale (configura un OAuth Client en el Servidor para borrarlo también de Tailscale Admin)."
             else ->
                 "Elimina la confianza y cierra el túnel con este Cliente. No se borran los archivos ya sincronizados."
+        }
+
+        // Vista del Cliente: se refresca al recuperar el túnel, no en cada refresco de estado.
+        if (!conectado) {
+            clienteEstabaDesconectado = true
+            if (!vistaClienteEnCurso) {
+                actualizandoSwitchVistaCliente = true
+                swMostrarDirectoriosCliente.isChecked = false
+                actualizandoSwitchVistaCliente = false
+                swMostrarDirectoriosCliente.isEnabled = false
+                txtEstadoMostrarDirectorios.text =
+                    "Cliente desconectado: no se puede ajustar la vista"
+            }
+        } else if (clienteEstabaDesconectado) {
+            clienteEstabaDesconectado = false
+            if (!vistaClienteEnCurso) cargarVistaCliente()
         }
     }
 

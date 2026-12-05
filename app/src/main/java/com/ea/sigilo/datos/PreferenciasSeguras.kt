@@ -86,6 +86,14 @@ class PreferenciasSeguras(context: Context) {
         get() = prefs.getBoolean(CLAVE_TUNEL_CLIENTE_ACTIVO, true)
         set(value) = prefs.edit().putBoolean(CLAVE_TUNEL_CLIENTE_ACTIVO, value).apply()
 
+    /**
+     * Visibilidad de la sección «Directorios locales» en la pestaña Carpetas del Cliente.
+     * La decide el Servidor vinculado (orden remota SET_UI_CONFIG); por defecto está oculta.
+     */
+    var mostrarDirectoriosCliente: Boolean
+        get() = prefs.getBoolean(CLAVE_MOSTRAR_DIRECTORIOS_CLIENTE, false)
+        set(value) = prefs.edit().putBoolean(CLAVE_MOSTRAR_DIRECTORIOS_CLIENTE, value).apply()
+
     var modoConexion: ModoConexion
         get() = ModoConexion.desdeCodigo(prefs.getString(CLAVE_MODO_CONEXION, null))
         set(value) = prefs.edit().putString(CLAVE_MODO_CONEXION, value.codigo).apply()
@@ -441,6 +449,7 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_IP_PUBLICA_DETECTADA = "wan_ip_publica_detectada"
         private const val CLAVE_SERVIDOR_ACTIVO = "wan_servidor_activo"
         private const val CLAVE_TUNEL_CLIENTE_ACTIVO = "wan_tunel_cliente_activo"
+        private const val CLAVE_MOSTRAR_DIRECTORIOS_CLIENTE = "cliente_mostrar_directorios"
         private const val CLAVE_MODO_CONEXION = "modo_conexion_red"
         private const val CLAVE_RELAY_HOST = "relay_host"
         private const val CLAVE_RELAY_PUERTO = "relay_puerto"

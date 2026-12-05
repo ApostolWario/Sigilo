@@ -158,6 +158,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtContadorCarpetas: TextView
     private lateinit var txtSinCarpetas: TextView
     private lateinit var contenedorCarpetas: LinearLayout
+    private lateinit var seccionDirectoriosLocales: View
 
     // Panel 2: Conexión Internet / Clientes
     private lateinit var tarjetaHeroServidor: View
@@ -797,6 +798,7 @@ class ActividadPrincipal : Activity() {
         txtContadorCarpetas = findViewById(R.id.txtContadorCarpetas)
         txtSinCarpetas = findViewById(R.id.txtSinCarpetas)
         contenedorCarpetas = findViewById(R.id.contenedorCarpetas)
+        seccionDirectoriosLocales = findViewById(R.id.seccionDirectoriosLocales)
 
         tarjetaHeroServidor = findViewById(R.id.tarjetaHeroServidor)
         txtResumenServidorClientes = findViewById(R.id.txtResumenServidorClientes)
@@ -2189,6 +2191,7 @@ class ActividadPrincipal : Activity() {
         actualizarPermisosYBateria()
         aplicarModoConexionUi()
         actualizarInfoDispositivoLocal()
+        aplicarVisibilidadDirectoriosLocales()
         refrescarListaConfianza()
         if (esServidor) {
             refrescarHistorial()
@@ -3536,6 +3539,22 @@ class ActividadPrincipal : Activity() {
         val i = Intent(this, ActividadEscanerQr::class.java)
         @Suppress("DEPRECATION")
         startActivityForResult(i, REQ_ESCANEAR_QR)
+    }
+
+    /**
+     * La sección «Directorios locales» solo se muestra si el Servidor vinculado lo autoriza
+     * (orden remota SET_UI_CONFIG). Sirve para que la lista de carpetas del dispositivo no
+     * quede siempre expuesta en la app del Cliente.
+     */
+    private fun aplicarVisibilidadDirectoriosLocales() {
+        val mostrar = !esServidor && prefs.mostrarDirectoriosCliente
+        seccionDirectoriosLocales.visibility = if (mostrar) View.VISIBLE else View.GONE
+        // Sin acceso a la lista tampoco se ofrece «Agregar carpeta»; sincronizar sigue disponible.
+        btnAnadirCarpeta.visibility = if (mostrar) View.VISIBLE else View.GONE
+        if (!mostrar) {
+            txtSinCarpetas.visibility = View.GONE
+            contenedorCarpetas.removeAllViews()
+        }
     }
 
     private fun refrescarListaCarpetas() {

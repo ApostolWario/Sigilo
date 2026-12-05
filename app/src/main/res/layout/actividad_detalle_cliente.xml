@@ -248,6 +248,65 @@
                     android:visibility="gone" />
             </LinearLayout>
 
+            <!-- Vista del Cliente controlada desde el Servidor -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/fondo_tarjeta"
+                android:elevation="2dp"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Vista del Cliente"
+                    android:textColor="@color/tinta"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Decide si el Cliente ve la sección «Directorios locales» en su pestaña Carpetas. Desactivado, las carpetas se siguen sincronizando, pero solo se administran desde este Servidor."
+                    android:textColor="@color/tinta_suave"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/txtEstadoMostrarDirectorios"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Directorios ocultos en el Cliente"
+                        android:textColor="@color/tinta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <ProgressBar
+                        android:id="@+id/progresoVistaCliente"
+                        style="?android:attr/progressBarStyleSmall"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginEnd="8dp"
+                        android:indeterminateTint="@color/verde_servidor"
+                        android:visibility="gone" />
+
+                    <Switch
+                        android:id="@+id/swMostrarDirectoriosCliente"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Gobernanza de carpetas en sincronización -->
             <LinearLayout
                 android:layout_width="match_parent"
