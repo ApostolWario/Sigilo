@@ -1,7 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Firma con el certificado del proyecto (sigilo-release.jks). Las credenciales viven en
+// keystore.properties, que está en .gitignore; el almacén también. Si el archivo no existe
+// (por ejemplo, en otra copia del repo), se compila sin firma propia y Gradle usa la de debug.
+val propiedadesFirma = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+val hayFirma = propiedadesFirma.getProperty("storeFile") != null
 
 android {
     namespace = "com.ea.sigilo"
@@ -11,8 +22,22 @@ android {
         applicationId = "com.ea.sigilo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 31
-        versionName = "1.0.0"
+        versionCode = 32
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        if (hayFirma) {
+            create("sigilo") {
+                storeFile = rootProject.file(propiedadesFirma.getProperty("storeFile"))
+                storePassword = propiedadesFirma.getProperty("storePassword")
+                keyAlias = propiedadesFirma.getProperty("keyAlias")
+                keyPassword = propiedadesFirma.getProperty("keyPassword")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     flavorDimensions += "rol"
@@ -43,6 +68,12 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hayFirma) signingConfig = signingConfigs.getByName("sigilo")
+        }
+        debug {
+            // El APK de depuración sale también con el certificado del proyecto, para que
+            // las pruebas se instalen encima de la versión publicada sin desinstalar.
+            if (hayFirma) signingConfig = signingConfigs.getByName("sigilo")
         }
     }
 
