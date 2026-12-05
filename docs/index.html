@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sigilo · Tus archivos y tu ubicación, sin pasar por nadie</title>
+<meta name="description" content="Sigilo conecta dos Android directamente: explorador remoto de archivos, notificaciones, mapa en vivo y copias cifradas. Sin nube, sin cuentas, sin servidores de terceros.">
+<meta name="theme-color" content="#1d5c46">
+<meta property="og:title" content="Sigilo · Dos Android, un enlace directo">
+<meta property="og:description" content="Explorador remoto, notificaciones y ubicación entre tus propios dispositivos. Cifrado de extremo a extremo y conexión directa, sin nube.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://apostolwario.github.io/Sigilo/">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://apostolwario.github.io/Sigilo/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5c46'/%3E%3Cpath d='M10 21V11h3l6 7v-7h3v10h-3l-6-7v7z' fill='%23eaf6ef'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<header class="barra" id="barra">
+  <div class="ancho barra__fila">
+    <a class="marca" href="#inicio">
+      <span class="marca__sello" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V7l12 10V7"/></svg>
+      </span>
+      Sigilo
+    </a>
+    <button class="desplegar" id="desplegar" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <nav class="nav" id="nav" aria-label="Principal">
+      <a href="#producto">Las dos apps</a>
+      <a href="#funciones">Funciones</a>
+      <a href="#seguridad">Seguridad</a>
+      <a href="#capturas">Capturas</a>
+    </nav>
+    <a class="boton boton--principal" href="#descargar">Descargar</a>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <!-- Portada -->
+  <section class="portada" id="inicio">
+    <div class="ancho portada__rejilla">
+      <div>
+        <p class="antetitulo">Cliente + Servidor · Android 7.0 o superior</p>
+        <h1>Dos teléfonos. Un enlace directo. <em>Nadie en medio.</em></h1>
+        <p class="entradilla">Sigilo une tu propio Android con el de tu casa, tu oficina o el de alguien de confianza: explora sus carpetas, recibe sus notificaciones y ve dónde está. Todo va cifrado, de dispositivo a dispositivo, sin nube ni cuentas.</p>
+        <div class="portada__acciones">
+          <a class="boton boton--principal" href="#descargar">
+            Descargar los APK
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>
+          </a>
+          <a class="boton boton--linea" href="#seguridad">Cómo protege tus datos</a>
+        </div>
+        <p class="portada__nota">Gratis y sin anuncios · 17 MB por app · Versión 0.6.5-beta</p>
+      </div>
+
+      <figure class="telefono">
+        <div class="telefono__marco">
+          <div class="telefono__pantalla" id="pantalla">
+            <img class="activa" src="img/servidor-clientes.jpg" alt="Sigilo Servidor mostrando los clientes vinculados y su estado en línea" width="1200" height="2570" fetchpriority="high">
+            <img src="img/servidor-conexion.jpg" alt="Pantalla de conexión de Sigilo Servidor con Tailscale y puerto TCP" width="1200" height="2570" loading="lazy">
+            <img src="img/explorador-remoto.jpg" alt="Explorador remoto de archivos del dispositivo vinculado" width="1200" height="2570" loading="lazy">
+            <img src="img/mapa-en-vivo.jpg" alt="Mapa en vivo con la ubicación del cliente y su precisión" width="1200" height="2570" loading="lazy">
+          </div>
+        </div>
+        <figcaption>Sigilo Servidor: clientes, conexión, archivos y mapa.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Tira de datos -->
+  <section class="tira" aria-label="Datos rápidos">
+    <div class="ancho">
+      <ul>
+        <li><strong>2 apps</strong>Cliente y Servidor</li>
+        <li><strong>AES-256-GCM</strong>Cada bloque cifrado</li>
+        <li><strong>PBKDF2</strong>Claves derivadas, nunca guardadas</li>
+        <li><strong>0 nubes</strong>Nada pasa por terceros</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Las dos apps -->
+  <section class="seccion" id="producto">
+    <div class="ancho">
+      <div class="cabeza">
+        <p class="antetitulo">Cómo está montado</p>
+        <h2>Una app manda, la otra obedece</h2>
+        <p>Se instalan por separado porque tienen papeles distintos. El Servidor abre un único puerto y espera; el Cliente se vincula una vez con un código de seis dígitos y a partir de ahí mantiene un túnel propio hacia el Servidor.</p>
+      </div>
+
+      <div class="duo">
+        <article class="pieza pieza--servidor">
+          <span class="pieza__etiqueta">Servidor</span>
+          <h3>El que manda</h3>
+          <p>Vive en el teléfono que guarda y controla: el de casa, el de la oficina, el que se queda encendido.</p>
+          <ul>
+            <li>Lista de clientes vinculados con estado en línea</li>
+            <li>Explorador de carpetas y descarga de archivos</li>
+            <li>Mapa en vivo de todos los clientes a la vez</li>
+            <li>Revocar un dispositivo en un toque</li>
+          </ul>
+        </article>
+
+        <article class="pieza">
+          <span class="pieza__etiqueta">Cliente</span>
+          <h3>El que está ahí</h3>
+          <p>Se instala en el teléfono que quieres alcanzar. Funciona en segundo plano, sin que tengas que abrirlo.</p>
+          <ul>
+            <li>Sube archivos y carpetas al Servidor</li>
+            <li>Comparte su registro de notificaciones</li>
+            <li>Responde a la ubicación cuando se le pide</li>
+            <li>Icono ocultable y pantalla de camuflaje</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Funciones -->
+  <section class="seccion seccion--papel" id="funciones">
+    <div class="ancho">
+      <div class="cabeza">
+        <p class="antetitulo">Lo que hace</p>
+        <h2>Seis cosas, sin adornos</h2>
+        <p>Nada de panel con veinte pestañas: cada pantalla resuelve una tarea y vuelve.</p>
+      </div>
+
+      <div class="funciones">
+        <div class="funcion">
+          <span class="funcion__num">01</span>
+          <div>
+            <h3>Explorador remoto</h3>
+            <p>Recorre las carpetas del otro teléfono como si lo tuvieras en la mano: entra, sube, baja y abre archivos por streaming, sin copiarlos enteros primero.</p>
+          </div>
+        </div>
+        <div class="funcion">
+          <span class="funcion__num">02</span>
+          <div>
+            <h3>Carpetas que se sincronizan solas</h3>
+            <p>Elige qué carpetas vigilar, incluidas las de WhatsApp y WhatsApp Business, y lo nuevo llega al Servidor sin que toques nada.</p>
+          </div>
+        </div>
+        <div class="funcion">
+          <span class="funcion__num">03</span>
+          <div>
+            <h3>Mapa en vivo</h3>
+            <p>Todos los clientes conectados en un solo mapa, con actualización automática, precisión indicada y un botón para abrirlo en tu app de mapas.</p>
+          </div>
+        </div>
+        <div class="funcion">
+          <span class="funcion__num">04</span>
+          <div>
+            <h3>Registro de notificaciones</h3>
+            <p>Lo que llega al teléfono queda anotado con app, contacto, título y hora. Filtra por aplicación, exporta el día o vacía el registro cuando quieras.</p>
+          </div>
+        </div>
+        <div class="funcion">
+          <span class="funcion__num">05</span>
+          <div>
+            <h3>Copia de seguridad cifrada</h3>
+            <p>Un archivo <code>.sigilobak</code> con la sesión, los clientes y la configuración. Se restaura en otro teléfono y no vuelves a vincular a nadie.</p>
+          </div>
+        </div>
+        <div class="funcion">
+          <span class="funcion__num">06</span>
+          <div>
+            <h3>Widget de hosts en línea</h3>
+            <p>Desde el escritorio ves qué clientes tienen el túnel abierto, refrescas su estado y saltas a su explorador remoto al instante.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Seguridad -->
+  <section class="seccion seguridad" id="seguridad">
+    <div class="ancho seguridad__rejilla">
+      <div>
+        <p class="antetitulo">Seguridad</p>
+        <h2>Diseñada para que no tengas que confiar en nadie</h2>
+        <p class="seguridad__intro">No hay servidor central que guarde tus claves, ni cuenta que recuperar, ni empresa que pueda leer lo que pasa entre tus dispositivos. La confianza está en la criptografía y en que tú controlas los dos extremos.</p>
+        <p class="seguridad__intro">Cada medida de esta lista está puesta en el código: criptografía estándar del sistema, claves efímeras y revocación inmediata.</p>
+        <div class="seguridad__sello">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+          Sin nube, sin cuentas y sin telemetría. Tus datos solo viajan entre dispositivos que tú has vinculado.
+        </div>
+      </div>
+
+      <div class="medidas">
+        <article class="medida">
+          <h3 class="medida__titulo">Cifrado autenticado <span class="medida__codigo">AES-256-GCM</span></h3>
+          <p>Cada bloque que cruza la red va cifrado con AES de 256 bits en modo GCM: si alguien lo manipula por el camino, el descifrado falla y el paquete se descarta.</p>
+        </article>
+
+        <article class="medida">
+          <h3 class="medida__titulo">Sesiones firmadas <span class="medida__codigo">HMAC-SHA256</span></h3>
+          <p>Cada orden lleva su firma HMAC y una marca de tiempo. Se rechaza cualquier mensaje viejo de más de diez minutos, así que no se puede reutilizar una captura de red.</p>
+        </article>
+
+        <article class="medida">
+          <h3 class="medida__titulo">Vinculación de un solo uso <span class="medida__codigo">6 dígitos · 15 min</span></h3>
+          <p>El código o el QR caduca en quince minutos y muere al primer uso. La clave de sesión se deriva del código con PBKDF2 y se envía cifrada, nunca en claro.</p>
+        </article>
+
+        <article class="medida">
+          <h3 class="medida__titulo">Defensa contra intentos <span class="medida__codigo">5 fallos → fuera</span></h3>
+          <p>Cinco intentos fallidos invalidan el código al instante. Y desde una misma IP, ocho fallos dejan la conexión bloqueada cinco minutos.</p>
+        </article>
+
+        <article class="medida">
+          <h3 class="medida__titulo">Claves en el Keystore <span class="medida__codigo">Android Keystore</span></h3>
+          <p>La clave simétrica de la app vive en el almacén de claves del sistema, respaldado por hardware cuando el teléfono lo permite. La app no la escribe en ningún archivo.</p>
+        </article>
+
+        <article class="medida">
+          <h3 class="medida__titulo">PIN sin texto plano <span class="medida__codigo">PBKDF2 · 65.536</span></h3>
+          <p>El PIN de acceso se guarda como hash derivado con 65.536 iteraciones y sal propia. Las copias de seguridad suben a 120.000 antes de cifrarse.</p>
+        </article>
+
+        <article class="medida">
+          <h3 class="medida__titulo">Control y revocación <span class="medida__codigo">tú decides</span></h3>
+          <p>Cada cliente aparece con su última conexión y su última IP. Revocarlo borra su credencial y su túnel cae en el acto; la actividad reciente queda registrada y exportable.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Capturas -->
+  <section class="seccion" id="capturas">
+    <div class="ancho">
+      <div class="cabeza">
+        <p class="antetitulo">Interfaz</p>
+        <h2>Así se ve por dentro</h2>
+        <p>Capturas reales de la versión actual. Desliza para verlas todas.</p>
+      </div>
+
+      <div class="capturas">
+        <figure>
+          <img src="img/vinculacion.jpg" alt="Código de vinculación de seis dígitos con QR" loading="lazy">
+          <figcaption><b>Vinculación</b>Código y QR de un solo uso, quince minutos de vida.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/servidor-clientes.jpg" alt="Lista de clientes vinculados en Sigilo Servidor" loading="lazy">
+          <figcaption><b>Clientes</b>Estado en línea, última IP y última vez visto.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/explorador-remoto.jpg" alt="Explorador de carpetas del cliente" loading="lazy">
+          <figcaption><b>Archivos</b>Explorador remoto con subida y descarga.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/mapa-en-vivo.jpg" alt="Mapa en vivo con la posición del cliente" loading="lazy">
+          <figcaption><b>Mapa</b>Posición, precisión y origen de la lectura.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/notificaciones.jpg" alt="Registro de notificaciones con filtros por app" loading="lazy">
+          <figcaption><b>Notificaciones</b>Filtros por app, contacto y texto.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/ajustes.jpg" alt="Ajustes con copia de seguridad cifrada y actividad" loading="lazy">
+          <figcaption><b>Ajustes</b>Copia cifrada, widget y actividad exportable.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/servidor-conexion.jpg" alt="Pantalla de conexión con Tailscale y puerto" loading="lazy">
+          <figcaption><b>Conexión</b>Tailscale integrado o Wi-Fi local, un puerto.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Descargar -->
+  <section class="seccion" id="descargar">
+    <div class="ancho">
+      <div class="cabeza cabeza--centro">
+        <p class="antetitulo">Empezar</p>
+        <h2>Tres pasos y ya está</h2>
+      </div>
+
+      <div class="pasos">
+        <div class="paso">
+          <span>PASO 01</span>
+          <h3>Instala el Servidor</h3>
+          <p>En el teléfono que va a guardar los archivos. Elige el puerto y, si quieres, conecta Tailscale desde la propia app.</p>
+        </div>
+        <div class="paso">
+          <span>PASO 02</span>
+          <h3>Genera el código</h3>
+          <p>El Servidor muestra un QR y un código de seis dígitos válidos quince minutos y un solo uso.</p>
+        </div>
+        <div class="paso">
+          <span>PASO 03</span>
+          <h3>Vincula el Cliente</h3>
+          <p>Escanea el QR en el otro teléfono. Desde ese momento aparece en tu lista y puedes abrir su explorador.</p>
+        </div>
+      </div>
+
+      <div class="entrega">
+        <div class="entrega__texto">
+          <h2>Descarga Sigilo</h2>
+          <p>Dos APK independientes. Instalas el que toque en cada teléfono; puedes tener los dos en el mismo si quieres probarlo todo.</p>
+          <p class="entrega__version">Versión 0.6.5-beta · Android 7.0 o superior</p>
+        </div>
+        <div class="entrega__opciones">
+          <a class="opcion" href="https://github.com/ApostolWario/Sigilo/releases/download/v0.6.5-beta/Sigilo-Servidor-v0.6.5-beta.apk">
+            <span class="opcion__texto">
+              <b>Sigilo Servidor</b>
+              <small>APK · 17,3 MB · com.ea.sigilo.servidor</small>
+            </span>
+            <span class="opcion__flecha" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>
+            </span>
+          </a>
+          <a class="opcion" href="https://github.com/ApostolWario/Sigilo/releases/download/v0.6.5-beta/Sigilo-Cliente-v0.6.5-beta.apk">
+            <span class="opcion__texto">
+              <b>Sigilo Cliente</b>
+              <small>APK · 17,3 MB · com.ea.sigilo</small>
+            </span>
+            <span class="opcion__flecha" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>
+            </span>
+          </a>
+          <p class="entrega__nota">Android pedirá permiso para instalar aplicaciones de fuera de la tienda. Es una compilación de desarrollo sin firmar por Google Play: revisa el origen antes de aceptar.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Preguntas -->
+  <section class="seccion seccion--ajustada">
+    <div class="ancho">
+      <div class="cabeza cabeza--centro">
+        <p class="antetitulo">Dudas razonables</p>
+        <h2>Lo que suele preguntarse</h2>
+      </div>
+
+      <div class="preguntas">
+        <details open>
+          <summary>¿Hace falta abrir puertos en el router?</summary>
+          <p>No. El Cliente abre un túnel saliente hacia el Servidor, así que el Servidor solo tiene que aceptar conexiones en su puerto. Si los dos teléfonos no comparten red, puedes activar Tailscale desde la propia app: la tailnet se levanta integrada, sin instalar nada más.</p>
+        </details>
+        <details>
+          <summary>¿Los datos pasan por algún servidor vuestro?</summary>
+          <p>No hay servidor nuestro. La conexión es directa entre tus dispositivos, cifrada de extremo a extremo. En modo Tailscale, el túnel lo gestiona tu propia tailnet, con credenciales que tú autorizas.</p>
+        </details>
+        <details>
+          <summary>¿Qué pasa si pierdo un teléfono?</summary>
+          <p>Entra en la lista de clientes del Servidor y revoca ese dispositivo: su credencial se borra y su túnel se corta al momento. Si el que pierdes es el Servidor, restaura la copia <code>.sigilobak</code> en otro teléfono y revoca desde allí a los clientes que no reconozcas.</p>
+        </details>
+        <details>
+          <summary>¿Necesito permisos especiales?</summary>
+          <p>El Cliente pide acceso a archivos para sincronizar carpetas y, solo si usas esas funciones, acceso a notificaciones y ubicación. Ninguno está activo por defecto: cada uno se concede desde los ajustes del sistema y se puede retirar cuando quieras.</p>
+        </details>
+        <details>
+          <summary>¿Funciona sin conexión a internet?</summary>
+          <p>Sí, en la misma red Wi-Fi: el modo local descubre el Servidor automáticamente y la conexión va por la red de casa, sin salir a internet.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie__fila">
+      <a class="marca" href="#inicio">
+        <span class="marca__sello" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V7l12 10V7"/></svg>
+        </span>
+        Sigilo
+      </a>
+      <nav class="pie__enlaces" aria-label="Enlaces del pie">
+        <a href="#producto">Las dos apps</a>
+        <a href="#funciones">Funciones</a>
+        <a href="#seguridad">Seguridad</a>
+        <a href="https://github.com/ApostolWario/Sigilo" rel="noopener">Código en GitHub</a>
+      </nav>
+    </div>
+    <p class="pie__legal">Sigilo se distribuye como compilación de desarrollo para Android 7.0 o superior. Úsalo únicamente en dispositivos de tu propiedad o con permiso explícito de quien los usa: el explorador remoto, el registro de notificaciones y la ubicación solo deben activarse con consentimiento.</p>
+  </div>
+</footer>
+
+<script src="guion.js" defer></script>
+</body>
+</html>

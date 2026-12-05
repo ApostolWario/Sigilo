@@ -21,3 +21,6 @@ Thumbs.db
 .papelera/
 *.keystore
 *.jks
+
+# Hefesto: adjuntos del usuario (no son parte del proyecto)
+adjuntos/
