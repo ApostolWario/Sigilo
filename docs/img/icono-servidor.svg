@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="512" height="512">
+  <!-- Icono real de Sigilo Servidor: mismo trazado que app/src/servidor/res/drawable/ic_launcher_*.xml -->
+  <defs>
+    <clipPath id="recorte">
+      <circle cx="54" cy="54" r="36"/>
+    </clipPath>
+    <linearGradient id="fondo" gradientUnits="userSpaceOnUse" x1="54" y1="12" x2="54" y2="96">
+      <stop offset="0" stop-color="#1FA876"/>
+      <stop offset="0.52" stop-color="#0C5B3E"/>
+      <stop offset="1" stop-color="#05251A"/>
+    </linearGradient>
+    <radialGradient id="brillo" gradientUnits="userSpaceOnUse" cx="54" cy="18" r="52">
+      <stop offset="0" stop-color="#4AF2B5" stop-opacity="0.251"/>
+      <stop offset="1" stop-color="#1FA876" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cintaA" gradientUnits="userSpaceOnUse" x1="-22" y1="-22" x2="22" y2="22">
+      <stop offset="0" stop-color="#D8FFF0"/>
+      <stop offset="1" stop-color="#9BF4D1"/>
+    </linearGradient>
+    <radialGradient id="halo" gradientUnits="userSpaceOnUse" cx="54" cy="54" r="11.5">
+      <stop offset="0" stop-color="#7BFFCF" stop-opacity="0.8"/>
+      <stop offset="0.45" stop-color="#34E8A5" stop-opacity="0.333"/>
+      <stop offset="1" stop-color="#10593D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nucleo" gradientUnits="userSpaceOnUse" cx="54" cy="54" r="4.3">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.65" stop-color="#E8FFF6"/>
+      <stop offset="1" stop-color="#8CFCD2"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#recorte)">
+    <rect x="0" y="0" width="108" height="108" fill="url(#fondo)"/>
+    <rect x="0" y="0" width="108" height="108" fill="url(#brillo)"/>
+  </g>
+
+  <g transform="translate(54,54) rotate(45)" fill="none" stroke="url(#cintaA)" stroke-width="5.8" stroke-linecap="butt" stroke-linejoin="round">
+    <path d="M-14.8,10 A10,10 0 0,1 -14.8,-10 L5.2,-10"/>
+    <path d="M14.8,-10 A10,10 0 0,1 14.8,10 L-5.2,10"/>
+  </g>
+
+  <g transform="translate(54,54) rotate(-45)" fill="none" stroke="#FFFFFF" stroke-width="5.8" stroke-linecap="butt" stroke-linejoin="round">
+    <path d="M-14.8,10 A10,10 0 0,1 -14.8,-10 L5.2,-10"/>
+    <path d="M14.8,-10 A10,10 0 0,1 14.8,10 L-5.2,10"/>
+  </g>
+
+  <circle cx="54" cy="54" r="11.5" fill="url(#halo)"/>
+  <circle cx="54" cy="54" r="4.3" fill="url(#nucleo)"/>
+</svg>
