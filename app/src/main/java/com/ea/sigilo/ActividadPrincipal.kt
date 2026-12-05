@@ -199,6 +199,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var btnConectarTailscaleServidor: Button
     private lateinit var btnCerrarSesionTailscaleServidor: Button
     private lateinit var btnAbrirLoginTailscaleServidor: Button
+    private lateinit var btnAbrirAdminTailscale: Button
     private lateinit var btnAbrirConsolaOAuthTailscale: Button
     private lateinit var btnCopiarTagAclTailscale: Button
     private lateinit var edtTailscaleOAuthClientIdServidor: EditText
@@ -835,6 +836,7 @@ class ActividadPrincipal : Activity() {
         btnConectarTailscaleServidor = findViewById(R.id.btnConectarTailscaleServidor)
         btnCerrarSesionTailscaleServidor = findViewById(R.id.btnCerrarSesionTailscaleServidor)
         btnAbrirLoginTailscaleServidor = findViewById(R.id.btnAbrirLoginTailscaleServidor)
+        btnAbrirAdminTailscale = findViewById(R.id.btnAbrirAdminTailscale)
         btnAbrirConsolaOAuthTailscale = findViewById(R.id.btnAbrirConsolaOAuthTailscale)
         btnCopiarTagAclTailscale = findViewById(R.id.btnCopiarTagAclTailscale)
         edtTailscaleOAuthClientIdServidor = findViewById(R.id.edtTailscaleOAuthClientIdServidor)
@@ -1298,6 +1300,10 @@ class ActividadPrincipal : Activity() {
             } catch (_: Exception) {
                 Toast.makeText(this, "No se pudo abrir el navegador: $url", Toast.LENGTH_LONG).show()
             }
+        }
+
+        btnAbrirAdminTailscale.setOnClickListener {
+            abrirAdminDispositivosTailscale()
         }
 
         btnCerrarSesionTailscaleServidor.setOnClickListener {
@@ -2284,6 +2290,41 @@ class ActividadPrincipal : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "Abre Ajustes → Aplicaciones → Sigilo → Permisos → Ubicación.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    /**
+     * Abre en Chrome la administración de dispositivos de la cuenta Tailscale.
+     * Si Chrome no está instalado o está deshabilitado se usa el navegador por defecto y,
+     * como último recurso, el enlace se copia al portapapeles.
+     */
+    private fun abrirAdminDispositivosTailscale() {
+        val url = "https://login.tailscale.com/admin/machines"
+        SesionBloqueo.iniciarFlujoExterno()
+        val enChrome = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            setPackage("com.android.chrome")
+        }
+        try {
+            startActivity(enChrome)
+            return
+        } catch (_: Exception) {
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            Toast.makeText(
+                this,
+                "Chrome no está disponible: se abrió tu navegador habitual.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        } catch (_: Exception) {
+        }
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Administración Tailscale", url))
+        Toast.makeText(
+            this,
+            "No hay navegador disponible. Enlace copiado al portapapeles: $url",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun abrirAjustesPlayProtect() {
