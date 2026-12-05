@@ -11,8 +11,8 @@ android {
         applicationId = "com.ea.sigilo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.6.2-beta"
+        versionCode = 28
+        versionName = "0.6.3-beta"
     }
 
     flavorDimensions += "rol"
