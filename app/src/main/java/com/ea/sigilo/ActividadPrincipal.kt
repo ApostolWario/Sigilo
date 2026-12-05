@@ -149,6 +149,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtAnilloCarpetas: TextView
     private lateinit var btnSincronizarTodo: Button
     private lateinit var btnAnadirCarpeta: Button
+    private lateinit var tarjetaPermisosAgrupados: View
     private lateinit var tarjetaPermisoAlmacenamiento: View
     private lateinit var tarjetaBateriaSinRestricciones: View
     private lateinit var tarjetaPermisoUbicacion: View
@@ -274,6 +275,7 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtVersionAppActual: TextView
     private lateinit var txtEstadoActualizacion: TextView
     private lateinit var btnComprobarActualizaciones: Button
+    private lateinit var btnAbrirPlayProtect: Button
     private lateinit var tarjetaWidgetServidor: View
     private lateinit var txtEstadoWidgetServidor: TextView
     private lateinit var btnFijarWidgetServidor: Button
@@ -733,6 +735,7 @@ class ActividadPrincipal : Activity() {
                 ).show()
             }
             actualizarEstadoUbicacionCliente()
+            actualizarVisibilidadPermisosAgrupados()
         } else if (requestCode == GestorPermisosAlmacenamiento.REQ_PERMISOS_ALMACENAMIENTO) {
             refrescarTodaLaInterfaz()
         }
@@ -774,6 +777,7 @@ class ActividadPrincipal : Activity() {
         btnSincronizarTodo = findViewById(R.id.btnSincronizarTodo)
         btnAnadirCarpeta = findViewById(R.id.btnAnadirCarpeta)
         tarjetaPermisoAlmacenamiento = findViewById(R.id.tarjetaPermisoAlmacenamiento)
+        tarjetaPermisosAgrupados = findViewById(R.id.tarjetaPermisosAgrupados)
         tarjetaBateriaSinRestricciones = findViewById(R.id.tarjetaBateriaSinRestricciones)
         tarjetaPermisoUbicacion = findViewById(R.id.tarjetaPermisoUbicacion)
         tarjetaPermisoNotificaciones = findViewById(R.id.tarjetaPermisoNotificaciones)
@@ -898,6 +902,7 @@ class ActividadPrincipal : Activity() {
         txtVersionAppActual = findViewById(R.id.txtVersionAppActual)
         txtEstadoActualizacion = findViewById(R.id.txtEstadoActualizacion)
         btnComprobarActualizaciones = findViewById(R.id.btnComprobarActualizaciones)
+        btnAbrirPlayProtect = findViewById(R.id.btnAbrirPlayProtect)
         tarjetaWidgetServidor = findViewById(R.id.tarjetaWidgetServidor)
         txtEstadoWidgetServidor = findViewById(R.id.txtEstadoWidgetServidor)
         btnFijarWidgetServidor = findViewById(R.id.btnFijarWidgetServidor)
@@ -974,6 +979,8 @@ class ActividadPrincipal : Activity() {
             txtRolActualDispositivo.setTextColor(verde)
             btnComprobarActualizaciones.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
             btnComprobarActualizaciones.setTextColor(verde)
+            btnAbrirPlayProtect.setBackgroundResource(R.drawable.fondo_boton_secundario_verde)
+            btnAbrirPlayProtect.setTextColor(verde)
             btnExportarHistorial.setTextColor(verde)
             btnLimpiarHistorial.setTextColor(verde)
 
@@ -1791,6 +1798,10 @@ class ActividadPrincipal : Activity() {
             comprobarActualizacionesAsync()
         }
 
+        btnAbrirPlayProtect.setOnClickListener {
+            abrirAjustesPlayProtect()
+        }
+
         btnFijarWidgetServidor.setOnClickListener {
             val ok = GestorVisibilidad.solicitarFijarWidgetServidor(this)
             if (!ok) {
@@ -1891,6 +1902,7 @@ class ActividadPrincipal : Activity() {
         findViewById<Button>(R.id.btnDesactivarUbicacionInicio).setOnClickListener {
             prefs.compartirUbicacionConServidor = false
             actualizarEstadoUbicacionCliente()
+            actualizarVisibilidadPermisosAgrupados()
             Toast.makeText(this, "Localización desactivada.", Toast.LENGTH_SHORT).show()
         }
 
@@ -1910,6 +1922,7 @@ class ActividadPrincipal : Activity() {
                 }
                 actualizarEstadoUbicacionCliente()
             }
+            actualizarVisibilidadPermisosAgrupados()
         }
 
         btnPermisoUbicacionFondo.setOnClickListener {
@@ -1929,6 +1942,7 @@ class ActividadPrincipal : Activity() {
         findViewById<Button>(R.id.btnDesactivarNotificacionesInicio).setOnClickListener {
             prefs.registrarNotificacionesCliente = false
             actualizarEstadoNotificacionesCliente()
+            actualizarVisibilidadPermisosAgrupados()
             Toast.makeText(this, "Registro de notificaciones desactivado.", Toast.LENGTH_SHORT).show()
         }
 
@@ -1966,6 +1980,7 @@ class ActividadPrincipal : Activity() {
                     Toast.makeText(this, "Registro de notificaciones activado.", Toast.LENGTH_SHORT).show()
                 }
             }
+            actualizarVisibilidadPermisosAgrupados()
         }
 
         btnLimpiarNotificacionesCliente.setOnClickListener {
@@ -2181,6 +2196,21 @@ class ActividadPrincipal : Activity() {
             actualizarEstadoUbicacionCliente()
             actualizarEstadoNotificacionesCliente()
         }
+        actualizarVisibilidadPermisosAgrupados()
+    }
+
+    private fun actualizarVisibilidadPermisosAgrupados() {
+        if (esServidor) {
+            tarjetaPermisosAgrupados.visibility = View.GONE
+            return
+        }
+        val algunPermisoPendiente = listOf(
+            tarjetaPermisoAlmacenamiento,
+            tarjetaBateriaSinRestricciones,
+            tarjetaPermisoUbicacion,
+            tarjetaPermisoNotificaciones
+        ).any { it.visibility == View.VISIBLE }
+        tarjetaPermisosAgrupados.visibility = if (algunPermisoPendiente) View.VISIBLE else View.GONE
     }
 
     private fun actualizarEstadoInicioAutomatico() {
@@ -2223,6 +2253,42 @@ class ActividadPrincipal : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "Abre Ajustes → Aplicaciones → Sigilo → Permisos → Ubicación.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun abrirAjustesPlayProtect() {
+        SesionBloqueo.iniciarFlujoExterno()
+        val pantallasPlayProtect = listOf(
+            Intent().setClassName(
+                "com.google.android.gms",
+                "com.google.android.gms.security.settings.VerifyAppsSettingsActivity"
+            ),
+            Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+        )
+        for (intento in pantallasPlayProtect) {
+            try {
+                startActivity(intento)
+                Toast.makeText(
+                    this,
+                    "Pausa o reanuda «Play Protect» en la pantalla abierta.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            } catch (_: Exception) {
+            }
+        }
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.gms"))
+            )
+            Toast.makeText(this, "Abre Play Store → tu perfil → Play Protect.", Toast.LENGTH_LONG).show()
+            return
+        } catch (_: Exception) {
+        }
+        Toast.makeText(
+            this,
+            "Abre Google Play → perfil → Play Protect para pausar o reanudar la protección.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun actualizarEstadoUbicacionCliente() {

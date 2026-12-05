@@ -314,16 +314,59 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Aviso de permiso de acceso a archivos -->
+                <!-- Tarjeta agrupada: permisos del sistema que requieren ser concedidos -->
                 <LinearLayout
-                    android:id="@+id/tarjetaPermisoAlmacenamiento"
+                    android:id="@+id/tarjetaPermisosAgrupados"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:background="@drawable/fondo_tarjeta"
                     android:elevation="2dp"
                     android:orientation="vertical"
-                    android:padding="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="8dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="@drawable/fondo_chip_lavanda">
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Permisos"
+                                android:src="@drawable/ic_candado"
+                                android:tint="@color/violeta" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:text="Permisos que requieren ser concedidos"
+                            android:textColor="@color/tinta"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Aviso de permiso de acceso a archivos -->
+                    <LinearLayout
+                    android:id="@+id/tarjetaPermisoAlmacenamiento"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
                     android:visibility="gone">
 
                     <LinearLayout
@@ -385,11 +428,8 @@
                     android:id="@+id/tarjetaBateriaSinRestricciones"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/fondo_tarjeta"
-                    android:elevation="2dp"
+                    android:layout_marginTop="18dp"
                     android:orientation="vertical"
-                    android:padding="16dp"
                     android:visibility="gone">
 
                     <LinearLayout
@@ -451,11 +491,8 @@
                     android:id="@+id/tarjetaPermisoUbicacion"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/fondo_tarjeta"
-                    android:elevation="2dp"
+                    android:layout_marginTop="18dp"
                     android:orientation="vertical"
-                    android:padding="16dp"
                     android:visibility="gone">
 
                     <LinearLayout
@@ -536,11 +573,8 @@
                     android:id="@+id/tarjetaPermisoNotificaciones"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/fondo_tarjeta"
-                    android:elevation="2dp"
+                    android:layout_marginTop="18dp"
                     android:orientation="vertical"
-                    android:padding="16dp"
                     android:visibility="gone">
 
                     <LinearLayout
@@ -614,6 +648,7 @@
                             android:textSize="12.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+                </LinearLayout>
                 </LinearLayout>
 
                 <LinearLayout
@@ -2280,6 +2315,82 @@
                         android:layout_marginTop="12dp"
                         android:background="@drawable/fondo_boton_secundario"
                         android:text="Comprobar actualizaciones"
+                        android:textAllCaps="false"
+                        android:textColor="@color/violeta"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Google Play Protect: pausar o reanudar la protección del dispositivo -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/fondo_tarjeta"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/fondo_chip_melocoton">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Google Play Protect"
+                                android:src="@drawable/ic_candado"
+                                android:tint="@color/melocoton_acento" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Google Play Protect"
+                                android:textColor="@color/tinta"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Protección de Android frente a apps dañinas."
+                                android:textColor="@color/tinta_suave"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Si Android bloquea una actualización o la instalación de Sigilo, abre Play Protect y pausa la protección; puedes reanudarla desde la misma pantalla."
+                        android:textColor="@color/tinta_suave"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnAbrirPlayProtect"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/fondo_boton_secundario"
+                        android:text="Abrir Play Protect"
                         android:textAllCaps="false"
                         android:textColor="@color/violeta"
                         android:textSize="13sp"
