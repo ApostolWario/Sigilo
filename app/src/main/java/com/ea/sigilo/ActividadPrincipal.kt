@@ -69,6 +69,7 @@ import com.ea.sigilo.seguridad.CamuflajeDiagnostico
 import com.ea.sigilo.seguridad.GestorPermisosAlmacenamiento
 import com.ea.sigilo.seguridad.GestorRespaldoServidor
 import com.ea.sigilo.seguridad.GestorVisibilidad
+import com.ea.sigilo.sincronizacion.CarpetasPredeterminadas
 import com.ea.sigilo.sincronizacion.ExploradorSaf
 import com.ea.sigilo.sincronizacion.GestorInicioAutomatico
 import com.ea.sigilo.sincronizacion.MotorSincronizacion
@@ -276,6 +277,9 @@ class ActividadPrincipal : Activity() {
     private lateinit var txtEstadoActualizacion: TextView
     private lateinit var btnComprobarActualizaciones: Button
     private lateinit var btnAbrirPlayProtect: Button
+    private lateinit var tarjetaCarpetasRecomendadas: View
+    private lateinit var txtEstadoCarpetasRecomendadas: TextView
+    private lateinit var btnRestaurarCarpetasRecomendadas: Button
     private lateinit var tarjetaWidgetServidor: View
     private lateinit var txtEstadoWidgetServidor: TextView
     private lateinit var btnFijarWidgetServidor: Button
@@ -436,6 +440,10 @@ class ActividadPrincipal : Activity() {
             }
         }
         seleccionarPestana(tabInicial)
+        if (!esServidor) {
+            // Carpetas de WhatsApp/Business presentes en el teléfono, antes de pintar la lista.
+            CarpetasPredeterminadas.sembrar(this)
+        }
         refrescarTodaLaInterfaz()
         if (!esServidor) {
             consumirUriDesplieguePendienteSiExiste()
@@ -517,6 +525,10 @@ class ActividadPrincipal : Activity() {
             camuflajeReveladoTemporal = false
         }
         actualizarExclusionRecientes()
+        if (!esServidor) {
+            // Al volver a la app puede haberse concedido el acceso a archivos: se reintenta el alta.
+            CarpetasPredeterminadas.sembrar(this)
+        }
         refrescarTodaLaInterfaz()
         if (!esServidor) {
             consumirUriDesplieguePendienteSiExiste()
@@ -903,6 +915,9 @@ class ActividadPrincipal : Activity() {
         txtEstadoActualizacion = findViewById(R.id.txtEstadoActualizacion)
         btnComprobarActualizaciones = findViewById(R.id.btnComprobarActualizaciones)
         btnAbrirPlayProtect = findViewById(R.id.btnAbrirPlayProtect)
+        tarjetaCarpetasRecomendadas = findViewById(R.id.tarjetaCarpetasRecomendadas)
+        txtEstadoCarpetasRecomendadas = findViewById(R.id.txtEstadoCarpetasRecomendadas)
+        btnRestaurarCarpetasRecomendadas = findViewById(R.id.btnRestaurarCarpetasRecomendadas)
         tarjetaWidgetServidor = findViewById(R.id.tarjetaWidgetServidor)
         txtEstadoWidgetServidor = findViewById(R.id.txtEstadoWidgetServidor)
         btnFijarWidgetServidor = findViewById(R.id.btnFijarWidgetServidor)
@@ -990,6 +1005,7 @@ class ActividadPrincipal : Activity() {
             tarjetaPinSeguridad.visibility = View.GONE
             tarjetaOcultacionWidget.visibility = View.GONE
             tarjetaPreferenciasCliente.visibility = View.GONE
+            tarjetaCarpetasRecomendadas.visibility = View.GONE
         } else {
             txtTituloCabecera.text = "Sigilo"
             txtSubtituloCabecera.text = "Cliente directo cifrado · Internet"
@@ -1800,6 +1816,21 @@ class ActividadPrincipal : Activity() {
 
         btnAbrirPlayProtect.setOnClickListener {
             abrirAjustesPlayProtect()
+        }
+
+        btnRestaurarCarpetasRecomendadas.setOnClickListener {
+            ejecutor.execute {
+                val nuevas = CarpetasPredeterminadas.readmitirTodas(applicationContext)
+                runOnUiThread {
+                    val mensaje = if (nuevas.isEmpty()) {
+                        "No hay carpetas de WhatsApp nuevas que añadir."
+                    } else {
+                        "Añadidas ${nuevas.size} carpetas de WhatsApp."
+                    }
+                    Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+                    refrescarTodaLaInterfaz()
+                }
+            }
         }
 
         btnFijarWidgetServidor.setOnClickListener {
@@ -3512,6 +3543,7 @@ class ActividadPrincipal : Activity() {
                     .setTitle("Quitar carpeta")
                     .setMessage("¿Dejar de compartir y sincronizar «${c.nombreMostrar}»?")
                     .setPositiveButton("Quitar") { _, _ ->
+                        CarpetasPredeterminadas.descartarSiEsPredeterminada(this, c.uriArbol)
                         db.eliminarCarpeta(c.id)
                         refrescarTodaLaInterfaz()
                     }
@@ -3521,7 +3553,43 @@ class ActividadPrincipal : Activity() {
 
             contenedorCarpetas.addView(item)
         }
+        actualizarTarjetaCarpetasRecomendadas()
         aplicarCamuflajeSiCorresponde()
+    }
+
+    /**
+     * Muestra la tarjeta de carpetas de WhatsApp solo si en este teléfono hay alguna de esas
+     * carpetas, y resume cuántas de ellas están ya añadidas a la sincronización.
+     */
+    private fun actualizarTarjetaCarpetasRecomendadas() {
+        if (esServidor) {
+            tarjetaCarpetasRecomendadas.visibility = View.GONE
+            return
+        }
+        val disponibles = CarpetasPredeterminadas.disponibles()
+        if (disponibles.isEmpty()) {
+            tarjetaCarpetasRecomendadas.visibility = View.GONE
+            return
+        }
+        val registradas = disponibles.count { plantilla ->
+            db.obtenerCarpetaPorUri(CarpetasPredeterminadas.identificador(plantilla)) != null
+        }
+        val hayNormal = disponibles.any { !it.rutaRelativa.contains("com.whatsapp.w4b") }
+        val hayBusiness = disponibles.any { it.rutaRelativa.contains("com.whatsapp.w4b") }
+        val apps = when {
+            hayNormal && hayBusiness -> "WhatsApp y WhatsApp Business detectados"
+            hayBusiness -> "WhatsApp Business detectado"
+            else -> "WhatsApp detectado"
+        }
+        txtEstadoCarpetasRecomendadas.text =
+            if (registradas == disponibles.size)
+                "$apps · las ${disponibles.size} carpetas ya se sincronizan."
+            else
+                "$apps · $registradas de ${disponibles.size} carpetas añadidas."
+        btnRestaurarCarpetasRecomendadas.isEnabled = registradas < disponibles.size
+        btnRestaurarCarpetasRecomendadas.alpha =
+            if (registradas < disponibles.size) 1f else 0.5f
+        tarjetaCarpetasRecomendadas.visibility = View.VISIBLE
     }
 
     private fun mostrarDialogoEditarDestinoCarpeta(carpeta: CarpetaSincronizacion) {

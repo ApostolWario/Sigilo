@@ -1153,6 +1153,8 @@ object TunelClienteSigilo {
             ?: return errorJson("La carpeta seleccionada no está en la lista de sincronización.")
 
         db.eliminarCarpeta(objetivo.id)
+        com.ea.sigilo.sincronizacion.CarpetasPredeterminadas
+            .descartarSiEsPredeterminada(context, objetivo.uriArbol)
         db.registrarEvento("SERVIDOR", "Carpeta quitada de sincronización por Servidor: ${objetivo.nombreMostrar}.")
         MotorSincronizacion.notificarCambiosUi(context)
         return JSONObject().put("estado", "OK")

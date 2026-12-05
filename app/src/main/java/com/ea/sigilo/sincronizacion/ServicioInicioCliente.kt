@@ -74,6 +74,7 @@ class ServicioInicioCliente : Service() {
         }
 
         GestorInicioAutomatico.programarVigilanciaPeriodica(this)
+        CarpetasPredeterminadas.sembrar(this)
         GestorInicioAutomatico.arrancarComponentesRedEnFondo(this)
         return START_STICKY
     }

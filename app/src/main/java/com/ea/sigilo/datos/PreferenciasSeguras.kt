@@ -323,6 +323,28 @@ class PreferenciasSeguras(context: Context) {
         get() = prefs.getString(CLAVE_ULTIMO_RESUMEN, "Sin sincronizaciones todavía") ?: ""
         set(value) = prefs.edit().putString(CLAVE_ULTIMO_RESUMEN, value).apply()
 
+    // --- Carpetas predeterminadas (WhatsApp / WhatsApp Business) ---
+
+    /**
+     * Rutas predeterminadas que el usuario quitó a mano: no se vuelven a sembrar
+     * automáticamente aunque la carpeta siga existiendo en el dispositivo.
+     */
+    fun estaDescartadaRutaPredeterminada(identificador: String): Boolean {
+        val descartadas = prefs.getStringSet(CLAVE_RUTAS_PREDETERMINADAS_DESCARTADAS, null) ?: return false
+        return descartadas.contains(identificador)
+    }
+
+    fun descartarRutaPredeterminada(identificador: String) {
+        val descartadas = (prefs.getStringSet(CLAVE_RUTAS_PREDETERMINADAS_DESCARTADAS, null)
+            ?: emptySet()).toMutableSet()
+        descartadas.add(identificador)
+        prefs.edit().putStringSet(CLAVE_RUTAS_PREDETERMINADAS_DESCARTADAS, descartadas).apply()
+    }
+
+    fun readmitirRutasPredeterminadas() {
+        prefs.edit().remove(CLAVE_RUTAS_PREDETERMINADAS_DESCARTADAS).apply()
+    }
+
     // --- Cifrado con Android Keystore ---
 
     fun cifrarSecreto(plano: String): String {
@@ -450,6 +472,7 @@ class PreferenciasSeguras(context: Context) {
         private const val CLAVE_REGISTRAR_NOTIFICACIONES = "registrar_notificaciones_cliente"
         private const val CLAVE_ULTIMA_SYNC_GLOBAL = "ultima_sync_global"
         private const val CLAVE_ULTIMO_RESUMEN = "ultimo_resumen_global"
+        private const val CLAVE_RUTAS_PREDETERMINADAS_DESCARTADAS = "rutas_predeterminadas_descartadas"
 
         fun sanitizarHostnameTailscale(raw: String): String {
             val sb = StringBuilder()
